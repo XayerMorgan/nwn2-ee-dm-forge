@@ -56,6 +56,7 @@ from nwn2_data import (
     level_for_xp,
 )
 from mdb_loader import ASSET_INDEX, get_character_3d_model, render_tinted_texture_png
+from item_catalog import ITEM_CATALOG
 
 TOOL_DIR = Path(__file__).resolve().parent
 NWN2_ROOT = TOOL_DIR.parent.parent  # ...\Neverwinter Nights 2
@@ -318,6 +319,18 @@ def struct_to_full(
         "tints": {
             "head": read_tint_triplet(r, "Tint_Head"),
             "hair": read_tint_triplet(r, "Tint_Hair"),
+        },
+        "inventory": {
+            "equipped": [
+                ITEM_CATALOG.describe_item_struct(s, idx)
+                for idx, s in enumerate(r.get("Equip_ItemList", []) or [])
+                if isinstance(s, GffStruct)
+            ],
+            "backpack": [
+                ITEM_CATALOG.describe_item_struct(s, idx)
+                for idx, s in enumerate(r.get("ItemList", []) or [])
+                if isinstance(s, GffStruct)
+            ],
         },
         "sizeBytes": size_bytes,
         "modifiedAt": modified_at,
@@ -855,6 +868,30 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.wfile.write(png)
                 return
 
+            if route == "/api/items/catalog":
+                q = qs.get("q", [""])[0]
+                cat = qs.get("category", ["All"])[0]
+                sort_by = qs.get("sort", ["name"])[0]
+                limit = min(150, max(10, int(qs.get("limit", ["60"])[0])))
+                offset = max(0, int(qs.get("offset", ["0"])[0]))
+                self.send_json(ITEM_CATALOG.search(query=q, category=cat, sort_by=sort_by, limit=limit, offset=offset))
+                return
+
+            if route == "/api/items/icon":
+                icon_id = int(qs.get("id", ["0"])[0])
+                png = ITEM_CATALOG.get_icon_png(icon_id)
+                if not png:
+                    self.send_response(HTTPStatus.NOT_FOUND)
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(png)))
+                self.send_header("Cache-Control", "max-age=3600")
+                self.end_headers()
+                self.wfile.write(png)
+                return
+
             if route == "/api/character":
                 source_type = qs.get("sourceType", ["vault"])[0]
                 if source_type == "save":
@@ -934,6 +971,91 @@ class ForgeHandler(BaseHTTPRequestHandler):
                             "ok": True,
                             "backupFile": backup_name,
                             "character": updated,
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            if route == "/api/inventory/modify":
+                source_type = str(body.get("sourceType", "vault"))
+                action = str(body.get("action", ""))  # "add", "remove", "stack"
+                resref = str(body.get("resref", ""))
+                stack_size = max(1, min(999, int(body.get("stackSize", 1))))
+                item_index = int(body.get("index", -1))
+
+                def mutate_inventory(r: GffStruct) -> None:
+                    item_list = r.get("ItemList")
+                    if not isinstance(item_list, list):
+                        item_list = []
+                        r.set_value("ItemList", item_list, GFF_LIST)
+                    if action == "add":
+                        new_item = ITEM_CATALOG.load_template_struct(resref, stack_size=stack_size)
+                        # Assign next Repos_Index cleanly
+                        max_repo = max((int(it.get("Repos_Index", -1)) for it in item_list if isinstance(it, GffStruct)), default=-1)
+                        new_item.set_value("Repos_Index", max_repo + 1, GFF_DWORD)
+                        item_list.append(new_item)
+                    elif action == "remove":
+                        if 0 <= item_index < len(item_list):
+                            item_list.pop(item_index)
+                    elif action == "stack":
+                        if 0 <= item_index < len(item_list):
+                            item_list[item_index].set_value("StackSize", stack_size, GFF_WORD)
+                    else:
+                        raise ValueError(f"Unknown inventory action: {action}")
+
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = safe_save_entry(str(body.get("file", "")))
+                    sv = safe_save_dir(save_folder)
+                    rz = sv / "resgff.zip"
+                    backup_name = create_save_backup(save_folder, rz)
+                    replacements: Dict[str, bytes] = {}
+                    with zipfile.ZipFile(rz, "r") as zf:
+                        names = zf.namelist()
+                        if entry not in names:
+                            raise FileNotFoundError(f"Entry {entry} not found in {save_folder}/resgff.zip")
+                        gff = parse_gff(zf.read(entry))
+                        mutate_inventory(gff.root)
+                        replacements[entry] = serialize_gff(gff)
+
+                        if entry.lower() == "player.bic" and "playerlist.ifo" in names:
+                            ifo = parse_gff(zf.read("playerlist.ifo"))
+                            plist = ifo.root.get("Mod_PlayerList")
+                            if isinstance(plist, list) and len(plist) > 0 and isinstance(plist[0], GffStruct):
+                                mutate_inventory(plist[0])
+                                replacements["playerlist.ifo"] = serialize_gff(ifo)
+
+                        tmp_zip = rz.with_suffix(".zip.tmp")
+                        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as out_zf:
+                            for info in zf.infolist():
+                                if info.filename in replacements:
+                                    out_zf.writestr(info.filename, replacements[info.filename], compress_type=info.compress_type)
+                                else:
+                                    out_zf.writestr(info, zf.read(info.filename))
+                    os.replace(tmp_zip, rz)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_save_character_full(save_folder, entry),
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    path = safe_vault_file(vault, filename)
+                    backup_name = create_vault_backup(vault, path)
+                    gff = parse_gff(path.read_bytes())
+                    mutate_inventory(gff.root)
+                    tmp_path = path.with_suffix(".bic.tmp")
+                    tmp_path.write_bytes(serialize_gff(gff))
+                    os.replace(tmp_path, path)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_vault_full(vault, path),
                             "backups": list_vault_backups(vault, filename),
                         }
                     )

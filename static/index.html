@@ -114,6 +114,7 @@
             <button class="grimoire-tab active" data-tab="progression">Level &amp; Gold</button>
             <button class="grimoire-tab" data-tab="attributes">Attributes &amp; Alignment</button>
             <button class="grimoire-tab" data-tab="appearance">Race &amp; Appearance</button>
+            <button class="grimoire-tab" data-tab="inventory">Inventory &amp; Armory <span id="invCountBadge" class="count-pill">0</span></button>
             <button class="grimoire-tab" data-tab="identity">Identity &amp; Lore</button>
             <button class="grimoire-tab" data-tab="backups">Backups <span id="backupCountBadge" class="count-pill">0</span></button>
           </div>
@@ -476,7 +477,62 @@
               </div>
             </div>
 
-            <!-- TAB 4: IDENTITY & LORE -->
+            <!-- TAB 4: INVENTORY & VISUAL ITEM ARMORY -->
+            <div class="tab-pane" id="tab-inventory">
+              <div class="cards-grid two-col">
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Equipped Gear</h3>
+                    <span class="tag-gold" id="equippedCountTag">0 items</span>
+                  </div>
+                  <div id="equippedList" class="inv-grid"></div>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Backpack Inventory</h3>
+                    <span class="tag-safe" id="backpackCountTag">0 items</span>
+                  </div>
+                  <div id="backpackList" class="inv-grid"></div>
+                </article>
+              </div>
+
+              <!-- Visual Item Data Browser & Inspector -->
+              <article class="forge-card" style="border-color: var(--border-gold);">
+                <div class="card-header">
+                  <h3>NWN2 EE Armory &amp; Item Data Browser</h3>
+                  <span class="tag-gold" id="catalogTotalTag">Loading catalog...</span>
+                </div>
+                <div class="armory-toolbar">
+                  <input type="text" id="itemSearchInput" class="forge-input" placeholder="Search 2,700+ items (e.g. Holy Avenger, Full Plate, Ring of Protection, Bag of Holding)..." />
+                  <select id="itemCategorySelect" class="forge-input armory-select"></select>
+                  <select id="itemSortSelect" class="forge-input armory-select">
+                    <option value="magic">Sort: Most Magical</option>
+                    <option value="name">Sort: Name (A–Z)</option>
+                    <option value="cost_desc">Sort: Highest Value (gp)</option>
+                    <option value="cost_asc">Sort: Lowest Value (gp)</option>
+                  </select>
+                </div>
+
+                <div class="armory-split">
+                  <div class="armory-results-col">
+                    <div id="armoryGrid" class="armory-grid">
+                      <div class="empty-state">Loading NWN2 EE item catalog...</div>
+                    </div>
+                    <div class="armory-pager">
+                      <span id="armoryResultCount" class="backup-meta"></span>
+                      <button id="armoryLoadMoreBtn" class="pill-btn hidden">Load More Items</button>
+                    </div>
+                  </div>
+
+                  <aside class="item-inspector" id="itemInspector">
+                    <div class="empty-state">Click any item in Equipped Gear, Backpack, or the Armory to inspect its full stats, lore explanation, and add it to your character.</div>
+                  </aside>
+                </div>
+              </article>
+            </div>
+
+            <!-- TAB 5: IDENTITY & LORE -->
             <div class="tab-pane" id="tab-identity">
               <article class="forge-card">
                 <div class="card-header">

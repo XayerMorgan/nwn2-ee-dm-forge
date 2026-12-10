@@ -19,6 +19,7 @@ const state = {
   pendingDelete: null,
   pendingDuplicate: null,
   available3DParts: { heads: [], hairs: [] },
+  armory: { items: [], total: 0, offset: 0, loaded: false, selected: null },
   originalChar: null,
   draftChar: null,
   backups: [],
@@ -574,8 +575,228 @@ function populateEditorForm() {
   $("inputDescription").value = c.description;
 
   renderBackups();
+  renderInventory();
   updateDirtyState();
   schedule3DRefresh();
+}
+
+function itemIconHtml(iconId) {
+  if (!iconId) return `<div class="item-icon-box">⚔</div>`;
+  return `<div class="item-icon-box"><img src="/api/items/icon?id=${encodeURIComponent(iconId)}" alt="" loading="lazy" onerror="this.parentElement.textContent='⚔'" /></div>`;
+}
+
+function renderInventory() {
+  const c = state.draftChar;
+  const inv = (c && c.inventory) || { equipped: [], backpack: [] };
+  const eq = inv.equipped || [];
+  const bp = inv.backpack || [];
+
+  $("invCountBadge").textContent = eq.length + bp.length;
+  $("equippedCountTag").textContent = `${eq.length} equipped`;
+  $("backpackCountTag").textContent = `${bp.length} in backpack`;
+
+  const eqEl = $("equippedList");
+  if (!eq.length) {
+    eqEl.innerHTML = `<div class="empty-state">No equipped gear.</div>`;
+  } else {
+    eqEl.innerHTML = "";
+    eq.forEach((it) => {
+      const card = document.createElement("div");
+      card.className = "inv-item";
+      card.innerHTML = `
+        ${itemIconHtml(it.icon)}
+        <div class="inv-item-info">
+          <div class="inv-item-name">${escapeHtml(it.name)}</div>
+          <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp</div>
+        </div>
+      `;
+      card.addEventListener("click", () => inspectItem(it, "equipped"));
+      eqEl.appendChild(card);
+    });
+  }
+
+  const bpEl = $("backpackList");
+  if (!bp.length) {
+    bpEl.innerHTML = `<div class="empty-state">Backpack is empty. Add items from the Armory below!</div>`;
+  } else {
+    bpEl.innerHTML = "";
+    bp.forEach((it) => {
+      const card = document.createElement("div");
+      card.className = "inv-item";
+      const stackTxt = it.stackSize > 1 ? ` ×${it.stackSize}` : "";
+      card.innerHTML = `
+        ${itemIconHtml(it.icon)}
+        <div class="inv-item-info">
+          <div class="inv-item-name">${escapeHtml(it.name)}${stackTxt}</div>
+          <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp</div>
+        </div>
+        <button class="char-delete-btn" title="Remove from backpack">✕</button>
+      `;
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".char-delete-btn")) return;
+        inspectItem(it, "backpack");
+      });
+      card.querySelector(".char-delete-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        modifyInventory("remove", { index: it.index });
+      });
+      bpEl.appendChild(card);
+    });
+  }
+}
+
+function inspectItem(item, mode) {
+  state.armory.selected = { item, mode };
+  const panel = $("itemInspector");
+  const propsHtml = (item.properties || []).length
+    ? `<div class="insp-props">${item.properties.map((p) => `<span class="prop-pill">${escapeHtml(p)}</span>`).join("")}</div>`
+    : `<div class="insp-props"><span class="race-ids">Standard / Non-magical</span></div>`;
+
+  const descText = item.description ? item.description : "No additional lore description in dialog.tlk for this item.";
+  const srcBadge = item.source ? ` • ${escapeHtml(item.source)}` : "";
+
+  let actionHtml = "";
+  if (mode === "catalog") {
+    actionHtml = `
+      <div class="insp-add-row">
+        <label style="font-size:12px; color:var(--text-muted);">Qty</label>
+        <input type="number" id="inspAddQty" class="forge-input" min="1" max="999" value="${item.stackSize || 1}" />
+        <button id="inspAddBtn" class="btn-gold" style="flex:1;">+ Add to Backpack</button>
+      </div>
+    `;
+  } else if (mode === "backpack") {
+    actionHtml = `
+      <div class="insp-add-row">
+        <label style="font-size:12px; color:var(--text-muted);">Stack</label>
+        <input type="number" id="inspStackQty" class="forge-input" min="1" max="999" value="${item.stackSize || 1}" />
+        <button id="inspUpdateStackBtn" class="pill-btn">Update Qty</button>
+        <button id="inspRemoveBtn" class="btn-danger" style="padding:8px 12px; font-size:12px;">Remove</button>
+      </div>
+    `;
+  } else {
+    actionHtml = `<div class="race-ids" style="margin-top:auto;">Currently Equipped (Slot ${item.slotId})</div>`;
+  }
+
+  panel.innerHTML = `
+    <div class="insp-head">
+      <div class="insp-icon">${
+        item.icon
+          ? `<img src="/api/items/icon?id=${encodeURIComponent(item.icon)}" alt="" onerror="this.parentElement.textContent='⚔'" />`
+          : "⚔"
+      }</div>
+      <div>
+        <div class="insp-title">${escapeHtml(item.name)}</div>
+        <div class="insp-sub">${escapeHtml(item.baseItemName)} (${escapeHtml(item.category)})${srcBadge}</div>
+        <div class="insp-sub" style="color:var(--gold); font-weight:600;">${Number(item.cost || 0).toLocaleString()} gp &nbsp;•&nbsp; <code>${escapeHtml(item.resref)}</code></div>
+      </div>
+    </div>
+    ${propsHtml}
+    <div class="insp-desc">${escapeHtml(descText)}</div>
+    ${actionHtml}
+  `;
+
+  if (mode === "catalog") {
+    $("inspAddBtn").addEventListener("click", () => {
+      const qty = Math.max(1, Math.min(999, parseInt($("inspAddQty").value, 10) || 1));
+      modifyInventory("add", { resref: item.resref, stackSize: qty });
+    });
+  } else if (mode === "backpack") {
+    $("inspUpdateStackBtn").addEventListener("click", () => {
+      const qty = Math.max(1, Math.min(999, parseInt($("inspStackQty").value, 10) || 1));
+      modifyInventory("stack", { index: item.index, stackSize: qty });
+    });
+    $("inspRemoveBtn").addEventListener("click", () => {
+      modifyInventory("remove", { index: item.index });
+    });
+  }
+}
+
+async function loadArmoryCatalog(reset = true) {
+  const q = $("itemSearchInput").value.trim();
+  const category = $("itemCategorySelect").value || "All";
+  const sort = $("itemSortSelect").value || "magic";
+  if (reset) {
+    state.armory.offset = 0;
+    state.armory.items = [];
+  }
+  try {
+    const qs = new URLSearchParams({
+      q,
+      category,
+      sort,
+      limit: "60",
+      offset: String(state.armory.offset),
+    });
+    const data = await apiGet(`/api/items/catalog?${qs.toString()}`);
+    state.armory.loaded = true;
+    state.armory.total = data.total;
+    state.armory.items = reset ? data.items : state.armory.items.concat(data.items);
+    state.armory.offset = state.armory.items.length;
+
+    $("catalogTotalTag").textContent = `${Number(data.catalogTotal || 0).toLocaleString()} NWN2 EE Items`;
+    const catSel = $("itemCategorySelect");
+    if (!catSel.options.length && data.categories) {
+      for (const c of data.categories) {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c === "All" ? "All Categories" : c;
+        catSel.appendChild(opt);
+      }
+    }
+
+    const grid = $("armoryGrid");
+    if (!state.armory.items.length) {
+      grid.innerHTML = `<div class="empty-state">No items matched your search.</div>`;
+    } else {
+      grid.innerHTML = "";
+      for (const it of state.armory.items) {
+        const card = document.createElement("div");
+        card.className = "inv-item";
+        const magicDot = it.properties && it.properties.length ? "✦ " : "";
+        card.innerHTML = `
+          ${itemIconHtml(it.icon)}
+          <div class="inv-item-info">
+            <div class="inv-item-name">${magicDot}${escapeHtml(it.name)}</div>
+            <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp</div>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          grid.querySelectorAll(".inv-item.selected").forEach((el) => el.classList.remove("selected"));
+          card.classList.add("selected");
+          inspectItem(it, "catalog");
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    $("armoryResultCount").textContent = `Showing ${state.armory.items.length} of ${state.armory.total.toLocaleString()} matching items`;
+    $("armoryLoadMoreBtn").classList.toggle("hidden", state.armory.items.length >= state.armory.total);
+  } catch (err) {
+    showToast(`Armory error: ${err.message}`, true);
+  }
+}
+
+async function modifyInventory(action, extra) {
+  const c = state.originalChar;
+  if (!c) return;
+  try {
+    const res = await apiPost("/api/inventory/modify", {
+      sourceType: c.sourceType || "vault",
+      vault: c.vault,
+      saveFolder: c.saveFolder,
+      file: c.file,
+      action,
+      ...extra,
+    });
+    state.originalChar = deepClone(res.character);
+    state.draftChar = deepClone(res.character);
+    state.backups = res.backups || [];
+    populateEditorForm();
+    const verb = action === "add" ? "Added item to backpack" : action === "remove" ? "Removed item from backpack" : "Updated item stack";
+    showToast(`${verb}! (Backup: ${res.backupFile})`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
 }
 
 let _preview3DTimer = null;
@@ -969,9 +1190,21 @@ function bindEvents() {
           if (window.DMForge3D) window.DMForge3D.resize();
           schedule3DRefresh();
         }, 40);
+      } else if (btn.dataset.tab === "inventory" && !state.armory.loaded) {
+        loadArmoryCatalog(true);
       }
     });
   });
+
+  // Armory search & filters
+  let _armorySearchTimer = null;
+  $("itemSearchInput").addEventListener("input", () => {
+    clearTimeout(_armorySearchTimer);
+    _armorySearchTimer = setTimeout(() => loadArmoryCatalog(true), 220);
+  });
+  $("itemCategorySelect").addEventListener("change", () => loadArmoryCatalog(true));
+  $("itemSortSelect").addEventListener("change", () => loadArmoryCatalog(true));
+  $("armoryLoadMoreBtn").addEventListener("click", () => loadArmoryCatalog(false));
 
   // XP & Level slider
   $("targetLevelSlider").addEventListener("input", (e) => {

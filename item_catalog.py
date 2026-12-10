@@ -1,0 +1,373 @@
+"""
+NWN2 EE Item Catalog, dialog.tlk String Resolver, and Upscaled Icon Server.
+
+Indexes all ~2,791 real NWN2 EE .uti blueprints from templates*.zip, resolves
+localized names & descriptions via dialog.tlk, maps BaseItem categories via
+baseitems.2da, and serves real upscaled NWN2 EE item icons as PNGs.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import struct
+import zipfile
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from gff import GFF_BYTE, GFF_DWORD, GFF_WORD, GffLocString, GffStruct, parse_gff
+from mdb_loader import ASSET_INDEX
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None  # type: ignore
+
+TOOL_DIR = Path(__file__).resolve().parent
+CATALOG_CACHE_PATH = TOOL_DIR / "item_catalog_cache.json"
+
+# Human-friendly category groupings by baseitems.2da label keywords
+def classify_base_item(label: str, base_id: int) -> str:
+    low = (label or "").lower()
+    if any(k in low for k in ("sword", "axe", "mace", "flail", "hammer", "dagger", "spear", "halberd", "scythe", "katana", "kukri", "rapier", "scimitar", "kama", "club", "staff", "bow", "crossbow", "sling", "dart", "shuriken", "throwing", "falchion", "morningstar", "sickle", "whip", "kama", "pike")):
+        if "magicstaff" in low or "quarterstaff" in low:
+            return "Wands & Staves" if "magic" in low else "Weapons"
+        return "Weapons"
+    if any(k in low for k in ("arrow", "bolt", "bullet")):
+        return "Ammo"
+    if any(k in low for k in ("armor", "shield")):
+        return "Armor & Shields"
+    if "helmet" in low:
+        return "Helmets"
+    if any(k in low for k in ("ring", "amulet")):
+        return "Rings & Amulets"
+    if any(k in low for k in ("boots", "gloves", "bracer")):
+        return "Boots & Gloves"
+    if any(k in low for k in ("cloak", "belt")):
+        return "Cloaks & Belts"
+    if any(k in low for k in ("potion", "scroll", "spellscroll")):
+        return "Potions & Scrolls"
+    if any(k in low for k in ("wand", "rod", "magicstaff")):
+        return "Wands & Staves"
+    if any(k in low for k in ("gem", "book", "bag", "key", "torch", "kit", "trap", "thieves")):
+        return "Tools, Bags & Misc"
+    return "Misc & Quest"
+
+
+# Standard NWN2 itempropdef.2da readable names for common item properties
+ITEM_PROP_NAMES = {
+    0: "Ability Bonus",
+    1: "AC Bonus",
+    6: "Enhancement Bonus",
+    7: "Enhancement Bonus vs Alignment",
+    10: "Attack Bonus",
+    12: "Bonus Feat",
+    13: "Bonus Spell Slot",
+    15: "Cast Spell",
+    16: "Damage Bonus",
+    20: "Damage Immunity",
+    22: "Damage Reduction",
+    23: "Damage Resistance",
+    26: "Darkvision",
+    28: "Extra Melee Damage",
+    32: "Freedom of Movement",
+    35: "Haste",
+    36: "Holy Avenger",
+    37: "Immunity",
+    38: "Improved Evasion",
+    39: "Spell Resistance",
+    40: "Saving Throw Bonus",
+    41: "Saving Throw vs Specific",
+    43: "Keen",
+    44: "Light",
+    45: "Mighty",
+    48: "On Hit Properties",
+    51: "Regeneration",
+    52: "Skill Bonus",
+    53: "Spell Immunity",
+    56: "Attack Bonus",
+    61: "True Seeing",
+    67: "Vampiric Regeneration",
+    71: "Massive Criticals",
+    73: "Weight Reduction",
+}
+
+
+class TlkReader:
+    def __init__(self, tlk_path: Optional[Path]) -> None:
+        self._data: Optional[bytes] = None
+        self._count = 0
+        self._str_off = 0
+        if tlk_path and tlk_path.is_file():
+            raw = tlk_path.read_bytes()
+            if len(raw) >= 20 and raw[:4] == b"TLK ":
+                _sig, _ver, _lang, cnt, str_off = struct.unpack_from("<4s4sIII", raw, 0)
+                self._data = raw
+                self._count = cnt
+                self._str_off = str_off
+
+    def get(self, strref: int) -> str:
+        if self._data is None or strref < 0 or strref >= self._count:
+            return ""
+        _flags, _snd, _vol, _pit, off, slen, _lenf = struct.unpack_from(
+            "<I16sIIIIf", self._data, 20 + strref * 40
+        )
+        if slen == 0:
+            return ""
+        return self._data[self._str_off + off : self._str_off + off + slen].decode("latin1", errors="replace")
+
+
+class Nwn2ItemCatalog:
+    def __init__(self) -> None:
+        self._loaded = False
+        self.tlk: Optional[TlkReader] = None
+        self.base_items: Dict[int, Dict[str, Any]] = {}
+        self.icon_names: Dict[int, str] = {}
+        self.icon_files: Dict[str, Path] = {}
+        self.items: List[Dict[str, Any]] = []
+        self.items_by_resref: Dict[str, Dict[str, Any]] = {}
+
+    def _game_root(self) -> Optional[Path]:
+        if ASSET_INDEX.data_dir:
+            return ASSET_INDEX.data_dir.parent
+        return None
+
+    def ensure_loaded(self) -> None:
+        if self._loaded:
+            return
+        self._loaded = True
+        root = self._game_root()
+        if not root:
+            return
+        data_dir = root / "Data"
+
+        # 1. Load dialog.tlk
+        tlk_path = root / "dialog.tlk"
+        if not tlk_path.is_file():
+            tlk_path = root / "localization" / "english" / "dialog.tlk"
+        self.tlk = TlkReader(tlk_path)
+
+        # 2. Load baseitems.2da & nwn2_icons.2DA (base -> x1 -> x2)
+        for zname, bi_entry, ic_entry in (
+            ("2da.zip", "2da/baseitems.2da", "2da/nwn2_icons.2DA"),
+            ("2da_x1.zip", "2DA_X1/baseitems.2da", "2DA_X1/nwn2_icons.2DA"),
+            ("2da_x2.zip", "2da_x2/2DA_X2/baseitems.2da", "2da_x2/2DA_X2/nwn2_icons.2DA"),
+        ):
+            zp = data_dir / zname
+            if not zp.is_file():
+                continue
+            with zipfile.ZipFile(zp, "r") as zf:
+                names = set(zf.namelist())
+                if bi_entry in names:
+                    for line in zf.read(bi_entry).decode("latin1", errors="replace").splitlines()[3:]:
+                        parts = line.split()
+                        if len(parts) >= 3 and parts[0].isdigit():
+                            bid = int(parts[0])
+                            strref = int(parts[1]) if parts[1].isdigit() else -1
+                            lbl = parts[2]
+                            disp = self.tlk.get(strref) if (self.tlk and strref >= 0) else lbl
+                            self.base_items[bid] = {
+                                "id": bid,
+                                "label": lbl,
+                                "name": disp or lbl,
+                                "category": classify_base_item(lbl, bid),
+                            }
+                if ic_entry in names:
+                    for line in zf.read(ic_entry).decode("latin1", errors="replace").splitlines()[3:]:
+                        parts = line.split()
+                        if len(parts) >= 2 and parts[0].isdigit() and parts[1] != "****":
+                            self.icon_names[int(parts[0])] = parts[1].lower()
+
+        # 3. Index loose upscaled & default item icons
+        for icon_root in (root / "ui" / "default" / "images" / "icons", root / "ui" / "upscaled" / "icons"):
+            if not icon_root.is_dir():
+                continue
+            for p in icon_root.rglob("*"):
+                if p.is_file() and p.suffix.lower() in (".dds", ".tga", ".png"):
+                    self.icon_files[p.stem.lower()] = p
+
+        # 4. Load or build item catalog from templates*.zip
+        if CATALOG_CACHE_PATH.is_file():
+            try:
+                cached = json.loads(CATALOG_CACHE_PATH.read_text(encoding="utf-8"))
+                if isinstance(cached, list) and len(cached) > 100:
+                    self.items = cached
+                    self.items_by_resref = {it["resref"].lower(): it for it in self.items}
+                    return
+            except Exception:
+                pass
+
+        self._build_catalog_from_zips(data_dir)
+
+    def resolve_loc_string(self, val: Any, fallback: str = "") -> str:
+        if isinstance(val, GffLocString):
+            txt = val.get_text("")
+            if txt:
+                return txt
+            if val.strref >= 0 and self.tlk:
+                resolved = self.tlk.get(val.strref)
+                if resolved:
+                    return resolved
+        elif isinstance(val, str) and val:
+            return val
+        return fallback
+
+    def summarize_properties(self, props_list: Any) -> List[str]:
+        if not isinstance(props_list, list):
+            return []
+        out = []
+        for ps in props_list:
+            if not isinstance(ps, GffStruct):
+                continue
+            pname_id = int(ps.get("PropertyName", -1))
+            val = int(ps.get("CostValue", 0))
+            label = ITEM_PROP_NAMES.get(pname_id, f"Property #{pname_id}")
+            if val > 0 and pname_id in (0, 1, 6, 10, 16, 40, 52, 56):
+                out.append(f"{label} (+{val})")
+            else:
+                out.append(label)
+        return out
+
+    def describe_item_struct(self, s: GffStruct, index: int = 0) -> Dict[str, Any]:
+        self.ensure_loaded()
+        base_id = int(s.get("BaseItem", 0))
+        bi = self.base_items.get(base_id, {"name": f"Item Type {base_id}", "category": "Misc & Quest"})
+        tag = str(s.get("Tag", "") or "")
+        resref = str(s.get("TemplateResRef", "") or tag)
+        name = self.resolve_loc_string(s.get("LocalizedName"), fallback=tag or resref or f"Item #{index}")
+        desc = self.resolve_loc_string(s.get("DescIdentified"), fallback="")
+        if not desc:
+            desc = self.resolve_loc_string(s.get("Description"), fallback="")
+        props = self.summarize_properties(s.get("PropertiesList"))
+        return {
+            "index": index,
+            "slotId": s.struct_id,
+            "resref": resref,
+            "tag": tag,
+            "name": name,
+            "description": desc,
+            "baseItem": base_id,
+            "baseItemName": bi["name"],
+            "category": bi["category"],
+            "icon": int(s.get("Icon", 0)),
+            "cost": int(s.get("Cost", 0)),
+            "stackSize": int(s.get("StackSize", 1)),
+            "charges": int(s.get("Charges", 0)),
+            "identified": int(s.get("Identified", 1)),
+            "plot": int(s.get("Plot", 0)),
+            "properties": props,
+        }
+
+    def _build_catalog_from_zips(self, data_dir: Path) -> None:
+        by_resref: Dict[str, Dict[str, Any]] = {}
+        for zname, source_tag in (
+            ("templates.zip", "NWN2 Base"),
+            ("templates_x1.zip", "Mask of the Betrayer"),
+            ("templates_x2.zip", "Storm of Zehir"),
+        ):
+            zp = data_dir / zname
+            if not zp.is_file():
+                continue
+            with zipfile.ZipFile(zp, "r") as zf:
+                for entry in zf.namelist():
+                    if not entry.lower().endswith(".uti"):
+                        continue
+                    stem = Path(entry).stem.lower()
+                    # Skip internal creature claws/bites/skins
+                    if stem.startswith(("nw_it_cre", "it_crew", "nx1_cre", "nx2_bite", "nx2_claw")):
+                        continue
+                    try:
+                        gff = parse_gff(zf.read(entry))
+                        r = gff.root
+                        info = self.describe_item_struct(r, index=0)
+                        info["resref"] = stem
+                        info["zipName"] = zname
+                        info["zipEntry"] = entry
+                        info["source"] = source_tag
+                        # Skip nameless internal items
+                        if not info["name"] or info["name"].startswith("Item #"):
+                            continue
+                        by_resref[stem] = info
+                    except Exception:
+                        continue
+
+        self.items = sorted(by_resref.values(), key=lambda x: (x["category"], x["name"].lower()))
+        self.items_by_resref = {it["resref"].lower(): it for it in self.items}
+        try:
+            CATALOG_CACHE_PATH.write_text(json.dumps(self.items), encoding="utf-8")
+        except Exception:
+            pass
+
+    def search(self, query: str = "", category: str = "All", sort_by: str = "name", limit: int = 80, offset: int = 0) -> Dict[str, Any]:
+        self.ensure_loaded()
+        q = query.strip().lower()
+        filtered = self.items
+        if category and category != "All":
+            filtered = [it for it in filtered if it["category"] == category]
+        if q:
+            filtered = [
+                it for it in filtered
+                if q in it["name"].lower()
+                or q in it["baseItemName"].lower()
+                or q in it["resref"].lower()
+                or q in it["description"].lower()
+            ]
+
+        if sort_by == "cost_desc":
+            filtered = sorted(filtered, key=lambda x: (-x["cost"], x["name"].lower()))
+        elif sort_by == "cost_asc":
+            filtered = sorted(filtered, key=lambda x: (x["cost"], x["name"].lower()))
+        elif sort_by == "magic":
+            filtered = sorted(filtered, key=lambda x: (-len(x["properties"]), -x["cost"], x["name"].lower()))
+        else:
+            filtered = sorted(filtered, key=lambda x: x["name"].lower())
+
+        cats = sorted({it["category"] for it in self.items})
+        return {
+            "total": len(filtered),
+            "catalogTotal": len(self.items),
+            "categories": ["All"] + cats,
+            "items": filtered[offset : offset + limit],
+        }
+
+    def load_template_struct(self, resref: str, stack_size: int = 1) -> GffStruct:
+        self.ensure_loaded()
+        meta = self.items_by_resref.get(resref.lower())
+        if not meta:
+            raise FileNotFoundError(f"Item blueprint not found: {resref}")
+        root = self._game_root()
+        if not root:
+            raise FileNotFoundError("NWN2 EE game folder not found.")
+        zp = root / "Data" / meta["zipName"]
+        with zipfile.ZipFile(zp, "r") as zf:
+            gff = parse_gff(zf.read(meta["zipEntry"]))
+        s = gff.root
+        s.struct_id = 0
+        s.set_value("Identified", 1, GFF_BYTE)
+        s.set_value("StackSize", max(1, min(999, int(stack_size))), GFF_WORD)
+        return s
+
+    @lru_cache(maxsize=256)
+    def get_icon_png(self, icon_id: int) -> Optional[bytes]:
+        self.ensure_loaded()
+        if Image is None:
+            return None
+        icon_stem = self.icon_names.get(int(icon_id), "")
+        if not icon_stem:
+            return None
+        path = self.icon_files.get(icon_stem.lower())
+        if not path or not path.is_file():
+            return None
+        try:
+            im = Image.open(path).convert("RGBA")
+            if im.width > 96 or im.height > 96:
+                im = im.resize((96, 96), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+            return buf.getvalue()
+        except Exception:
+            return None
+
+
+ITEM_CATALOG = Nwn2ItemCatalog()
