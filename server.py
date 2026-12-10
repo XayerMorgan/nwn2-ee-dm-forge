@@ -908,6 +908,22 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.wfile.write(png)
                 return
 
+            if route == "/api/voice/preview":
+                sid = int(qs.get("id", ["216"])[0])
+                clip = int(qs.get("clip", ["0"])[0])
+                res = ITEM_CATALOG.get_voice_preview_audio(sid, clip)
+                if not res:
+                    self.send_error_json("No audio sample found for this voice set.", status=404)
+                    return
+                audio_bytes, ctype = res
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(audio_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(audio_bytes)
+                return
+
             if route == "/api/character":
                 source_type = qs.get("sourceType", ["vault"])[0]
                 if source_type == "save":

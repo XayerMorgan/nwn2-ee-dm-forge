@@ -1432,7 +1432,21 @@ function bindEvents() {
 
   $("selectVoice").addEventListener("change", (e) => {
     state.draftChar.soundSetFile = parseInt(e.target.value, 10);
+    state._voiceClipIdx = 0;
     updateDirtyState();
+  });
+
+  $("previewVoiceBtn").addEventListener("click", () => {
+    const sid = parseInt($("selectVoice").value, 10);
+    if (Number.isNaN(sid)) return;
+    const clip = state._voiceClipIdx || 0;
+    state._voiceClipIdx = (clip + 1) % 6;
+    if (state._voiceAudio) {
+      state._voiceAudio.pause();
+    }
+    const audio = new Audio(`/api/voice/preview?id=${encodeURIComponent(sid)}&clip=${clip}&t=${Date.now()}`);
+    state._voiceAudio = audio;
+    audio.play().catch(() => showToast("No audio sample found for this voice set.", true));
   });
 
   document.querySelectorAll(".voice-filter").forEach((btn) => {

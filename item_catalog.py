@@ -128,6 +128,9 @@ class Nwn2ItemCatalog:
         self.items: List[Dict[str, Any]] = []
         self.items_by_resref: Dict[str, Dict[str, Any]] = {}
         self.soundsets: List[Dict[str, Any]] = []
+        self._ssf_index: Dict[str, Tuple[Path, str]] = {}
+        self._audio_index: Dict[str, Tuple[Path, str]] = {}
+        self._audio_indexed = False
 
     def _game_root(self) -> Optional[Path]:
         if ASSET_INDEX.data_dir:
@@ -447,6 +450,87 @@ class Nwn2ItemCatalog:
     def get_soundsets(self) -> List[Dict[str, Any]]:
         self.ensure_loaded()
         return self.soundsets
+
+    def _ensure_audio_indexed(self) -> None:
+        if self._audio_indexed:
+            return
+        self._audio_indexed = True
+        root = self._game_root()
+        if not root:
+            return
+        data_dir = root / "Data"
+
+        for zname in ("soundsets.zip", "soundsets_x1.zip", "soundsets_x2.zip"):
+            zp = data_dir / zname
+            if not zp.is_file():
+                continue
+            with zipfile.ZipFile(zp, "r") as zf:
+                for entry in zf.namelist():
+                    if entry.lower().endswith(".ssf"):
+                        self._ssf_index[Path(entry).stem.lower()] = (zp, entry)
+
+        audio_zips = [
+            data_dir / "sounds.zip",
+            data_dir / "sounds_x1.zip",
+            data_dir / "sounds_x2.zip",
+            root / "localization" / "english" / "data" / "vo.zip",
+            root / "localization" / "english" / "data" / "vo_x1.zip",
+            root / "localization" / "english" / "data" / "vo_x2.zip",
+        ]
+        for zp in audio_zips:
+            if not zp.is_file():
+                continue
+            with zipfile.ZipFile(zp, "r") as zf:
+                for entry in zf.namelist():
+                    if entry.lower().endswith(".wav"):
+                        self._audio_index[Path(entry).stem.lower()] = (zp, entry)
+
+    def get_voice_preview_audio(self, soundset_id: int, clip_idx: int = 0) -> Optional[Tuple[bytes, str]]:
+        """Extract a voice line from .ssf + sounds/vo zips and return (audio_bytes, content_type)."""
+        self.ensure_loaded()
+        self._ensure_audio_indexed()
+
+        ss = next((v for v in self.soundsets if int(v["id"]) == int(soundset_id)), None)
+        if not ss:
+            return None
+        resref = ss["resref"].lower()
+
+        candidates: List[str] = []
+        ssf_hit = self._ssf_index.get(resref)
+        if ssf_hit:
+            zp, entry = ssf_hit
+            with zipfile.ZipFile(zp, "r") as zf:
+                raw = zf.read(entry)
+            if len(raw) >= 16 and raw[:4] == b"SSF ":
+                _sig, _ver, cnt, off = struct.unpack_from("<4s4sII", raw, 0)
+                # Prefer lively lines: Battlecry 1/2/3 (1,2,3), Attack (0), Taunt/Select
+                for i in (1, 2, 3, 0, 12, 13, 14, 15, 4, 5, 6):
+                    if i < cnt and off + (i + 1) * 4 <= len(raw):
+                        eoff = struct.unpack_from("<I", raw, off + i * 4)[0]
+                        if eoff + 32 <= len(raw):
+                            clip_stem = raw[eoff : eoff + 32].split(b"\x00")[0].decode("latin1", errors="replace").strip().lower()
+                            if clip_stem and clip_stem in self._audio_index and clip_stem not in candidates:
+                                candidates.append(clip_stem)
+
+        # Fallback: prefix match in audio index (e.g. vs_faldom_bat1)
+        if not candidates:
+            prefix = f"{resref}_"
+            candidates = sorted([k for k in self._audio_index if k.startswith(prefix)])[:8]
+
+        if not candidates:
+            return None
+
+        chosen = candidates[int(clip_idx) % len(candidates)]
+        zp, entry = self._audio_index[chosen]
+        with zipfile.ZipFile(zp, "r") as zf:
+            raw_audio = zf.read(entry)
+
+        # NWN2 .wav files with 'BMU V1.0' header are standard MP3 streams
+        if raw_audio[:8] == b"BMU V1.0":
+            return raw_audio[8:], "audio/mpeg"
+        if raw_audio[:4] == b"RIFF":
+            return raw_audio, "audio/wav"
+        return raw_audio, "audio/mpeg"
 
     @lru_cache(maxsize=256)
     def get_icon_png(self, icon_id: int) -> Optional[bytes]:
