@@ -358,10 +358,12 @@ async function confirmRespecCharacter() {
 }
 
 function openDeleteModal(charSummary) {
-  state.pendingDelete = charSummary;
+  state.pendingDelete = { kind: "character", ...charSummary };
+  $("deleteModalTitle").textContent = "Delete Character from Vault?";
   $("deleteModalBody").innerHTML = `Are you sure you want to permanently remove <strong>${escapeHtml(
     charSummary.name || charSummary.file
   )}</strong> (<code>${escapeHtml(charSummary.file)}</code>) from <code>${escapeHtml(charSummary.vault)}</code>?`;
+  $("confirmDeleteBtn").textContent = "Yes, Delete Character";
   $("deleteModal").classList.remove("hidden");
 }
 
@@ -373,6 +375,11 @@ function closeDeleteModal() {
 async function confirmDeleteCharacter() {
   const target = state.pendingDelete;
   if (!target) return;
+  if (target.kind === "item") {
+    closeDeleteModal();
+    await modifyInventory(target.action, { index: target.item.index });
+    return;
+  }
   try {
     const res = await apiPost("/api/character/delete", {
       vault: target.vault,
@@ -644,8 +651,16 @@ function renderInventory() {
           <div class="inv-item-name">${escapeHtml(it.name)}</div>
           <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp</div>
         </div>
+        <button class="char-delete-btn inv-delete-btn" title="Delete ${escapeHtml(it.name)} from equipped gear" aria-label="Delete ${escapeHtml(it.name)}">✕</button>
       `;
-      card.addEventListener("click", () => inspectItem(it, "equipped"));
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".char-delete-btn")) return;
+        inspectItem(it, "equipped");
+      });
+      card.querySelector(".char-delete-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openDeleteItemModal(it, "remove_equipped", "Equipped Gear");
+      });
       eqEl.appendChild(card);
     });
   }
@@ -665,7 +680,7 @@ function renderInventory() {
           <div class="inv-item-name">${escapeHtml(it.name)}${stackTxt}</div>
           <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp</div>
         </div>
-        <button class="char-delete-btn" title="Remove from backpack">✕</button>
+        <button class="char-delete-btn inv-delete-btn" title="Delete ${escapeHtml(it.name)} from backpack" aria-label="Delete ${escapeHtml(it.name)}">✕</button>
       `;
       card.addEventListener("click", (e) => {
         if (e.target.closest(".char-delete-btn")) return;
@@ -673,11 +688,21 @@ function renderInventory() {
       });
       card.querySelector(".char-delete-btn").addEventListener("click", (e) => {
         e.stopPropagation();
-        modifyInventory("remove", { index: it.index });
+        openDeleteItemModal(it, "remove", "Backpack");
       });
       bpEl.appendChild(card);
     });
   }
+}
+
+function openDeleteItemModal(item, action, locationLabel) {
+  state.pendingDelete = { kind: "item", item, action, locationLabel };
+  $("deleteModalTitle").textContent = `Delete Item from ${locationLabel}?`;
+  $("deleteModalBody").innerHTML = `Are you sure you want to remove <strong>${escapeHtml(item.name)}</strong> (${escapeHtml(
+    item.baseItemName
+  )}) from your character's <strong>${escapeHtml(locationLabel)}</strong>?`;
+  $("confirmDeleteBtn").textContent = "Yes, Delete Item";
+  $("deleteModal").classList.remove("hidden");
 }
 
 function inspectItem(item, mode) {
@@ -709,7 +734,12 @@ function inspectItem(item, mode) {
       </div>
     `;
   } else {
-    actionHtml = `<div class="race-ids" style="margin-top:auto;">Currently Equipped (Slot ${item.slotId})</div>`;
+    actionHtml = `
+      <div class="insp-add-row">
+        <span class="race-ids" style="flex:1;">Equipped (Slot ${item.slotId})</span>
+        <button id="inspRemoveEqBtn" class="btn-danger" style="padding:8px 12px; font-size:12px;">Delete</button>
+      </div>
+    `;
   }
 
   panel.innerHTML = `
@@ -741,7 +771,11 @@ function inspectItem(item, mode) {
       modifyInventory("stack", { index: item.index, stackSize: qty });
     });
     $("inspRemoveBtn").addEventListener("click", () => {
-      modifyInventory("remove", { index: item.index });
+      openDeleteItemModal(item, "remove", "Backpack");
+    });
+  } else if (mode === "equipped") {
+    $("inspRemoveEqBtn").addEventListener("click", () => {
+      openDeleteItemModal(item, "remove_equipped", "Equipped Gear");
     });
   }
 }

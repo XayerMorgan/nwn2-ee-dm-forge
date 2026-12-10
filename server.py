@@ -1006,13 +1006,16 @@ class ForgeHandler(BaseHTTPRequestHandler):
                         r.set_value("ItemList", item_list, GFF_LIST)
                     if action == "add":
                         new_item = ITEM_CATALOG.load_template_struct(resref, stack_size=stack_size)
-                        # Assign next Repos_Index cleanly
                         max_repo = max((int(it.get("Repos_Index", -1)) for it in item_list if isinstance(it, GffStruct)), default=-1)
                         new_item.set_value("Repos_Index", max_repo + 1, GFF_DWORD)
                         item_list.append(new_item)
                     elif action == "remove":
                         if 0 <= item_index < len(item_list):
                             item_list.pop(item_index)
+                    elif action == "remove_equipped":
+                        equip_list = r.get("Equip_ItemList")
+                        if isinstance(equip_list, list) and 0 <= item_index < len(equip_list):
+                            equip_list.pop(item_index)
                     elif action == "stack":
                         if 0 <= item_index < len(item_list):
                             item_list[item_index].set_value("StackSize", stack_size, GFF_WORD)
