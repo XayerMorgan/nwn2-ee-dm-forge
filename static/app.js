@@ -19,6 +19,7 @@ const state = {
   pendingDelete: null,
   pendingDuplicate: null,
   available3DParts: { heads: [], hairs: [] },
+  voiceFilter: "All",
   armory: { items: [], total: 0, offset: 0, loaded: false, selected: null },
   originalChar: null,
   draftChar: null,
@@ -83,6 +84,39 @@ async function apiPost(url, payload) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
+}
+
+function populateVoiceSelect() {
+  const sel = $("selectVoice");
+  const all = (state.lookups && state.lookups.soundsets) || [];
+  const curId = state.draftChar ? Number(state.draftChar.soundSetFile) : 216;
+  const f = state.voiceFilter || "All";
+
+  const filtered = all.filter((v) => {
+    if (f === "Male") return v.group === "Player" && v.gender === "Male";
+    if (f === "Female") return v.group === "Player" && v.gender === "Female";
+    if (f === "Companion") return v.group === "Companion";
+    return true;
+  });
+
+  sel.innerHTML = "";
+  let found = false;
+  for (const v of filtered) {
+    const opt = document.createElement("option");
+    opt.value = v.id;
+    const tag = v.group === "Companion" ? `[Companion • ${v.gender}] ` : "";
+    opt.textContent = `${tag}${v.name} (${v.id})`;
+    if (Number(v.id) === curId) found = true;
+    sel.appendChild(opt);
+  }
+  if (!found) {
+    const match = all.find((v) => Number(v.id) === curId);
+    const opt = document.createElement("option");
+    opt.value = curId;
+    opt.textContent = match ? `${match.name} (${curId})` : `Custom Voice ID (${curId})`;
+    sel.insertBefore(opt, sel.firstChild);
+  }
+  sel.value = String(curId);
 }
 
 function populateSelect(selectEl, items, currentValue, customLabelPrefix = "Custom ID") {
@@ -549,6 +583,7 @@ function populateEditorForm() {
   populateSelect($("selectAppearance"), L.appearances, c.appearance.type, "Appearance ID");
   populateSelect($("selectWings"), L.wings, c.appearance.wings, "Wings ID");
   populateSelect($("selectTail"), L.tails, c.appearance.tail, "Tail ID");
+  populateVoiceSelect();
 
   $("inputAppearanceRaw").value = c.appearance.type;
   $("inputHead").value = c.appearance.head;
@@ -888,6 +923,7 @@ function computeChangedFields() {
   if (JSON.stringify(o.alignment) !== JSON.stringify(d.alignment)) changed.push("Alignment");
   if (o.race !== d.race || o.subrace !== d.subrace) changed.push("Race/Subrace");
   if (o.gender !== d.gender) changed.push("Gender");
+  if (o.soundSetFile !== d.soundSetFile) changed.push("Voice");
   if (JSON.stringify(o.appearance) !== JSON.stringify(d.appearance)) changed.push("Appearance");
   if (JSON.stringify(o.tints) !== JSON.stringify(d.tints)) changed.push("Tints");
   if (o.age !== d.age || o.deity !== d.deity || o.portrait !== d.portrait || o.description !== d.description) {
@@ -1005,6 +1041,7 @@ async function saveCharacter() {
     deity: d.deity,
     age: d.age,
     gender: d.gender,
+    soundSetFile: d.soundSetFile,
     portrait: d.portrait,
     gold: d.gold,
     experience: d.experience,
@@ -1357,6 +1394,20 @@ function bindEvents() {
     state.draftChar.gender = parseInt(e.target.value, 10);
     updateDirtyState();
     schedule3DRefresh();
+  });
+
+  $("selectVoice").addEventListener("change", (e) => {
+    state.draftChar.soundSetFile = parseInt(e.target.value, 10);
+    updateDirtyState();
+  });
+
+  document.querySelectorAll(".voice-filter").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".voice-filter").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.voiceFilter = btn.dataset.vfilter;
+      populateVoiceSelect();
+    });
   });
 
   $("selectAppearance").addEventListener("change", (e) => {

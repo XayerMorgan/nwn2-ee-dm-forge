@@ -127,6 +127,7 @@ class Nwn2ItemCatalog:
         self.icon_files: Dict[str, Path] = {}
         self.items: List[Dict[str, Any]] = []
         self.items_by_resref: Dict[str, Dict[str, Any]] = {}
+        self.soundsets: List[Dict[str, Any]] = []
 
     def _game_root(self) -> Optional[Path]:
         if ASSET_INDEX.data_dir:
@@ -187,7 +188,39 @@ class Nwn2ItemCatalog:
                 if p.is_file() and p.suffix.lower() in (".dds", ".tga", ".png"):
                     self.icon_files[p.stem.lower()] = p
 
-        # 4. Load or build item catalog from templates*.zip
+        # 4. Load playable & companion voice sets from soundset.2da
+        ss_map: Dict[int, Dict[str, Any]] = {}
+        for zname, ss_entry in (
+            ("2da.zip", "2da/soundset.2da"),
+            ("2da_x1.zip", "2DA_X1/soundset.2da"),
+            ("2da_x2.zip", "2da_x2/2DA_X2/soundset.2da"),
+        ):
+            zp = data_dir / zname
+            if not zp.is_file():
+                continue
+            with zipfile.ZipFile(zp, "r") as zf:
+                if ss_entry not in zf.namelist():
+                    continue
+                for line in zf.read(ss_entry).decode("latin1", errors="replace").splitlines()[3:]:
+                    parts = line.split()
+                    if len(parts) >= 6 and parts[0].isdigit():
+                        sid = int(parts[0])
+                        lbl, resref, strref_s, gender, stype = parts[1], parts[2], parts[3], parts[4], parts[5]
+                        if not resref.lower().startswith("vs_"):
+                            continue
+                        if stype not in ("0", "1"):
+                            continue
+                        name = self.tlk.get(int(strref_s)) if (self.tlk and strref_s.isdigit()) else lbl
+                        ss_map[sid] = {
+                            "id": sid,
+                            "name": name or lbl,
+                            "gender": "Female" if gender == "1" else "Male",
+                            "group": "Companion" if stype == "1" else "Player",
+                            "resref": resref,
+                        }
+        self.soundsets = sorted(ss_map.values(), key=lambda x: (0 if x["group"] == "Player" else 1, x["gender"], x["name"].lower()))
+
+        # 5. Load or build item catalog from templates*.zip
         if CATALOG_CACHE_PATH.is_file():
             try:
                 cached = json.loads(CATALOG_CACHE_PATH.read_text(encoding="utf-8"))
@@ -410,6 +443,10 @@ class Nwn2ItemCatalog:
         s.set_value("Identified", 1, GFF_BYTE)
         s.set_value("StackSize", max(1, min(999, int(stack_size))), GFF_WORD)
         return s
+
+    def get_soundsets(self) -> List[Dict[str, Any]]:
+        self.ensure_loaded()
+        return self.soundsets
 
     @lru_cache(maxsize=256)
     def get_icon_png(self, icon_id: int) -> Optional[bytes]:

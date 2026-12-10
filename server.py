@@ -278,6 +278,7 @@ def struct_to_full(
         "deity": str(r.get("Deity", "") or ""),
         "age": int(r.get("Age", 25)),
         "gender": int(r.get("Gender", 0)),
+        "soundSetFile": int(r.get("SoundSetFile", 216)),
         "portrait": str(r.get("Portrait", "") or ""),
         "gold": int(r.get("Gold", 0)),
         "experience": xp,
@@ -357,6 +358,8 @@ def apply_edits_to_struct(r: GffStruct, payload: Dict[str, Any]) -> None:
         r.set_value("Age", max(1, min(9999, int(payload["age"]))), GFF_INT)
     if "gender" in payload:
         r.set_value("Gender", max(0, min(1, int(payload["gender"]))), GFF_BYTE)
+    if "soundSetFile" in payload:
+        r.set_value("SoundSetFile", max(0, min(65535, int(payload["soundSetFile"]))), GFF_WORD)
     if "portrait" in payload:
         r.set_value("Portrait", str(payload["portrait"])[:32], GFF_CRESREF)
 
@@ -787,6 +790,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
                         "wings": WINGS,
                         "tails": TAILS,
                         "genders": GENDERS,
+                        "soundsets": ITEM_CATALOG.get_soundsets(),
                         "xpTable": XP_TABLE,
                         "nwn2Root": str(NWN2_ROOT),
                     }
