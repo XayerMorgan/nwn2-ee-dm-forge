@@ -1,0 +1,1235 @@
+/* NWN2 EE DM Forge — Character Grimoire Frontend */
+
+const ABILITIES = [
+  { key: "Str", name: "Strength" },
+  { key: "Dex", name: "Dexterity" },
+  { key: "Con", name: "Constitution" },
+  { key: "Int", name: "Intelligence" },
+  { key: "Wis", name: "Wisdom" },
+  { key: "Cha", name: "Charisma" },
+];
+
+const state = {
+  lookups: null,
+  vaults: [],
+  saves: [],
+  activeVault: "localvault",
+  activeSaveFolder: "",
+  saveCharacters: [],
+  pendingDelete: null,
+  pendingDuplicate: null,
+  available3DParts: { heads: [], hairs: [] },
+  originalChar: null,
+  draftChar: null,
+  backups: [],
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, isError = false) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.toggle("error", isError);
+  el.classList.remove("hidden");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => el.classList.add("hidden"), 4200);
+}
+
+function xpForLevel(lvl) {
+  const n = Math.max(1, Math.min(30, parseInt(lvl, 10) || 1));
+  return 500 * n * (n - 1);
+}
+
+function levelForXp(xp) {
+  const val = Math.max(0, parseInt(xp, 10) || 0);
+  let lvl = 1;
+  for (let i = 1; i <= 30; i++) {
+    if (val >= xpForLevel(i)) lvl = i;
+    else break;
+  }
+  return lvl;
+}
+
+function abilityMod(score) {
+  const mod = Math.floor((Number(score) - 10) / 2);
+  return mod >= 0 ? `+${mod}` : `${mod}`;
+}
+
+function alignmentName(lc, ge) {
+  const law = lc >= 70 ? "Lawful" : lc <= 30 ? "Chaotic" : "Neutral";
+  const good = ge >= 70 ? "Good" : ge <= 30 ? "Evil" : "Neutral";
+  if (law === "Neutral" && good === "Neutral") return "True Neutral";
+  return `${law} ${good}`;
+}
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+async function apiGet(url) {
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+async function apiPost(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function populateSelect(selectEl, items, currentValue, customLabelPrefix = "Custom ID") {
+  selectEl.innerHTML = "";
+  let found = false;
+  for (const item of items) {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = `${item.name} (${item.id})`;
+    if (Number(item.id) === Number(currentValue)) found = true;
+    selectEl.appendChild(opt);
+  }
+  if (currentValue !== undefined && !found) {
+    const opt = document.createElement("option");
+    opt.value = currentValue;
+    opt.textContent = `${customLabelPrefix} (${currentValue})`;
+    selectEl.appendChild(opt);
+  }
+  if (currentValue !== undefined) {
+    selectEl.value = String(currentValue);
+  }
+}
+
+function renderVaultList() {
+  const container = $("characterList");
+  const isSaves = state.activeVault === "saves";
+  $("saveSelectorBox").classList.toggle("hidden", !isSaves);
+
+  let chars = [];
+  if (isSaves) {
+    chars = state.saveCharacters || [];
+    if (!state.saves.length) {
+      container.innerHTML = `<div class="empty-state">No saved games with <code>resgff.zip</code> found in <code>saves/</code>.</div>`;
+      return;
+    }
+  } else {
+    const vaultObj = state.vaults.find((v) => v.vault === state.activeVault);
+    chars = vaultObj ? vaultObj.characters : [];
+  }
+
+  if (!chars.length) {
+    container.innerHTML = isSaves
+      ? `<div class="empty-state">No characters found in this saved game.</div>`
+      : `<div class="empty-state">No <code>.bic</code> characters found in <code>${state.activeVault}</code>.</div>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  for (const c of chars) {
+    const card = document.createElement("div");
+    card.className = "char-card";
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+
+    const isSel =
+      state.originalChar &&
+      state.originalChar.sourceType === (c.sourceType || "vault") &&
+      state.originalChar.file === c.file &&
+      (c.sourceType === "save"
+        ? state.originalChar.saveFolder === c.saveFolder
+        : state.originalChar.vault === c.vault);
+    if (isSel) card.classList.add("selected");
+
+    const classText = (c.classes || []).map((cl) => `${cl.name} ${cl.level}`).join(" / ") || "Adventurer";
+    const rolePill =
+      c.sourceType === "save"
+        ? c.isPlayer
+          ? `<span class="role-pill role-player">Player</span>`
+          : `<span class="role-pill role-companion">Companion</span>`
+        : "";
+
+    const deleteBtnHtml =
+      c.sourceType !== "save"
+        ? `<button class="char-delete-btn" title="Delete ${escapeHtml(c.file)} from vault" aria-label="Delete ${escapeHtml(c.name || c.file)}">✕</button>`
+        : "";
+    const dupBtnHtml = `<button class="char-action-btn char-dup-btn" title="Duplicate (and optionally flip gender) to Local Vault" aria-label="Duplicate ${escapeHtml(c.name || c.file)}">⧉</button>`;
+
+    card.innerHTML = `
+      <div class="char-card-top">
+        <div class="char-card-name">${escapeHtml(c.name || c.file)}${rolePill}</div>
+        <div class="char-card-actions">${dupBtnHtml}${deleteBtnHtml}</div>
+      </div>
+      <div class="char-card-meta">${escapeHtml(c.subraceName || c.raceName || "")} • ${escapeHtml(classText)}</div>
+      <div class="char-card-footer">
+        <span>${escapeHtml(c.file)}</span>
+        <span class="char-card-gold">${Number(c.gold || 0).toLocaleString()} gp</span>
+      </div>
+    `;
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".char-delete-btn") || e.target.closest(".char-dup-btn")) return;
+      if (c.sourceType === "save") {
+        loadSaveCharacter(c.saveFolder, c.file);
+      } else {
+        loadCharacter(c.vault, c.file);
+      }
+    });
+
+    const dupBtn = card.querySelector(".char-dup-btn");
+    if (dupBtn) {
+      dupBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openDuplicateModal(c);
+      });
+    }
+
+    const delBtn = card.querySelector(".char-delete-btn");
+    if (delBtn) {
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openDeleteModal(c);
+      });
+    }
+
+    container.appendChild(card);
+  }
+}
+
+function openDuplicateModal(charObj) {
+  state.pendingDuplicate = charObj;
+  const first = charObj.firstName || charObj.name || "Hero";
+  const last = charObj.lastName || "";
+  $("duplicateModalSub").textContent = `Source: ${
+    charObj.sourceType === "save" ? `Save (${charObj.saveFolder}) / ${charObj.file}` : `${charObj.vault} / ${charObj.file}`
+  }`;
+  $("dupFirstName").value = `${first} Copy`;
+  $("dupLastName").value = last;
+  $("dupFlipGender").checked = false;
+  $("duplicateModal").classList.remove("hidden");
+}
+
+function closeDuplicateModal() {
+  state.pendingDuplicate = null;
+  $("duplicateModal").classList.add("hidden");
+}
+
+async function confirmDuplicateCharacter() {
+  const src = state.pendingDuplicate;
+  if (!src) return;
+  try {
+    const res = await apiPost("/api/character/duplicate", {
+      sourceType: src.sourceType || "vault",
+      vault: src.vault,
+      saveFolder: src.saveFolder,
+      file: src.file,
+      targetVault: "localvault",
+      newFirstName: $("dupFirstName").value.trim(),
+      newLastName: $("dupLastName").value.trim(),
+      flipGender: $("dupFlipGender").checked,
+    });
+    closeDuplicateModal();
+    // Switch to localvault and open the newly duplicated hero
+    state.activeVault = "localvault";
+    document.querySelectorAll(".vault-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.vault === "localvault");
+    });
+    await loadVaults();
+    await loadCharacter("localvault", res.file);
+    showToast(`Created ${res.file} in localvault!`);
+  } catch (err) {
+    closeDuplicateModal();
+    showToast(err.message, true);
+  }
+}
+
+function openVisualGuide(section = "races") {
+  const w = Math.min(1160, Math.max(820, window.outerWidth - 80));
+  const h = Math.min(860, Math.max(640, window.outerHeight - 60));
+  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+  const hash = section ? `#${section}` : "";
+  const win = window.open(
+    `reference.html${hash}`,
+    "NWN2ForgeVisualGuide",
+    `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
+  );
+  if (win) win.focus();
+}
+
+function updateRespecInfo() {
+  if (!state.lookups || !state.lookups.baseClasses) return;
+  const id = parseInt($("selectRespecClass").value, 10);
+  const bc = state.lookups.baseClasses.find((x) => Number(x.id) === id);
+  if (!bc) return;
+  $("respecClassInfo").textContent = `${bc.name} • d${bc.hitDie} HP • ${bc.skillPts}+INT skill pts/lvl • ${bc.alignNote}`;
+}
+
+function openRespecModal() {
+  const c = state.originalChar;
+  if (!c) return;
+  const id = parseInt($("selectRespecClass").value, 10);
+  const bc = state.lookups.baseClasses.find((x) => Number(x.id) === id);
+  const keepXp = $("respecKeepXp").checked;
+  const autoAlign = $("respecAutoAlign").checked;
+  const curClasses = (c.classes || []).map((cl) => `${cl.name} ${cl.level}`).join(" / ");
+  $("respecModalBody").innerHTML = `Reset <strong>${escapeHtml(
+    `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file
+  )}</strong> from <strong>${escapeHtml(curClasses)}</strong> to <strong>Level 1 ${escapeHtml(bc.name)}</strong>?<br/><br/>` +
+    `${keepXp ? `XP (<strong>${Number(c.experience).toLocaleString()}</strong> — Level ${levelForXp(c.experience)} eligible) will be preserved.` : "XP will be reset to 0."}` +
+    `${autoAlign && bc.autoAlign ? `<br/>Alignment will be adjusted to satisfy <strong>${escapeHtml(bc.alignNote)}</strong>.` : ""}`;
+  $("respecModal").classList.remove("hidden");
+}
+
+function closeRespecModal() {
+  $("respecModal").classList.add("hidden");
+}
+
+async function confirmRespecCharacter() {
+  const c = state.originalChar;
+  if (!c) return;
+  const newClassId = parseInt($("selectRespecClass").value, 10);
+  const keepXp = $("respecKeepXp").checked;
+  const autoAlign = $("respecAutoAlign").checked;
+  try {
+    const res = await apiPost("/api/character/respec", {
+      sourceType: c.sourceType || "vault",
+      vault: c.vault,
+      saveFolder: c.saveFolder,
+      file: c.file,
+      newClassId,
+      keepXp,
+      autoAlign,
+    });
+    closeRespecModal();
+    state.originalChar = deepClone(res.character);
+    state.draftChar = deepClone(res.character);
+    state.backups = res.backups || [];
+    populateEditorForm();
+    if (c.sourceType === "save") {
+      await loadSaveCharacters(c.saveFolder);
+    } else {
+      await loadVaults();
+    }
+    showToast(`Respecced to Level 1! Load in NWN2 EE and click Level Up to rebuild. (Backup: ${res.backupFile})`);
+  } catch (err) {
+    closeRespecModal();
+    showToast(err.message, true);
+  }
+}
+
+function openDeleteModal(charSummary) {
+  state.pendingDelete = charSummary;
+  $("deleteModalBody").innerHTML = `Are you sure you want to permanently remove <strong>${escapeHtml(
+    charSummary.name || charSummary.file
+  )}</strong> (<code>${escapeHtml(charSummary.file)}</code>) from <code>${escapeHtml(charSummary.vault)}</code>?`;
+  $("deleteModal").classList.remove("hidden");
+}
+
+function closeDeleteModal() {
+  state.pendingDelete = null;
+  $("deleteModal").classList.add("hidden");
+}
+
+async function confirmDeleteCharacter() {
+  const target = state.pendingDelete;
+  if (!target) return;
+  try {
+    const res = await apiPost("/api/character/delete", {
+      vault: target.vault,
+      file: target.file,
+    });
+    closeDeleteModal();
+    if (
+      state.originalChar &&
+      state.originalChar.sourceType === "vault" &&
+      state.originalChar.vault === target.vault &&
+      state.originalChar.file === target.file
+    ) {
+      state.originalChar = null;
+      state.draftChar = null;
+      $("editorPanel").classList.add("hidden");
+      $("noSelectionPanel").classList.remove("hidden");
+    }
+    await loadVaults();
+    showToast(`Deleted ${target.file} (safety archive: ${res.archivedAs})`);
+  } catch (err) {
+    closeDeleteModal();
+    showToast(err.message, true);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderAbilityGrid() {
+  const grid = $("abilityGrid");
+  grid.innerHTML = "";
+  const attrs = state.draftChar.attributes;
+
+  for (const ab of ABILITIES) {
+    const val = attrs[ab.key];
+    const card = document.createElement("div");
+    card.className = "ability-card";
+    card.innerHTML = `
+      <div class="ability-abbr">${ab.key.toUpperCase()}</div>
+      <div class="ability-name">${ab.name}</div>
+      <div class="ability-controls">
+        <button class="stat-step" data-stat="${ab.key}" data-delta="-1">−</button>
+        <input type="number" class="forge-input ability-input" id="stat-${ab.key}" min="1" max="255" value="${val}" />
+        <button class="stat-step" data-stat="${ab.key}" data-delta="1">+</button>
+      </div>
+      <div class="ability-mod" id="mod-${ab.key}">${abilityMod(val)}</div>
+    `;
+    grid.appendChild(card);
+  }
+
+  grid.querySelectorAll(".stat-step").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.stat;
+      const d = parseInt(btn.dataset.delta, 10);
+      const next = Math.max(1, Math.min(255, Number(state.draftChar.attributes[k]) + d));
+      state.draftChar.attributes[k] = next;
+      $(`stat-${k}`).value = next;
+      $(`mod-${k}`).textContent = abilityMod(next);
+      updateDirtyState();
+    });
+  });
+
+  for (const ab of ABILITIES) {
+    $(`stat-${ab.key}`).addEventListener("input", (e) => {
+      const next = Math.max(1, Math.min(255, parseInt(e.target.value, 10) || 1));
+      state.draftChar.attributes[ab.key] = next;
+      $(`mod-${ab.key}`).textContent = abilityMod(next);
+      updateDirtyState();
+    });
+  }
+}
+
+function renderClassEditor() {
+  const container = $("classListEditor");
+  container.innerHTML = "";
+  const classes = state.draftChar.classes || [];
+  if (!classes.length) {
+    container.innerHTML = `<div class="empty-state">No classes found in ClassList.</div>`;
+    return;
+  }
+  classes.forEach((cl, idx) => {
+    const row = document.createElement("div");
+    row.className = "class-row";
+    row.innerHTML = `
+      <strong>${escapeHtml(cl.name)}</strong>
+      <label>Level</label>
+      <input type="number" class="forge-input" min="1" max="30" value="${cl.level}" data-class-idx="${idx}" />
+    `;
+    row.querySelector("input").addEventListener("input", (e) => {
+      const lvl = Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 1));
+      state.draftChar.classes[idx].level = lvl;
+      updateHeroHeader();
+      updateDirtyState();
+    });
+    container.appendChild(row);
+  });
+}
+
+function renderBackups() {
+  const list = $("backupList");
+  $("backupCountBadge").textContent = state.backups.length;
+  if (!state.backups.length) {
+    list.innerHTML = `<div class="empty-state">No backups yet for this character. One will be created automatically when you click <strong>Inscribe to Vault</strong>.</div>`;
+    return;
+  }
+  list.innerHTML = "";
+  for (const b of state.backups) {
+    const row = document.createElement("div");
+    row.className = "backup-item";
+    row.innerHTML = `
+      <div>
+        <div class="backup-name">${escapeHtml(b.backupFile)}</div>
+        <div class="backup-meta">${escapeHtml(b.createdAt)} • ${(b.sizeBytes / 1024).toFixed(1)} KB</div>
+      </div>
+      <button class="pill-btn">Restore</button>
+    `;
+    row.querySelector("button").addEventListener("click", () => restoreBackup(b.backupFile));
+    list.appendChild(row);
+  }
+}
+
+function updateHeroHeader() {
+  const c = state.draftChar;
+  if (!c) return;
+  const fullName = `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file;
+  const sub = state.lookups.subraces.find((s) => Number(s.id) === Number(c.subrace));
+  const race = state.lookups.races.find((r) => Number(r.id) === Number(c.race));
+  const raceLabel = sub ? sub.name : race ? race.name : `Race ${c.race}`;
+  const classStr = (c.classes || []).map((cl) => `${cl.name} ${cl.level}`).join(" / ");
+  const totalLvl = (c.classes || []).reduce((sum, cl) => sum + Number(cl.level || 0), 0);
+
+  if (c.sourceType === "save") {
+    const sv = state.saves.find((s) => s.saveFolder === c.saveFolder);
+    $("heroVaultBadge").textContent = sv ? `Save: ${sv.saveName}` : `Save: ${c.saveFolder}`;
+  } else {
+    $("heroVaultBadge").textContent = c.vault;
+  }
+  $("heroFileBadge").textContent = c.file;
+  $("heroDisplayName").textContent = fullName;
+  $("heroSubtitle").textContent = `${raceLabel} • ${classStr}`;
+  $("heroCurrentLevel").textContent = totalLvl;
+  $("heroXpLevel").textContent = levelForXp(c.experience);
+  $("heroGoldSummary").textContent = Number(c.gold || 0).toLocaleString();
+}
+
+function updateAlignmentUI() {
+  const lc = Number(state.draftChar.alignment.lawfulChaotic);
+  const ge = Number(state.draftChar.alignment.goodEvil);
+  $("inputLawfulChaotic").value = lc;
+  $("inputGoodEvil").value = ge;
+  $("lcValue").textContent = lc;
+  $("geValue").textContent = ge;
+  const name = alignmentName(lc, ge);
+  $("alignmentReadout").textContent = name;
+
+  document.querySelectorAll(".align-cell").forEach((cell) => {
+    const cellName = alignmentName(Number(cell.dataset.lc), Number(cell.dataset.ge));
+    cell.classList.toggle("active", cellName === name);
+  });
+}
+
+function populateEditorForm() {
+  const c = state.draftChar;
+  const L = state.lookups;
+
+  updateHeroHeader();
+
+  // Progression & Gold
+  const xpLvl = levelForXp(c.experience);
+  $("targetLevelSlider").value = xpLvl;
+  $("targetLevelReadout").textContent = `Level ${xpLvl}`;
+  $("inputExperience").value = c.experience;
+  $("inputGold").value = c.gold;
+  $("inputMaxHp").value = c.combat.maxHitPoints;
+  $("inputCurrentHp").value = c.combat.currentHitPoints;
+  $("inputSkillPoints").value = c.combat.skillPoints;
+  $("inputBab").value = c.combat.baseAttackBonus;
+  renderClassEditor();
+
+  // Class Respec controls
+  const curClassStr = (c.classes || []).map((cl) => `${cl.name} ${cl.level}`).join(" / ") || "None";
+  $("respecCurrentClasses").textContent = curClassStr;
+  const respecSel = $("selectRespecClass");
+  if (!respecSel.options.length && L.baseClasses) {
+    for (const bc of L.baseClasses) {
+      const opt = document.createElement("option");
+      opt.value = bc.id;
+      opt.textContent = bc.name;
+      respecSel.appendChild(opt);
+    }
+    respecSel.value = "6"; // Default to Paladin
+  }
+  updateRespecInfo();
+
+  // Attributes & Alignment
+  renderAbilityGrid();
+  updateAlignmentUI();
+
+  // Race & Appearance
+  populateSelect($("selectSubrace"), L.subraces, c.subrace, "Subrace ID");
+  populateSelect($("selectRace"), L.races, c.race, "Race ID");
+  populateSelect($("selectGender"), L.genders, c.gender, "Gender");
+  populateSelect($("selectAppearance"), L.appearances, c.appearance.type, "Appearance ID");
+  populateSelect($("selectWings"), L.wings, c.appearance.wings, "Wings ID");
+  populateSelect($("selectTail"), L.tails, c.appearance.tail, "Tail ID");
+
+  $("inputAppearanceRaw").value = c.appearance.type;
+  $("inputHead").value = c.appearance.head;
+  $("inputHair").value = c.appearance.hair;
+  $("inputFHair").value = c.appearance.fhair;
+  $("inputNeverDrawHelmet").checked = Boolean(c.appearance.neverDrawHelmet);
+  $("inputScaleX").value = c.appearance.modelScale.x;
+  $("inputScaleY").value = c.appearance.modelScale.y;
+  $("inputScaleZ").value = c.appearance.modelScale.z;
+
+  $("tintHead1").value = c.tints.head["1"];
+  $("tintHead2").value = c.tints.head["2"];
+  $("tintHead3").value = c.tints.head["3"];
+  $("tintHair1").value = c.tints.hair["1"];
+  $("tintHair2").value = c.tints.hair["2"];
+  $("tintHair3").value = c.tints.hair["3"];
+
+  // Identity & Lore
+  $("inputFirstName").value = c.firstName;
+  $("inputLastName").value = c.lastName;
+  $("inputAge").value = c.age;
+  $("inputDeity").value = c.deity;
+  $("inputPortrait").value = c.portrait;
+  $("inputDescription").value = c.description;
+
+  renderBackups();
+  updateDirtyState();
+  schedule3DRefresh();
+}
+
+let _preview3DTimer = null;
+function schedule3DRefresh() {
+  if (!state.draftChar) return;
+  $("stepperHeadVal").textContent = `#${state.draftChar.appearance.head}`;
+  $("stepperHairVal").textContent = `#${state.draftChar.appearance.hair}`;
+  $("stepperFHairVal").textContent = `#${state.draftChar.appearance.fhair}`;
+  clearTimeout(_preview3DTimer);
+  _preview3DTimer = setTimeout(async () => {
+    if (!state.draftChar) return;
+    await refreshAvailable3DParts();
+    if (window.DMForge3D) {
+      window.DMForge3D.loadCharacter(state.draftChar);
+    }
+  }, 140);
+}
+
+async function refreshAvailable3DParts() {
+  const c = state.draftChar;
+  if (!c) return;
+  try {
+    const qs = new URLSearchParams({
+      race: String(c.race ?? 6),
+      subrace: String(c.subrace ?? 17),
+      appearance: String(c.appearance?.type ?? 6),
+      gender: String(c.gender ?? 0),
+    });
+    const data = await apiGet(`/api/3d/parts?${qs.toString()}`);
+    state.available3DParts = { heads: data.heads || [], hairs: data.hairs || [] };
+    $("availHeadsCount").textContent = data.heads?.length ? `(${data.heads.length} in game)` : "";
+    $("availHairsCount").textContent = data.hairs?.length ? `(${data.hairs.length} in game)` : "";
+  } catch (_) {}
+}
+
+function stepPartId(field, delta) {
+  if (!state.draftChar) return;
+  if (field === "fhair") {
+    const next = Math.max(0, Math.min(12, Number(state.draftChar.appearance.fhair || 0) + delta));
+    state.draftChar.appearance.fhair = next;
+    $("inputFHair").value = next;
+  } else {
+    const list = field === "head" ? state.available3DParts.heads : state.available3DParts.hairs;
+    const cur = Number(state.draftChar.appearance[field] || 1);
+    let next = cur + delta;
+    if (list && list.length) {
+      const idx = list.indexOf(cur);
+      if (idx >= 0) {
+        next = list[(idx + delta + list.length) % list.length];
+      } else {
+        next = delta > 0 ? list[0] : list[list.length - 1];
+      }
+    } else {
+      next = Math.max(field === "hair" ? 0 : 1, Math.min(30, next));
+    }
+    state.draftChar.appearance[field] = next;
+    $(field === "head" ? "inputHead" : "inputHair").value = next;
+  }
+  updateDirtyState();
+  schedule3DRefresh();
+}
+
+function computeChangedFields() {
+  const o = state.originalChar;
+  const d = state.draftChar;
+  if (!o || !d) return [];
+  const changed = [];
+  if (o.firstName !== d.firstName || o.lastName !== d.lastName) changed.push("Name");
+  if (o.gold !== d.gold) changed.push("Gold");
+  if (o.experience !== d.experience) changed.push("XP/Level");
+  if (JSON.stringify(o.attributes) !== JSON.stringify(d.attributes)) changed.push("Attributes");
+  if (JSON.stringify(o.combat) !== JSON.stringify(d.combat)) changed.push("Vitals");
+  if (JSON.stringify(o.alignment) !== JSON.stringify(d.alignment)) changed.push("Alignment");
+  if (o.race !== d.race || o.subrace !== d.subrace) changed.push("Race/Subrace");
+  if (o.gender !== d.gender) changed.push("Gender");
+  if (JSON.stringify(o.appearance) !== JSON.stringify(d.appearance)) changed.push("Appearance");
+  if (JSON.stringify(o.tints) !== JSON.stringify(d.tints)) changed.push("Tints");
+  if (o.age !== d.age || o.deity !== d.deity || o.portrait !== d.portrait || o.description !== d.description) {
+    changed.push("Lore/Identity");
+  }
+  if (JSON.stringify(o.classes) !== JSON.stringify(d.classes)) changed.push("Class Levels");
+  return changed;
+}
+
+function updateDirtyState() {
+  const changed = computeChangedFields();
+  const dirty = changed.length > 0;
+  $("dirtyDot").classList.toggle("dirty", dirty);
+  $("dirtySummary").textContent = dirty
+    ? `Pending changes: ${changed.join(", ")}`
+    : "No unsaved changes";
+  $("saveBtn").disabled = !dirty;
+  $("revertBtn").disabled = !dirty;
+}
+
+async function loadVaults() {
+  try {
+    const data = await apiGet("/api/vaults");
+    state.vaults = data.vaults || [];
+    if (state.activeVault !== "saves") renderVaultList();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadSavesList() {
+  try {
+    const data = await apiGet("/api/saves");
+    state.saves = data.saves || [];
+    const sel = $("selectSaveFolder");
+    sel.innerHTML = "";
+    for (const s of state.saves) {
+      const opt = document.createElement("option");
+      opt.value = s.saveFolder;
+      const modPart = s.module ? ` (${s.module})` : "";
+      opt.textContent = `${s.saveName}${modPart} — ${s.modifiedAt}`;
+      sel.appendChild(opt);
+    }
+    if (state.saves.length) {
+      if (!state.activeSaveFolder || !state.saves.some((s) => s.saveFolder === state.activeSaveFolder)) {
+        state.activeSaveFolder = state.saves[0].saveFolder;
+      }
+      sel.value = state.activeSaveFolder;
+      await loadSaveCharacters(state.activeSaveFolder);
+    } else {
+      state.saveCharacters = [];
+      if (state.activeVault === "saves") renderVaultList();
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadSaveCharacters(saveFolder) {
+  try {
+    state.activeSaveFolder = saveFolder;
+    const data = await apiGet(`/api/save/characters?saveFolder=${encodeURIComponent(saveFolder)}`);
+    state.saveCharacters = data.characters || [];
+    if (state.activeVault === "saves") renderVaultList();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadCharacter(vault, file) {
+  try {
+    const data = await apiGet(
+      `/api/character?sourceType=vault&vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(file)}`
+    );
+    state.originalChar = deepClone(data.character);
+    state.draftChar = deepClone(data.character);
+    state.backups = data.backups || [];
+
+    $("noSelectionPanel").classList.add("hidden");
+    $("editorPanel").classList.remove("hidden");
+    populateEditorForm();
+    renderVaultList();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadSaveCharacter(saveFolder, file) {
+  try {
+    const data = await apiGet(
+      `/api/character?sourceType=save&saveFolder=${encodeURIComponent(saveFolder)}&file=${encodeURIComponent(file)}`
+    );
+    state.originalChar = deepClone(data.character);
+    state.draftChar = deepClone(data.character);
+    state.backups = data.backups || [];
+
+    $("noSelectionPanel").classList.add("hidden");
+    $("editorPanel").classList.remove("hidden");
+    populateEditorForm();
+    renderVaultList();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function saveCharacter() {
+  const d = state.draftChar;
+  const o = state.originalChar;
+  if (!d) return;
+
+  const edits = {
+    firstName: d.firstName,
+    lastName: d.lastName,
+    description: d.description,
+    deity: d.deity,
+    age: d.age,
+    gender: d.gender,
+    portrait: d.portrait,
+    gold: d.gold,
+    experience: d.experience,
+    attributes: d.attributes,
+    combat: d.combat,
+    alignment: d.alignment,
+    race: d.race,
+    subrace: d.subrace,
+    appearance: d.appearance,
+    tints: d.tints,
+  };
+
+  if (JSON.stringify(o.classes) !== JSON.stringify(d.classes)) {
+    edits.classes = d.classes.map((cl) => ({ index: cl.index, level: cl.level }));
+  }
+
+  try {
+    $("saveBtn").disabled = true;
+    const res = await apiPost("/api/character/save", {
+      sourceType: d.sourceType || "vault",
+      vault: d.vault,
+      saveFolder: d.saveFolder,
+      file: d.file,
+      edits,
+    });
+    state.originalChar = deepClone(res.character);
+    state.draftChar = deepClone(res.character);
+    state.backups = res.backups || [];
+    populateEditorForm();
+    if (d.sourceType === "save") {
+      await loadSaveCharacters(d.saveFolder);
+    } else {
+      await loadVaults();
+    }
+    const extra = d.sourceType === "save" && d.file.toLowerCase() === "player.bic" ? " (+ synced playerlist.ifo)" : "";
+    showToast(`Inscribed ${d.file}${extra}! Backup saved as ${res.backupFile}`);
+  } catch (err) {
+    showToast(err.message, true);
+    updateDirtyState();
+  }
+}
+
+async function restoreBackup(backupFile) {
+  const c = state.originalChar;
+  if (!c) return;
+  try {
+    const res = await apiPost("/api/backups/restore", {
+      sourceType: c.sourceType || "vault",
+      vault: c.vault,
+      saveFolder: c.saveFolder,
+      file: c.file,
+      backupFile,
+    });
+    state.originalChar = deepClone(res.character);
+    state.draftChar = deepClone(res.character);
+    state.backups = res.backups || [];
+    populateEditorForm();
+    if (c.sourceType === "save") {
+      await loadSaveCharacters(c.saveFolder);
+    } else {
+      await loadVaults();
+    }
+    showToast(`Restored ${backupFile} (previous state archived to ${res.safetyBackup})`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function bindEvents() {
+  // Vault tabs
+  document.querySelectorAll(".vault-tab").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      document.querySelectorAll(".vault-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.activeVault = btn.dataset.vault;
+      if (state.activeVault === "saves") {
+        await loadSavesList();
+      } else {
+        renderVaultList();
+      }
+    });
+  });
+
+  $("selectSaveFolder").addEventListener("change", (e) => {
+    loadSaveCharacters(e.target.value);
+  });
+
+  $("refreshVaultsBtn").addEventListener("click", async () => {
+    if (state.activeVault === "saves") {
+      await loadSavesList();
+    } else {
+      await loadVaults();
+    }
+  });
+
+  // Delete modal
+  $("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
+  $("confirmDeleteBtn").addEventListener("click", confirmDeleteCharacter);
+  $("deleteModal").addEventListener("click", (e) => {
+    if (e.target === $("deleteModal")) closeDeleteModal();
+  });
+
+  // Duplicate modal & Hero button
+  $("heroDuplicateBtn").addEventListener("click", () => {
+    if (state.draftChar) openDuplicateModal(state.draftChar);
+  });
+  $("cancelDuplicateBtn").addEventListener("click", closeDuplicateModal);
+  $("confirmDuplicateBtn").addEventListener("click", confirmDuplicateCharacter);
+  $("duplicateModal").addEventListener("click", (e) => {
+    if (e.target === $("duplicateModal")) closeDuplicateModal();
+  });
+
+  // Flip Gender button inside Race & Appearance
+  $("flipGenderBtn").addEventListener("click", () => {
+    if (!state.draftChar) return;
+    const next = Number(state.draftChar.gender) === 0 ? 1 : 0;
+    state.draftChar.gender = next;
+    $("selectGender").value = String(next);
+    if (next === 1) {
+      state.draftChar.appearance.fhair = 0;
+      $("inputFHair").value = 0;
+    }
+    updateDirtyState();
+    showToast(`Flipped gender to ${next === 1 ? "Female" : "Male"}. Click Inscribe to save.`);
+  });
+
+  // Pop-out Visual Guide buttons
+  $("openGuideHeaderBtn").addEventListener("click", () => openVisualGuide("races"));
+  $("openGuideTabBtn").addEventListener("click", () => openVisualGuide("races"));
+  document.querySelectorAll("[data-open-guide]").forEach((btn) => {
+    btn.addEventListener("click", () => openVisualGuide(btn.dataset.openGuide));
+  });
+
+  // Class Respec events
+  $("selectRespecClass").addEventListener("change", updateRespecInfo);
+  $("openRespecBtn").addEventListener("click", openRespecModal);
+  $("cancelRespecBtn").addEventListener("click", closeRespecModal);
+  $("confirmRespecBtn").addEventListener("click", confirmRespecCharacter);
+  $("respecModal").addEventListener("click", (e) => {
+    if (e.target === $("respecModal")) closeRespecModal();
+  });
+
+  // 3D Live Stepper buttons
+  $("headPrevBtn").addEventListener("click", () => stepPartId("head", -1));
+  $("headNextBtn").addEventListener("click", () => stepPartId("head", 1));
+  $("hairPrevBtn").addEventListener("click", () => stepPartId("hair", -1));
+  $("hairNextBtn").addEventListener("click", () => stepPartId("hair", 1));
+  $("fhairPrevBtn").addEventListener("click", () => stepPartId("fhair", -1));
+  $("fhairNextBtn").addEventListener("click", () => stepPartId("fhair", 1));
+
+  // Listen for one-click Apply messages from the Pop-out Visual Guide
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || msg.source !== "NWN2_DM_FORGE_GUIDE" || !state.draftChar) return;
+    if (msg.type === "APPLY_RACE") {
+      state.draftChar.race = msg.payload.race;
+      state.draftChar.subrace = msg.payload.subrace;
+      state.draftChar.appearance.type = msg.payload.appearance;
+      populateEditorForm();
+      showToast("Applied Race, Subrace & Body Appearance from Visual Guide!");
+    } else if (msg.type === "APPLY_HAIR") {
+      state.draftChar.appearance.hair = msg.payload.value;
+      populateEditorForm();
+      showToast(`Applied Hair Style #${msg.payload.value} from Visual Guide!`);
+    } else if (msg.type === "APPLY_HEAD") {
+      state.draftChar.appearance.head = msg.payload.value;
+      populateEditorForm();
+      showToast(`Applied Head Model #${msg.payload.value} from Visual Guide!`);
+    } else if (msg.type === "APPLY_FHAIR") {
+      state.draftChar.appearance.fhair = msg.payload.value;
+      populateEditorForm();
+      showToast(`Applied Facial Hair #${msg.payload.value} from Visual Guide!`);
+    } else if (msg.type === "APPLY_APPEARANCE") {
+      state.draftChar.appearance.type = msg.payload.value;
+      populateEditorForm();
+      showToast(`Applied Raw Appearance ID ${msg.payload.value} from Visual Guide!`);
+    } else if (msg.type === "APPLY_EXTRA") {
+      if (msg.payload.field === "wings") state.draftChar.appearance.wings = msg.payload.value;
+      if (msg.payload.field === "tail") state.draftChar.appearance.tail = msg.payload.value;
+      populateEditorForm();
+      showToast(`Applied ${msg.payload.field} (${msg.payload.value}) from Visual Guide!`);
+    } else if (msg.type === "APPLY_TINTS") {
+      state.draftChar.tints.head = { ...msg.payload.head };
+      state.draftChar.tints.hair = { ...msg.payload.hair };
+      populateEditorForm();
+      showToast("Applied Forgotten Realms tint palette from Visual Guide!");
+    }
+  });
+
+  // Grimoire tabs
+  document.querySelectorAll(".grimoire-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".grimoire-tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`tab-${btn.dataset.tab}`).classList.add("active");
+      if (btn.dataset.tab === "appearance") {
+        setTimeout(() => {
+          if (window.DMForge3D) window.DMForge3D.resize();
+          schedule3DRefresh();
+        }, 40);
+      }
+    });
+  });
+
+  // XP & Level slider
+  $("targetLevelSlider").addEventListener("input", (e) => {
+    const lvl = parseInt(e.target.value, 10);
+    const xp = xpForLevel(lvl);
+    $("targetLevelReadout").textContent = `Level ${lvl}`;
+    $("inputExperience").value = xp;
+    state.draftChar.experience = xp;
+    updateHeroHeader();
+    updateDirtyState();
+  });
+
+  document.querySelectorAll("[data-set-level]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lvl = parseInt(btn.dataset.setLevel, 10);
+      const xp = xpForLevel(lvl);
+      $("targetLevelSlider").value = lvl;
+      $("targetLevelReadout").textContent = `Level ${lvl}`;
+      $("inputExperience").value = xp;
+      state.draftChar.experience = xp;
+      updateHeroHeader();
+      updateDirtyState();
+    });
+  });
+
+  $("inputExperience").addEventListener("input", (e) => {
+    const xp = Math.max(0, parseInt(e.target.value, 10) || 0);
+    state.draftChar.experience = xp;
+    const lvl = levelForXp(xp);
+    $("targetLevelSlider").value = lvl;
+    $("targetLevelReadout").textContent = `Level ${lvl}`;
+    updateHeroHeader();
+    updateDirtyState();
+  });
+
+  // Gold & Vitals
+  $("inputGold").addEventListener("input", (e) => {
+    state.draftChar.gold = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateHeroHeader();
+    updateDirtyState();
+  });
+
+  document.querySelectorAll("[data-add-gold]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const delta = parseInt(btn.dataset.addGold, 10);
+      state.draftChar.gold = Math.max(0, Number(state.draftChar.gold || 0) + delta);
+      $("inputGold").value = state.draftChar.gold;
+      updateHeroHeader();
+      updateDirtyState();
+    });
+  });
+
+  $("inputMaxHp").addEventListener("input", (e) => {
+    state.draftChar.combat.maxHitPoints = Math.max(1, parseInt(e.target.value, 10) || 1);
+    updateDirtyState();
+  });
+  $("inputCurrentHp").addEventListener("input", (e) => {
+    state.draftChar.combat.currentHitPoints = Math.max(1, parseInt(e.target.value, 10) || 1);
+    updateDirtyState();
+  });
+  $("inputSkillPoints").addEventListener("input", (e) => {
+    state.draftChar.combat.skillPoints = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateDirtyState();
+  });
+  $("inputBab").addEventListener("input", (e) => {
+    state.draftChar.combat.baseAttackBonus = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateDirtyState();
+  });
+
+  // Ability Presets
+  $("presetHeroicBtn").addEventListener("click", () => {
+    for (const ab of ABILITIES) state.draftChar.attributes[ab.key] = 16;
+    renderAbilityGrid();
+    updateDirtyState();
+  });
+  $("presetDemigodBtn").addEventListener("click", () => {
+    for (const ab of ABILITIES) state.draftChar.attributes[ab.key] = 22;
+    renderAbilityGrid();
+    updateDirtyState();
+  });
+
+  // Alignment
+  document.querySelectorAll(".align-cell").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.draftChar.alignment.lawfulChaotic = parseInt(btn.dataset.lc, 10);
+      state.draftChar.alignment.goodEvil = parseInt(btn.dataset.ge, 10);
+      updateAlignmentUI();
+      updateDirtyState();
+    });
+  });
+  $("inputLawfulChaotic").addEventListener("input", (e) => {
+    state.draftChar.alignment.lawfulChaotic = parseInt(e.target.value, 10);
+    updateAlignmentUI();
+    updateDirtyState();
+  });
+  $("inputGoodEvil").addEventListener("input", (e) => {
+    state.draftChar.alignment.goodEvil = parseInt(e.target.value, 10);
+    updateAlignmentUI();
+    updateDirtyState();
+  });
+
+  // Race & Appearance
+  $("selectSubrace").addEventListener("change", (e) => {
+    const subId = parseInt(e.target.value, 10);
+    state.draftChar.subrace = subId;
+    if ($("autoSyncAppearance").checked) {
+      const sub = state.lookups.subraces.find((s) => Number(s.id) === subId);
+      if (sub) {
+        state.draftChar.race = sub.race;
+        state.draftChar.appearance.type = sub.appearance;
+        populateSelect($("selectRace"), state.lookups.races, sub.race, "Race ID");
+        populateSelect($("selectAppearance"), state.lookups.appearances, sub.appearance, "Appearance ID");
+        $("inputAppearanceRaw").value = sub.appearance;
+      }
+    }
+    updateHeroHeader();
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+
+  $("selectRace").addEventListener("change", (e) => {
+    state.draftChar.race = parseInt(e.target.value, 10);
+    updateHeroHeader();
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+
+  $("selectGender").addEventListener("change", (e) => {
+    state.draftChar.gender = parseInt(e.target.value, 10);
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+
+  $("selectAppearance").addEventListener("change", (e) => {
+    const id = parseInt(e.target.value, 10);
+    state.draftChar.appearance.type = id;
+    $("inputAppearanceRaw").value = id;
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+
+  $("inputAppearanceRaw").addEventListener("input", (e) => {
+    const id = Math.max(0, parseInt(e.target.value, 10) || 0);
+    state.draftChar.appearance.type = id;
+    populateSelect($("selectAppearance"), state.lookups.appearances, id, "Appearance ID");
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+
+  $("inputHead").addEventListener("input", (e) => {
+    state.draftChar.appearance.head = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+  $("inputHair").addEventListener("input", (e) => {
+    state.draftChar.appearance.hair = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+  $("inputFHair").addEventListener("input", (e) => {
+    state.draftChar.appearance.fhair = Math.max(0, parseInt(e.target.value, 10) || 0);
+    updateDirtyState();
+    schedule3DRefresh();
+  });
+  $("selectWings").addEventListener("change", (e) => {
+    state.draftChar.appearance.wings = parseInt(e.target.value, 10);
+    updateDirtyState();
+  });
+  $("selectTail").addEventListener("change", (e) => {
+    state.draftChar.appearance.tail = parseInt(e.target.value, 10);
+    updateDirtyState();
+  });
+  $("inputNeverDrawHelmet").addEventListener("change", (e) => {
+    state.draftChar.appearance.neverDrawHelmet = e.target.checked ? 1 : 0;
+    updateDirtyState();
+  });
+
+  for (const axis of ["x", "y", "z"]) {
+    $(`inputScale${axis.toUpperCase()}`).addEventListener("input", (e) => {
+      const val = Math.max(0.25, Math.min(3.0, parseFloat(e.target.value) || 1.0));
+      if ($("lockUniformScale").checked) {
+        state.draftChar.appearance.modelScale = { x: val, y: val, z: val };
+        $("inputScaleX").value = val;
+        $("inputScaleY").value = val;
+        $("inputScaleZ").value = val;
+      } else {
+        state.draftChar.appearance.modelScale[axis] = val;
+      }
+      updateDirtyState();
+    });
+  }
+
+  for (const [elId, group, ch] of [
+    ["tintHead1", "head", "1"],
+    ["tintHead2", "head", "2"],
+    ["tintHead3", "head", "3"],
+    ["tintHair1", "hair", "1"],
+    ["tintHair2", "hair", "2"],
+    ["tintHair3", "hair", "3"],
+  ]) {
+    $(elId).addEventListener("input", (e) => {
+      state.draftChar.tints[group][ch] = e.target.value;
+      updateDirtyState();
+      schedule3DRefresh();
+    });
+  }
+
+  // Identity & Lore
+  $("inputFirstName").addEventListener("input", (e) => {
+    state.draftChar.firstName = e.target.value;
+    updateHeroHeader();
+    updateDirtyState();
+  });
+  $("inputLastName").addEventListener("input", (e) => {
+    state.draftChar.lastName = e.target.value;
+    updateHeroHeader();
+    updateDirtyState();
+  });
+  $("inputAge").addEventListener("input", (e) => {
+    state.draftChar.age = Math.max(1, parseInt(e.target.value, 10) || 1);
+    updateDirtyState();
+  });
+  $("inputDeity").addEventListener("input", (e) => {
+    state.draftChar.deity = e.target.value;
+    updateDirtyState();
+  });
+  $("inputPortrait").addEventListener("input", (e) => {
+    state.draftChar.portrait = e.target.value;
+    updateDirtyState();
+  });
+  $("inputDescription").addEventListener("input", (e) => {
+    state.draftChar.description = e.target.value;
+    updateDirtyState();
+  });
+
+  // Save & Revert
+  $("saveBtn").addEventListener("click", saveCharacter);
+  $("revertBtn").addEventListener("click", () => {
+    state.draftChar = deepClone(state.originalChar);
+    populateEditorForm();
+    showToast("Reverted unsaved edits.");
+  });
+}
+
+async function init() {
+  bindEvents();
+  try {
+    state.lookups = await apiGet("/api/lookups");
+    $("rootPathDisplay").textContent = `Local Vault Grimoire • ${state.lookups.nwn2Root}`;
+    await loadVaults();
+    // Auto-select first character in localvault if available
+    const lv = state.vaults.find((v) => v.vault === "localvault");
+    if (lv && lv.characters && lv.characters.length) {
+      await loadCharacter("localvault", lv.characters[0].file);
+    }
+  } catch (err) {
+    showToast(`Initialization failed: ${err.message}`, true);
+  }
+}
+
+init();

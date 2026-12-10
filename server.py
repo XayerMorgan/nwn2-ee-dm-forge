@@ -1,0 +1,1141 @@
+"""
+NWN2 EE DM Forge — Local Backend Server (100% Local Execution).
+
+Supports:
+- Vault .bic files (localvault, dmvault, servervault): read, edit, backup, restore, delete (with safety archive).
+- Saved Games (saves/<folder>/resgff.zip): read & edit Player Character (updates BOTH player.bic and
+  playerlist.ifo Mod_PlayerList[0]) and Story Companions (*.ros), with full resgff.zip backups & restore.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import mimetypes
+import os
+import shutil
+import sys
+import urllib.parse
+import zipfile
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from gff import (
+    GFF_BYTE,
+    GFF_CEXOLOC_STRING,
+    GFF_CEXOS_STRING,
+    GFF_CHAR,
+    GFF_CRESREF,
+    GFF_DWORD,
+    GFF_FLOAT,
+    GFF_INT,
+    GFF_LIST,
+    GFF_SHORT,
+    GFF_WORD,
+    GffField,
+    GffLocString,
+    GffStruct,
+    parse_gff,
+    serialize_gff,
+)
+from nwn2_data import (
+    APPEARANCES,
+    BASE_CLASS_BY_ID,
+    BASE_CLASS_RULES,
+    CLASSES,
+    GENDERS,
+    RACE_BY_ID,
+    RACES,
+    SUBRACE_BY_ID,
+    SUBRACES,
+    TAILS,
+    WINGS,
+    XP_TABLE,
+    level_for_xp,
+)
+from mdb_loader import ASSET_INDEX, get_character_3d_model, render_tinted_texture_png
+
+TOOL_DIR = Path(__file__).resolve().parent
+NWN2_ROOT = TOOL_DIR.parent.parent  # ...\Neverwinter Nights 2
+STATIC_DIR = TOOL_DIR / "static"
+BACKUP_DIR = TOOL_DIR / "backups"
+SAVES_DIR = NWN2_ROOT / "saves"
+ALLOWED_VAULTS = ("localvault", "dmvault", "servervault")
+
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def safe_vault_file(vault: str, filename: str) -> Path:
+    if vault not in ALLOWED_VAULTS:
+        raise ValueError(f"Invalid vault: {vault}")
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        raise ValueError(f"Invalid filename: {filename}")
+    if not filename.lower().endswith(".bic"):
+        raise ValueError("Only .bic character files are supported.")
+    path = (NWN2_ROOT / vault / filename).resolve()
+    vault_dir = (NWN2_ROOT / vault).resolve()
+    if path.parent != vault_dir:
+        raise ValueError("Path traversal detected.")
+    if not path.is_file():
+        raise FileNotFoundError(f"Character file not found: {vault}/{filename}")
+    return path
+
+
+def safe_save_dir(save_folder: str) -> Path:
+    if not save_folder or "/" in save_folder or "\\" in save_folder or ".." in save_folder:
+        raise ValueError(f"Invalid save folder: {save_folder}")
+    path = (SAVES_DIR / save_folder).resolve()
+    if path.parent != SAVES_DIR.resolve() or not path.is_dir():
+        raise FileNotFoundError(f"Save folder not found: {save_folder}")
+    if not (path / "resgff.zip").is_file():
+        raise FileNotFoundError(f"resgff.zip not found in save: {save_folder}")
+    return path
+
+
+def safe_save_entry(entry: str) -> str:
+    if not entry or "/" in entry or "\\" in entry or ".." in entry:
+        raise ValueError(f"Invalid save entry: {entry}")
+    low = entry.lower()
+    if not (low == "player.bic" or low.endswith(".ros")):
+        raise ValueError("Only player.bic and companion .ros entries are supported.")
+    return entry
+
+
+def prettify_ros_name(filename: str) -> str:
+    stem = Path(filename).stem
+    if stem.lower().startswith("npc_"):
+        stem = stem[4:]
+    return " ".join(part.capitalize() for part in stem.split("_") if part) or filename
+
+
+def rgb_to_hex(r: int, g: int, b: int) -> str:
+    return f"#{max(0, min(255, int(r))):02x}{max(0, min(255, int(g))):02x}{max(0, min(255, int(b))):02x}"
+
+
+def hex_to_rgb(hex_str: str) -> Tuple[int, int, int]:
+    h = hex_str.strip().lstrip("#")
+    if len(h) != 6:
+        raise ValueError(f"Invalid hex color: {hex_str}")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def read_tint_triplet(root: GffStruct, field_name: str) -> Dict[str, str]:
+    defaults = {"1": "#cfa784", "2": "#bedee8", "3": "#573b17"}
+    outer = root.get(field_name)
+    if not isinstance(outer, GffStruct):
+        return defaults
+    tintable = outer.get("Tintable")
+    if not isinstance(tintable, GffStruct):
+        tintable = outer
+    tint = tintable.get("Tint")
+    if not isinstance(tint, GffStruct):
+        return defaults
+    out = {}
+    for ch in ("1", "2", "3"):
+        c = tint.get(ch)
+        if isinstance(c, GffStruct):
+            out[ch] = rgb_to_hex(c.get("r", 255), c.get("g", 255), c.get("b", 255))
+        else:
+            out[ch] = defaults[ch]
+    return out
+
+
+def write_tint_triplet(root: GffStruct, field_name: str, colors: Dict[str, str]) -> None:
+    outer = root.get(field_name)
+    if not isinstance(outer, GffStruct):
+        return
+    tintable = outer.get("Tintable")
+    if not isinstance(tintable, GffStruct):
+        tintable = outer
+    tint = tintable.get("Tint")
+    if not isinstance(tint, GffStruct):
+        return
+    for ch in ("1", "2", "3"):
+        if ch in colors:
+            c = tint.get(ch)
+            if isinstance(c, GffStruct):
+                r, g, b = hex_to_rgb(colors[ch])
+                c.set_value("r", r, GFF_BYTE)
+                c.set_value("g", g, GFF_BYTE)
+                c.set_value("b", b, GFF_BYTE)
+
+
+def get_loc_text(root: GffStruct, field_name: str) -> str:
+    val = root.get(field_name)
+    if isinstance(val, GffLocString):
+        return val.get_text("")
+    return str(val or "")
+
+
+def set_loc_text(root: GffStruct, field_name: str, text: str) -> None:
+    val = root.get(field_name)
+    if isinstance(val, GffLocString):
+        val.set_text(text)
+    else:
+        root.set_value(field_name, GffLocString(strref=-1, substrings=[(0, text)]), GFF_CEXOLOC_STRING)
+
+
+def struct_to_summary(
+    r: GffStruct,
+    *,
+    source_type: str,
+    vault: str,
+    file_name: str,
+    save_folder: Optional[str] = None,
+    size_bytes: int = 0,
+    modified_at: str = "",
+) -> Dict[str, Any]:
+    first = get_loc_text(r, "FirstName")
+    last = get_loc_text(r, "LastName")
+    full_name = (f"{first} {last}").strip()
+    if not full_name:
+        full_name = prettify_ros_name(file_name) if file_name.lower().endswith(".ros") else Path(file_name).stem
+
+    class_list = r.get("ClassList", []) or []
+    classes_out = []
+    total_level = 0
+    for cs in class_list:
+        cid = int(cs.get("Class", 0))
+        clvl = int(cs.get("ClassLevel", 0))
+        total_level += clvl
+        classes_out.append({"id": cid, "name": CLASSES.get(cid, f"Class {cid}"), "level": clvl})
+
+    race_id = int(r.get("Race", 6))
+    subrace_id = int(r.get("Subrace", 17))
+    xp = int(r.get("Experience", 0))
+    return {
+        "sourceType": source_type,
+        "vault": vault,
+        "saveFolder": save_folder,
+        "file": file_name,
+        "isPlayer": file_name.lower() == "player.bic",
+        "name": full_name,
+        "firstName": first,
+        "lastName": last,
+        "race": race_id,
+        "raceName": RACE_BY_ID.get(race_id, f"Race {race_id}"),
+        "subrace": subrace_id,
+        "subraceName": SUBRACE_BY_ID.get(subrace_id, f"Subrace {subrace_id}"),
+        "classes": classes_out,
+        "totalLevel": total_level,
+        "xpLevel": level_for_xp(xp),
+        "gold": int(r.get("Gold", 0)),
+        "experience": xp,
+        "sizeBytes": size_bytes,
+        "modifiedAt": modified_at,
+    }
+
+
+def struct_to_full(
+    r: GffStruct,
+    *,
+    source_type: str,
+    vault: str,
+    file_name: str,
+    full_path: str,
+    save_folder: Optional[str] = None,
+    size_bytes: int = 0,
+    modified_at: str = "",
+) -> Dict[str, Any]:
+    class_list = r.get("ClassList", []) or []
+    classes_out = []
+    total_level = 0
+    for idx, cs in enumerate(class_list):
+        cid = int(cs.get("Class", 0))
+        clvl = int(cs.get("ClassLevel", 0))
+        total_level += clvl
+        classes_out.append(
+            {"index": idx, "id": cid, "name": CLASSES.get(cid, f"Class {cid}"), "level": clvl}
+        )
+
+    ms = r.get("ModelScale")
+    scale = {"x": 1.0, "y": 1.0, "z": 1.0}
+    if isinstance(ms, GffStruct):
+        scale = {
+            "x": round(float(ms.get("x", 1.0)), 3),
+            "y": round(float(ms.get("y", 1.0)), 3),
+            "z": round(float(ms.get("z", 1.0)), 3),
+        }
+
+    first = get_loc_text(r, "FirstName")
+    last = get_loc_text(r, "LastName")
+    display_fallback = prettify_ros_name(file_name) if file_name.lower().endswith(".ros") else Path(file_name).stem
+
+    xp = int(r.get("Experience", 0))
+    return {
+        "sourceType": source_type,
+        "vault": vault,
+        "saveFolder": save_folder,
+        "file": file_name,
+        "fullPath": full_path,
+        "displayFallback": display_fallback,
+        "firstName": first,
+        "lastName": last,
+        "description": get_loc_text(r, "Description"),
+        "deity": str(r.get("Deity", "") or ""),
+        "age": int(r.get("Age", 25)),
+        "gender": int(r.get("Gender", 0)),
+        "portrait": str(r.get("Portrait", "") or ""),
+        "gold": int(r.get("Gold", 0)),
+        "experience": xp,
+        "totalLevel": total_level,
+        "xpLevel": level_for_xp(xp),
+        "classes": classes_out,
+        "lvlStatCount": len(r.get("LvlStatList", []) or []),
+        "attributes": {
+            "Str": int(r.get("Str", 10)),
+            "Dex": int(r.get("Dex", 10)),
+            "Con": int(r.get("Con", 10)),
+            "Int": int(r.get("Int", 10)),
+            "Wis": int(r.get("Wis", 10)),
+            "Cha": int(r.get("Cha", 10)),
+        },
+        "combat": {
+            "hitPoints": int(r.get("HitPoints", 10)),
+            "maxHitPoints": int(r.get("MaxHitPoints", 10)),
+            "currentHitPoints": int(r.get("CurrentHitPoints", 10)),
+            "skillPoints": int(r.get("SkillPoints", 0)),
+            "baseAttackBonus": int(r.get("BaseAttackBonus", 0)),
+        },
+        "alignment": {
+            "goodEvil": int(r.get("GoodEvil", 50)),
+            "lawfulChaotic": int(r.get("LawfulChaotic", 50)),
+        },
+        "race": int(r.get("Race", 6)),
+        "subrace": int(r.get("Subrace", 17)),
+        "appearance": {
+            "type": int(r.get("Appearance_Type", 6)),
+            "head": int(r.get("Appearance_Head", 1)),
+            "hair": int(r.get("Appearance_Hair", 1)),
+            "fhair": int(r.get("Appearance_FHair", 0)),
+            "wings": int(r.get("Wings", 0)),
+            "tail": int(r.get("Tail", 0)),
+            "neverDrawHelmet": int(r.get("NeverDrawHelmet", 0)),
+            "modelScale": scale,
+        },
+        "tints": {
+            "head": read_tint_triplet(r, "Tint_Head"),
+            "hair": read_tint_triplet(r, "Tint_Hair"),
+        },
+        "sizeBytes": size_bytes,
+        "modifiedAt": modified_at,
+    }
+
+
+def apply_edits_to_struct(r: GffStruct, payload: Dict[str, Any]) -> None:
+    if "firstName" in payload:
+        # Don't overwrite TLK strref-only companions with empty string unless user typed one
+        fn = str(payload["firstName"])
+        existing_fn = get_loc_text(r, "FirstName")
+        if fn or existing_fn:
+            set_loc_text(r, "FirstName", fn)
+    if "lastName" in payload:
+        ln = str(payload["lastName"])
+        existing_ln = get_loc_text(r, "LastName")
+        if ln or existing_ln:
+            set_loc_text(r, "LastName", ln)
+    if "description" in payload:
+        set_loc_text(r, "Description", str(payload["description"]))
+    if "deity" in payload:
+        r.set_value("Deity", str(payload["deity"]), GFF_CEXOS_STRING)
+    if "age" in payload:
+        r.set_value("Age", max(1, min(9999, int(payload["age"]))), GFF_INT)
+    if "gender" in payload:
+        r.set_value("Gender", max(0, min(1, int(payload["gender"]))), GFF_BYTE)
+    if "portrait" in payload:
+        r.set_value("Portrait", str(payload["portrait"])[:32], GFF_CRESREF)
+
+    if "gold" in payload:
+        r.set_value("Gold", max(0, min(0xFFFFFFFF, int(payload["gold"]))), GFF_DWORD)
+    if "experience" in payload:
+        r.set_value("Experience", max(0, min(0xFFFFFFFF, int(payload["experience"]))), GFF_DWORD)
+
+    attrs = payload.get("attributes")
+    if isinstance(attrs, dict):
+        for stat in ("Str", "Dex", "Con", "Int", "Wis", "Cha"):
+            if stat in attrs:
+                r.set_value(stat, max(1, min(255, int(attrs[stat]))), GFF_BYTE)
+
+    combat = payload.get("combat")
+    if isinstance(combat, dict):
+        if "hitPoints" in combat:
+            r.set_value("HitPoints", max(1, min(32767, int(combat["hitPoints"]))), GFF_SHORT)
+        if "maxHitPoints" in combat:
+            mhp = max(1, min(32767, int(combat["maxHitPoints"])))
+            r.set_value("MaxHitPoints", mhp, GFF_SHORT)
+            if "PregameCurrent" in r.fields:
+                r.set_value("PregameCurrent", mhp, GFF_SHORT)
+        if "currentHitPoints" in combat:
+            r.set_value("CurrentHitPoints", max(1, min(32767, int(combat["currentHitPoints"]))), GFF_SHORT)
+        if "skillPoints" in combat:
+            r.set_value("SkillPoints", max(0, min(65535, int(combat["skillPoints"]))), GFF_WORD)
+        if "baseAttackBonus" in combat:
+            r.set_value("BaseAttackBonus", max(0, min(255, int(combat["baseAttackBonus"]))), GFF_BYTE)
+
+    align = payload.get("alignment")
+    if isinstance(align, dict):
+        if "goodEvil" in align:
+            r.set_value("GoodEvil", max(0, min(100, int(align["goodEvil"]))), GFF_BYTE)
+        if "lawfulChaotic" in align:
+            r.set_value("LawfulChaotic", max(0, min(100, int(align["lawfulChaotic"]))), GFF_BYTE)
+
+    if "race" in payload:
+        r.set_value("Race", max(0, min(255, int(payload["race"]))), GFF_BYTE)
+    if "subrace" in payload:
+        r.set_value("Subrace", max(0, min(255, int(payload["subrace"]))), GFF_BYTE)
+
+    app = payload.get("appearance")
+    if isinstance(app, dict):
+        if "type" in app:
+            r.set_value("Appearance_Type", max(0, min(65535, int(app["type"]))), GFF_WORD)
+        if "head" in app:
+            r.set_value("Appearance_Head", max(0, min(255, int(app["head"]))), GFF_BYTE)
+        if "hair" in app:
+            r.set_value("Appearance_Hair", max(0, min(255, int(app["hair"]))), GFF_BYTE)
+        if "fhair" in app:
+            r.set_value("Appearance_FHair", max(0, min(255, int(app["fhair"]))), GFF_BYTE)
+        if "wings" in app:
+            r.set_value("Wings", max(0, min(255, int(app["wings"]))), GFF_BYTE)
+        if "tail" in app:
+            r.set_value("Tail", max(0, min(255, int(app["tail"]))), GFF_BYTE)
+        if "neverDrawHelmet" in app:
+            r.set_value("NeverDrawHelmet", 1 if app["neverDrawHelmet"] else 0, GFF_INT)
+        ms_in = app.get("modelScale")
+        if isinstance(ms_in, dict):
+            ms = r.get("ModelScale")
+            if isinstance(ms, GffStruct):
+                for axis in ("x", "y", "z"):
+                    if axis in ms_in:
+                        ms.set_value(axis, max(0.25, min(3.0, float(ms_in[axis]))), GFF_FLOAT)
+
+    tints = payload.get("tints")
+    if isinstance(tints, dict):
+        if isinstance(tints.get("head"), dict):
+            write_tint_triplet(r, "Tint_Head", tints["head"])
+        if isinstance(tints.get("hair"), dict):
+            write_tint_triplet(r, "Tint_Hair", tints["hair"])
+
+    classes_in = payload.get("classes")
+    if isinstance(classes_in, list):
+        class_list = r.get("ClassList", []) or []
+        for item in classes_in:
+            idx = int(item.get("index", -1))
+            if 0 <= idx < len(class_list) and "level" in item:
+                new_lvl = max(1, min(30, int(item["level"])))
+                class_list[idx].set_value("ClassLevel", new_lvl, GFF_SHORT)
+
+
+def respec_struct_to_level1(r: GffStruct, new_class_id: int, auto_align: bool = True, keep_xp: bool = True) -> None:
+    """
+    Cleanly respecs a character GFF struct to Level 1 of `new_class_id`,
+    preserving XP (by default), Gold, Race/Subrace, Appearance, Tints, and Gear
+    so NWN2's in-game Level Up button rebuilds all levels cleanly.
+    """
+    rule = BASE_CLASS_BY_ID.get(int(new_class_id))
+    if not rule:
+        raise ValueError(f"Unsupported base class ID for respec: {new_class_id}")
+
+    if not keep_xp:
+        r.set_value("Experience", 0, GFF_DWORD)
+
+    # Optionally adjust alignment so class prerequisites (e.g. Paladin = Lawful Good) are satisfied
+    if auto_align and rule["autoAlign"] is not None:
+        lc, ge = rule["autoAlign"]
+        r.set_value("LawfulChaotic", lc, GFF_BYTE)
+        r.set_value("GoodEvil", ge, GFF_BYTE)
+
+    # Compute Level 1 HP, Saves, Skill Points
+    con_score = int(r.get("Con", 10))
+    int_score = int(r.get("Int", 10))
+    con_mod = (con_score - 10) // 2
+    int_mod = (int_score - 10) // 2
+    race_id = int(r.get("Race", 6))
+
+    hit_die = int(rule["hitDie"])
+    max_hp = max(1, hit_die + con_mod)
+    r.set_value("HitPoints", hit_die, GFF_SHORT)
+    r.set_value("MaxHitPoints", max_hp, GFF_SHORT)
+    r.set_value("CurrentHitPoints", max_hp, GFF_SHORT)
+    if "PregameCurrent" in r.fields:
+        r.set_value("PregameCurrent", max_hp, GFF_SHORT)
+
+    r.set_value("BaseAttackBonus", int(rule["bab1"]), GFF_BYTE)
+    fort, ref, will = rule["saves"]
+    r.set_value("FortSaveThrow", fort, GFF_CHAR)
+    r.set_value("RefSaveThrow", ref, GFF_CHAR)
+    r.set_value("WillSaveThrow", will, GFF_CHAR)
+
+    # Reset SkillList ranks to 0 and grant Level 1 skill points pool
+    existing_skills = r.get("SkillList", []) or []
+    skill_count = len(existing_skills) if existing_skills else 30
+    zero_skills = [GffStruct(struct_id=0, fields={"Rank": GffField(GFF_BYTE, 0)}) for _ in range(skill_count)]
+    r.set_value("SkillList", zero_skills, GFF_LIST)
+
+    base_sp = max(1, int(rule["skillPts"]) + int_mod) * 4 + (4 if race_id == 6 else 0)
+    r.set_value("SkillPoints", base_sp, GFF_WORD)
+
+    # Reset ClassList to a single Level 1 entry for the new class
+    class_struct = GffStruct(
+        struct_id=2,
+        fields={
+            "Class": GffField(GFF_INT, int(new_class_id)),
+            "ClassLevel": GffField(GFF_SHORT, 1),
+        },
+    )
+    r.set_value("ClassList", [class_struct], GFF_LIST)
+
+    # CRITICAL: Reset MClassLevUpIn to 0 (prevent out-of-bounds crash on Level Up after multiclass respec!)
+    r.set_value("MClassLevUpIn", 0, GFF_BYTE)
+    if "StartingPackage" in r.fields:
+        r.set_value("StartingPackage", int(rule.get("pkg", 0)), GFF_BYTE)
+
+    # Reset FeatList to Level 1 core proficiencies/class feats
+    feat_structs = [GffStruct(struct_id=1, fields={"Feat": GffField(GFF_WORD, fid)}) for fid in rule["feats"]]
+    r.set_value("FeatList", feat_structs, GFF_LIST)
+
+    # Reset LvlStatList to a single clean Level 1 entry
+    lvl_skills = [GffStruct(struct_id=0, fields={"Rank": GffField(GFF_BYTE, 0)}) for _ in range(skill_count)]
+    lvl_feats = [GffStruct(struct_id=0, fields={"Feat": GffField(GFF_WORD, fid)}) for fid in rule["feats"]]
+    lvl1_struct = GffStruct(
+        struct_id=0,
+        fields={
+            "LvlStatHitDie": GffField(GFF_BYTE, hit_die),
+            "LvlStatClass": GffField(GFF_BYTE, int(new_class_id)),
+            "EpicLevel": GffField(GFF_BYTE, 0),
+            "SkillPoints": GffField(GFF_WORD, 0),
+            "SkillList": GffField(GFF_LIST, lvl_skills),
+            "FeatList": GffField(GFF_LIST, lvl_feats),
+        },
+    )
+    r.set_value("LvlStatList", [lvl1_struct], GFF_LIST)
+
+
+# --- Vault Helpers ---
+
+def extract_vault_summary(vault: str, path: Path) -> Dict[str, Any]:
+    gff = parse_gff(path.read_bytes())
+    st = path.stat()
+    return struct_to_summary(
+        gff.root,
+        source_type="vault",
+        vault=vault,
+        file_name=path.name,
+        size_bytes=st.st_size,
+        modified_at=datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+    )
+
+
+def extract_vault_full(vault: str, path: Path) -> Dict[str, Any]:
+    gff = parse_gff(path.read_bytes())
+    st = path.stat()
+    return struct_to_full(
+        gff.root,
+        source_type="vault",
+        vault=vault,
+        file_name=path.name,
+        full_path=str(path),
+        size_bytes=st.st_size,
+        modified_at=datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+    )
+
+
+def create_vault_backup(vault: str, path: Path, prefix: str = "") -> str:
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    tag = f"{prefix}__" if prefix else ""
+    backup_name = f"{tag}{vault}__{path.stem}__{ts}.bic"
+    shutil.copy2(path, BACKUP_DIR / backup_name)
+    return backup_name
+
+
+def list_vault_backups(vault: str, filename: str) -> List[Dict[str, Any]]:
+    stem = Path(filename).stem
+    prefix = f"{vault}__{stem}__"
+    results = []
+    for p in sorted(BACKUP_DIR.glob(f"{prefix}*.bic"), reverse=True):
+        st = p.stat()
+        results.append(
+            {
+                "backupFile": p.name,
+                "sizeBytes": st.st_size,
+                "createdAt": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
+    return results
+
+
+def apply_vault_edits(vault: str, path: Path, payload: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    backup_name = create_vault_backup(vault, path)
+    gff = parse_gff(path.read_bytes())
+    apply_edits_to_struct(gff.root, payload)
+    out_bytes = serialize_gff(gff)
+    tmp_path = path.with_suffix(".bic.tmp")
+    tmp_path.write_bytes(out_bytes)
+    os.replace(tmp_path, path)
+    return backup_name, extract_vault_full(vault, path)
+
+
+# --- Saved Game Helpers ---
+
+def _sanitize_save_key(save_folder: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in save_folder)
+
+
+def create_save_backup(save_folder: str, resgff_path: Path) -> str:
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    key = _sanitize_save_key(save_folder)
+    backup_name = f"save__{key}__{ts}__resgff.zip"
+    shutil.copy2(resgff_path, BACKUP_DIR / backup_name)
+    return backup_name
+
+
+def list_save_backups(save_folder: str) -> List[Dict[str, Any]]:
+    key = _sanitize_save_key(save_folder)
+    prefix = f"save__{key}__"
+    results = []
+    for p in sorted(BACKUP_DIR.glob(f"{prefix}*resgff.zip"), reverse=True):
+        st = p.stat()
+        results.append(
+            {
+                "backupFile": p.name,
+                "sizeBytes": st.st_size,
+                "createdAt": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
+    return results
+
+
+def list_saves() -> List[Dict[str, Any]]:
+    if not SAVES_DIR.is_dir():
+        return []
+    saves = []
+    dirs = sorted(
+        [p for p in SAVES_DIR.iterdir() if p.is_dir() and (p / "resgff.zip").is_file()],
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for sv in dirs:
+        sname = (sv / "savename.txt").read_text(errors="replace").strip() if (sv / "savename.txt").exists() else sv.name
+        mod = (sv / "currentmodule.txt").read_text(errors="replace").strip() if (sv / "currentmodule.txt").exists() else ""
+        st = (sv / "resgff.zip").stat()
+        saves.append(
+            {
+                "saveFolder": sv.name,
+                "saveName": sname or sv.name,
+                "module": mod,
+                "modifiedAt": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+            }
+        )
+    return saves
+
+
+def list_save_characters(save_folder: str) -> List[Dict[str, Any]]:
+    sv = safe_save_dir(save_folder)
+    rz = sv / "resgff.zip"
+    st = rz.stat()
+    mod_time = datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
+    chars: List[Dict[str, Any]] = []
+
+    with zipfile.ZipFile(rz, "r") as zf:
+        names = zf.namelist()
+        # Player first, then companions sorted alphabetically
+        ordered = []
+        if "player.bic" in names:
+            ordered.append("player.bic")
+        ordered.extend(sorted([n for n in names if n.lower().endswith(".ros")]))
+
+        for entry in ordered:
+            try:
+                raw = zf.read(entry)
+                gff = parse_gff(raw)
+                chars.append(
+                    struct_to_summary(
+                        gff.root,
+                        source_type="save",
+                        vault="saves",
+                        file_name=entry,
+                        save_folder=save_folder,
+                        size_bytes=len(raw),
+                        modified_at=mod_time,
+                    )
+                )
+            except Exception as exc:
+                chars.append(
+                    {
+                        "sourceType": "save",
+                        "vault": "saves",
+                        "saveFolder": save_folder,
+                        "file": entry,
+                        "name": prettify_ros_name(entry),
+                        "error": str(exc),
+                    }
+                )
+    return chars
+
+
+def extract_save_character_full(save_folder: str, entry: str) -> Dict[str, Any]:
+    sv = safe_save_dir(save_folder)
+    entry = safe_save_entry(entry)
+    rz = sv / "resgff.zip"
+    st = rz.stat()
+    mod_time = datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+    with zipfile.ZipFile(rz, "r") as zf:
+        if entry not in zf.namelist():
+            raise FileNotFoundError(f"Entry {entry} not found in {save_folder}/resgff.zip")
+        raw = zf.read(entry)
+    gff = parse_gff(raw)
+    return struct_to_full(
+        gff.root,
+        source_type="save",
+        vault="saves",
+        file_name=entry,
+        full_path=f"{rz} :: {entry}",
+        save_folder=save_folder,
+        size_bytes=len(raw),
+        modified_at=mod_time,
+    )
+
+
+def apply_save_edits(save_folder: str, entry: str, payload: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    sv = safe_save_dir(save_folder)
+    entry = safe_save_entry(entry)
+    rz = sv / "resgff.zip"
+    backup_name = create_save_backup(save_folder, rz)
+
+    replacements: Dict[str, bytes] = {}
+    with zipfile.ZipFile(rz, "r") as zf:
+        names = zf.namelist()
+        if entry not in names:
+            raise FileNotFoundError(f"Entry {entry} not found in {save_folder}/resgff.zip")
+
+        # Edit primary entry (player.bic or <companion>.ros)
+        gff = parse_gff(zf.read(entry))
+        apply_edits_to_struct(gff.root, payload)
+        replacements[entry] = serialize_gff(gff)
+
+        # If editing player.bic, ALSO sync playerlist.ifo Mod_PlayerList[0] so NWN2 loads the edits in-game!
+        if entry.lower() == "player.bic" and "playerlist.ifo" in names:
+            ifo = parse_gff(zf.read("playerlist.ifo"))
+            plist = ifo.root.get("Mod_PlayerList")
+            if isinstance(plist, list) and len(plist) > 0 and isinstance(plist[0], GffStruct):
+                apply_edits_to_struct(plist[0], payload)
+                replacements["playerlist.ifo"] = serialize_gff(ifo)
+
+        # Rewrite zip atomically preserving all other entries & compression
+        tmp_zip = rz.with_suffix(".zip.tmp")
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as out_zf:
+            for info in zf.infolist():
+                if info.filename in replacements:
+                    out_zf.writestr(info.filename, replacements[info.filename], compress_type=info.compress_type)
+                else:
+                    out_zf.writestr(info, zf.read(info.filename))
+
+    os.replace(tmp_zip, rz)
+    return backup_name, extract_save_character_full(save_folder, entry)
+
+
+class ForgeHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        sys.stdout.write(f"[DM Forge] {self.address_string()} - {format % args}\n")
+        sys.stdout.flush()
+
+    def send_json(self, data: Any, status: int = 200) -> None:
+        body = json.dumps(data, indent=2).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_error_json(self, message: str, status: int = 400) -> None:
+        self.send_json({"error": message}, status=status)
+
+    def read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        try:
+            if route == "/api/lookups":
+                self.send_json(
+                    {
+                        "races": RACES,
+                        "subraces": SUBRACES,
+                        "appearances": APPEARANCES,
+                        "classes": [{"id": k, "name": v} for k, v in sorted(CLASSES.items())],
+                        "baseClasses": BASE_CLASS_RULES,
+                        "wings": WINGS,
+                        "tails": TAILS,
+                        "genders": GENDERS,
+                        "xpTable": XP_TABLE,
+                        "nwn2Root": str(NWN2_ROOT),
+                    }
+                )
+                return
+
+            if route == "/api/vaults":
+                vaults_data = []
+                for v in ALLOWED_VAULTS:
+                    vdir = NWN2_ROOT / v
+                    chars = []
+                    if vdir.is_dir():
+                        for p in sorted(vdir.glob("*.bic"), key=lambda x: x.stat().st_mtime, reverse=True):
+                            try:
+                                chars.append(extract_vault_summary(v, p))
+                            except Exception as exc:
+                                chars.append(
+                                    {
+                                        "sourceType": "vault",
+                                        "vault": v,
+                                        "file": p.name,
+                                        "name": p.stem,
+                                        "error": str(exc),
+                                    }
+                                )
+                    vaults_data.append({"vault": v, "path": str(vdir), "characters": chars})
+                self.send_json({"vaults": vaults_data})
+                return
+
+            if route == "/api/saves":
+                self.send_json({"saves": list_saves()})
+                return
+
+            if route == "/api/save/characters":
+                save_folder = qs.get("saveFolder", [""])[0]
+                self.send_json({"saveFolder": save_folder, "characters": list_save_characters(save_folder)})
+                return
+
+            if route == "/api/3d/parts":
+                race = int(qs.get("race", ["6"])[0])
+                subrace = int(qs.get("subrace", ["17"])[0])
+                appearance = int(qs.get("appearance", ["6"])[0])
+                gender = int(qs.get("gender", ["0"])[0])
+                self.send_json(ASSET_INDEX.list_available_parts(race, subrace, appearance, gender))
+                return
+
+            if route == "/api/3d/model":
+                race = int(qs.get("race", ["6"])[0])
+                subrace = int(qs.get("subrace", ["17"])[0])
+                appearance = int(qs.get("appearance", ["6"])[0])
+                gender = int(qs.get("gender", ["0"])[0])
+                head_id = int(qs.get("head", ["1"])[0])
+                hair_id = int(qs.get("hair", ["1"])[0])
+                fhair_id = int(qs.get("fhair", ["0"])[0])
+                include_body = qs.get("body", ["1"])[0] != "0"
+                self.send_json(
+                    get_character_3d_model(
+                        race, subrace, appearance, gender, head_id, hair_id, fhair_id, include_body
+                    )
+                )
+                return
+
+            if route == "/api/3d/texture":
+                diff = qs.get("diff", [""])[0]
+                tint = qs.get("tint", [""])[0]
+                t1 = qs.get("t1", [""])[0]
+                t2 = qs.get("t2", [""])[0]
+                t3 = qs.get("t3", [""])[0]
+                png = render_tinted_texture_png(diff, tint, t1, t2, t3)
+                if not png:
+                    self.send_response(HTTPStatus.NOT_FOUND)
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(png)))
+                self.send_header("Cache-Control", "max-age=300")
+                self.end_headers()
+                self.wfile.write(png)
+                return
+
+            if route == "/api/character":
+                source_type = qs.get("sourceType", ["vault"])[0]
+                if source_type == "save":
+                    save_folder = qs.get("saveFolder", [""])[0]
+                    entry = qs.get("file", [""])[0]
+                    self.send_json(
+                        {
+                            "character": extract_save_character_full(save_folder, entry),
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = qs.get("vault", [""])[0]
+                    filename = qs.get("file", [""])[0]
+                    path = safe_vault_file(vault, filename)
+                    self.send_json(
+                        {
+                            "character": extract_vault_full(vault, path),
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            # Static files
+            rel = "index.html" if route in ("", "/") else route.lstrip("/")
+            file_path = (STATIC_DIR / rel).resolve()
+            if not str(file_path).startswith(str(STATIC_DIR.resolve())) or not file_path.is_file():
+                self.send_response(HTTPStatus.NOT_FOUND)
+                self.end_headers()
+                self.wfile.write(b"Not found")
+                return
+
+            ctype, _ = mimetypes.guess_type(str(file_path))
+            data = file_path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+        except FileNotFoundError as exc:
+            self.send_error_json(str(exc), status=404)
+        except ValueError as exc:
+            self.send_error_json(str(exc), status=400)
+        except Exception as exc:
+            self.send_error_json(f"Server error: {exc}", status=500)
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path
+
+        try:
+            body = self.read_json_body()
+
+            if route == "/api/character/save":
+                source_type = str(body.get("sourceType", "vault"))
+                edits = body.get("edits", {})
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = str(body.get("file", ""))
+                    backup_name, updated = apply_save_edits(save_folder, entry, edits)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": updated,
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    path = safe_vault_file(vault, filename)
+                    backup_name, updated = apply_vault_edits(vault, path, edits)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": updated,
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            if route == "/api/character/respec":
+                source_type = str(body.get("sourceType", "vault"))
+                new_class_id = int(body.get("newClassId", 6))
+                auto_align = bool(body.get("autoAlign", True))
+                keep_xp = bool(body.get("keepXp", True))
+
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = safe_save_entry(str(body.get("file", "")))
+                    sv = safe_save_dir(save_folder)
+                    rz = sv / "resgff.zip"
+                    backup_name = create_save_backup(save_folder, rz)
+                    replacements: Dict[str, bytes] = {}
+                    with zipfile.ZipFile(rz, "r") as zf:
+                        names = zf.namelist()
+                        if entry not in names:
+                            raise FileNotFoundError(f"Entry {entry} not found in {save_folder}/resgff.zip")
+                        gff = parse_gff(zf.read(entry))
+                        respec_struct_to_level1(gff.root, new_class_id, auto_align=auto_align, keep_xp=keep_xp)
+                        replacements[entry] = serialize_gff(gff)
+
+                        if entry.lower() == "player.bic" and "playerlist.ifo" in names:
+                            ifo = parse_gff(zf.read("playerlist.ifo"))
+                            plist = ifo.root.get("Mod_PlayerList")
+                            if isinstance(plist, list) and len(plist) > 0 and isinstance(plist[0], GffStruct):
+                                respec_struct_to_level1(plist[0], new_class_id, auto_align=auto_align, keep_xp=keep_xp)
+                                replacements["playerlist.ifo"] = serialize_gff(ifo)
+
+                        tmp_zip = rz.with_suffix(".zip.tmp")
+                        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as out_zf:
+                            for info in zf.infolist():
+                                if info.filename in replacements:
+                                    out_zf.writestr(info.filename, replacements[info.filename], compress_type=info.compress_type)
+                                else:
+                                    out_zf.writestr(info, zf.read(info.filename))
+                    os.replace(tmp_zip, rz)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_save_character_full(save_folder, entry),
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    path = safe_vault_file(vault, filename)
+                    backup_name = create_vault_backup(vault, path)
+                    gff = parse_gff(path.read_bytes())
+                    respec_struct_to_level1(gff.root, new_class_id, auto_align=auto_align, keep_xp=keep_xp)
+                    tmp_path = path.with_suffix(".bic.tmp")
+                    tmp_path.write_bytes(serialize_gff(gff))
+                    os.replace(tmp_path, path)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_vault_full(vault, path),
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            if route == "/api/character/delete":
+                vault = str(body.get("vault", ""))
+                filename = str(body.get("file", ""))
+                path = safe_vault_file(vault, filename)
+                archive_name = create_vault_backup(vault, path, prefix="deleted")
+                path.unlink()
+                self.send_json({"ok": True, "archivedAs": archive_name, "deleted": filename})
+                return
+
+            if route == "/api/character/duplicate":
+                source_type = str(body.get("sourceType", "vault"))
+                new_first = str(body.get("newFirstName", "")).strip()
+                new_last = str(body.get("newLastName", "")).strip()
+                flip_gender = bool(body.get("flipGender", False))
+                target_vault = str(body.get("targetVault", "localvault"))
+                if target_vault not in ALLOWED_VAULTS:
+                    raise ValueError(f"Invalid target vault: {target_vault}")
+
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = safe_save_entry(str(body.get("file", "")))
+                    sv = safe_save_dir(save_folder)
+                    with zipfile.ZipFile(sv / "resgff.zip", "r") as zf:
+                        raw = zf.read(entry)
+                    gff = parse_gff(raw)
+                    # Convert ROS to BIC header if cloning a companion into localvault
+                    if gff.file_type.strip().upper() != "BIC":
+                        gff.file_type = "BIC "
+                    base_stem = Path(entry).stem
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    src_path = safe_vault_file(vault, filename)
+                    gff = parse_gff(src_path.read_bytes())
+                    base_stem = src_path.stem
+
+                r = gff.root
+                if new_first:
+                    set_loc_text(r, "FirstName", new_first)
+                if new_last or new_first:
+                    set_loc_text(r, "LastName", new_last)
+
+                if flip_gender:
+                    cur_g = int(r.get("Gender", 0))
+                    r.set_value("Gender", 1 if cur_g == 0 else 0, GFF_BYTE)
+                    # Clear facial hair when flipping to Female
+                    if cur_g == 0 and "Appearance_FHair" in r.fields:
+                        r.set_value("Appearance_FHair", 0, GFF_BYTE)
+
+                # Build clean unique target filename
+                raw_stem = (f"{new_first}{new_last}" if new_first else f"{base_stem}_copy").lower()
+                clean_stem = "".join(ch for ch in raw_stem if ch.isalnum() or ch in ("_", "-"))[:28] or "character_copy"
+                vault_dir = (NWN2_ROOT / target_vault).resolve()
+                vault_dir.mkdir(parents=True, exist_ok=True)
+                dest = vault_dir / f"{clean_stem}.bic"
+                counter = 2
+                while dest.exists():
+                    dest = vault_dir / f"{clean_stem}_{counter}.bic"
+                    counter += 1
+
+                dest.write_bytes(serialize_gff(gff))
+                self.send_json(
+                    {
+                        "ok": True,
+                        "vault": target_vault,
+                        "file": dest.name,
+                        "character": extract_vault_full(target_vault, dest),
+                    }
+                )
+                return
+
+            if route == "/api/backups/restore":
+                source_type = str(body.get("sourceType", "vault"))
+                backup_file = str(body.get("backupFile", ""))
+                if "/" in backup_file or "\\" in backup_file or ".." in backup_file:
+                    raise ValueError("Invalid backup filename.")
+                src = (BACKUP_DIR / backup_file).resolve()
+                if src.parent != BACKUP_DIR.resolve() or not src.is_file():
+                    raise FileNotFoundError("Backup file not found.")
+
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = str(body.get("file", ""))
+                    sv = safe_save_dir(save_folder)
+                    rz = sv / "resgff.zip"
+                    safety_bak = create_save_backup(save_folder, rz)
+                    shutil.copy2(src, rz)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "safetyBackup": safety_bak,
+                            "character": extract_save_character_full(save_folder, entry),
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    path = safe_vault_file(vault, filename)
+                    safety_bak = create_vault_backup(vault, path)
+                    shutil.copy2(src, path)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "safetyBackup": safety_bak,
+                            "character": extract_vault_full(vault, path),
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            self.send_error_json("Unknown endpoint", status=404)
+        except FileNotFoundError as exc:
+            self.send_error_json(str(exc), status=404)
+        except ValueError as exc:
+            self.send_error_json(str(exc), status=400)
+        except Exception as exc:
+            self.send_error_json(f"Server error: {exc}", status=500)
+
+
+def main() -> None:
+    port = int(os.environ.get("DM_FORGE_PORT", "8765"))
+    host = "127.0.0.1"
+    server = ThreadingHTTPServer((host, port), ForgeHandler)
+    print(f"NWN2 EE DM Forge running at http://{host}:{port}", flush=True)
+    print(f"NWN2 Root: {NWN2_ROOT}", flush=True)
+    print(f"Backups:   {BACKUP_DIR}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down NWN2 EE DM Forge...")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

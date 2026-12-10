@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NWN2 EE Visual Race &amp; Appearance Compendium</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    html, body { overflow: auto; height: auto; }
+    .ref-shell { max-width: 1120px; margin: 0 auto; padding: 20px 24px 48px; }
+    .ref-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 22px; border-radius: 12px; margin-bottom: 18px;
+      border: 1px solid var(--border-gold);
+      background: linear-gradient(135deg, rgba(28, 25, 37, 0.96), rgba(45, 22, 28, 0.85));
+    }
+    .ref-header h1 { font-family: var(--font-display); font-size: 21px; color: var(--gold-bright); }
+    .ref-header p { color: var(--text-muted); font-size: 13px; margin-top: 3px; }
+    .ref-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; justify-content: center; }
+    .ref-tab {
+      padding: 9px 15px; border-radius: 8px; border: 1px solid var(--border-subtle);
+      background: var(--bg-card); color: var(--text-muted);
+      font-family: var(--font-display); font-size: 12.5px; cursor: pointer; transition: all 0.15s;
+    }
+    .ref-tab:hover { border-color: var(--gold); color: var(--text-main); }
+    .ref-tab.active {
+      border-color: var(--gold-bright); color: var(--gold-bright);
+      background: rgba(217, 174, 95, 0.18);
+      box-shadow: 0 0 12px rgba(217, 174, 95, 0.16);
+    }
+    .ref-pane { display: none; }
+    .ref-pane.active { display: block; }
+    .plate-card {
+      background: var(--bg-card); border: 1px solid var(--border-gold);
+      border-radius: 12px; padding: 14px; margin-bottom: 20px; text-align: center;
+    }
+    .plate-card img {
+      max-width: 100%; max-height: 480px; border-radius: 8px;
+      border: 1px solid var(--border-subtle); display: block; margin: 0 auto;
+    }
+    .plate-caption { margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+    .race-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px;
+    }
+    .compact-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px;
+    }
+    .race-card {
+      background: linear-gradient(180deg, var(--bg-card), #15121d);
+      border: 1px solid var(--border-subtle); border-radius: 10px; padding: 13px 15px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 9px;
+    }
+    .race-card:hover { border-color: var(--border-gold); }
+    .race-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .race-name { font-family: var(--font-display); font-size: 15px; color: var(--gold-bright); }
+    .race-ids { font-family: Consolas, monospace; font-size: 11px; color: var(--text-dim); }
+    .stat-mods { font-size: 13px; font-weight: 600; color: #8de6b5; }
+    .race-traits { font-size: 12px; color: var(--text-muted); line-height: 1.48; }
+    .race-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .ecl-tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(201,133,46,0.2); color: #f5be73; border: 1px solid rgba(201,133,46,0.4); }
+    .id-badge { font-family: Consolas, monospace; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(217,174,95,0.14); color: var(--gold-bright); border: 1px solid var(--border-gold); }
+    .ref-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    .ref-table th, .ref-table td { padding: 9px 12px; border-bottom: 1px solid var(--border-subtle); text-align: left; }
+    .ref-table th { font-family: var(--font-display); color: var(--gold); font-size: 12px; letter-spacing: 0.04em; }
+    .swatch-strip { display: flex; gap: 6px; align-items: center; }
+    .swatch-dot { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border-gold); }
+    .apply-btn {
+      padding: 6px 12px; border-radius: 6px; border: 1px solid var(--gold);
+      background: rgba(217, 174, 95, 0.16); color: var(--gold-bright);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .apply-btn:hover { background: rgba(217, 174, 95, 0.32); }
+  </style>
+</head>
+<body>
+  <div class="ref-shell">
+    <header class="ref-header">
+      <div>
+        <h1>NWN2 EE Visual Race &amp; Appearance Compendium</h1>
+        <p>Click <strong>Apply</strong> on any Race, Hairstyle, Head Model, Facial Hair, Raw Appearance ID, Wing/Tail, or Tint Palette to send it straight to your active hero in DM Forge.</p>
+      </div>
+      <button class="btn-secondary" onclick="window.close()">Close Guide</button>
+    </header>
+
+    <div class="ref-tabs">
+      <button class="ref-tab active" data-pane="races">Races &amp; Subraces</button>
+      <button class="ref-tab" data-pane="hair">Hairstyles</button>
+      <button class="ref-tab" data-pane="heads">Head Models</button>
+      <button class="ref-tab" data-pane="fhair">Facial Hair</button>
+      <button class="ref-tab" data-pane="appearances">Raw Appearance IDs &amp; Wings</button>
+      <button class="ref-tab" data-pane="tints">Tint Presets</button>
+    </div>
+
+    <!-- PANE 1: RACES -->
+    <section id="pane-races" class="ref-pane active">
+      <div class="plate-card">
+        <img src="assets/race-guide.jpg" alt="Neverwinter Nights 2 Playable Races Reference Plate" />
+        <div class="plate-caption">
+          Row 1: Dwarf • Moon/Sun Elf • Drow &nbsp;|&nbsp; Row 2: Rock Gnome • Halfling • Half-Orc &nbsp;|&nbsp; Row 3: Human • Aasimar • Tiefling
+        </div>
+      </div>
+      <div id="raceCards" class="race-grid"></div>
+    </section>
+
+    <!-- PANE 2: HAIRSTYLES -->
+    <section id="pane-hair" class="ref-pane">
+      <div class="plate-card">
+        <img src="assets/hair-guide.jpg" alt="Neverwinter Nights 2 Hairstyles Visual Plate" />
+        <div class="plate-caption">
+          Visual guide to classic NWN2 Hair Styles #1 – #12 (note: exact mesh varies slightly by Race &amp; Gender in NWN2 EE).
+        </div>
+      </div>
+      <div id="hairCards" class="compact-grid"></div>
+    </section>
+
+    <!-- PANE 3: HEAD MODELS -->
+    <section id="pane-heads" class="ref-pane">
+      <div class="plate-card">
+        <img src="assets/head-guide.jpg" alt="Neverwinter Nights 2 Head Models Visual Plate" />
+        <div class="plate-caption">
+          Visual guide to classic NWN2 Head Models #1 – #12 (face structure archetypes; exact mesh varies by Race &amp; Gender).
+        </div>
+      </div>
+      <div id="headCards" class="compact-grid"></div>
+    </section>
+
+    <!-- PANE 4: FACIAL HAIR -->
+    <section id="pane-fhair" class="ref-pane">
+      <div class="plate-card">
+        <img src="assets/fhair-guide.jpg" alt="Neverwinter Nights 2 Facial Hair Visual Plate" />
+        <div class="plate-caption">
+          Visual guide to Facial Hair Styles #0 (Clean Shaven) – #8 (primarily applies to Male Human, Dwarf, Gnome, Half-Orc models).
+        </div>
+      </div>
+      <div id="fhairCards" class="compact-grid"></div>
+    </section>
+
+    <!-- PANE 5: RAW APPEARANCE IDS & WINGS/TAILS -->
+    <section id="pane-appearances" class="ref-pane">
+      <div class="plate-card">
+        <img src="assets/extras-guide.jpg" alt="Wings, Tails, Hairstyles and Facial Hair Visual Reference" />
+        <div class="plate-caption">
+          Row 1: Angel Wings (2) • Demon Wings (1) • Dragon Wings (4) &nbsp;|&nbsp; Row 2: Devil/Tiefling Tail (3) • Hairstyles • Beards
+        </div>
+      </div>
+
+      <article class="forge-card" style="margin-bottom: 18px;">
+        <div class="card-header"><h3>Raw Appearance IDs (<code>Appearance_Type</code>) — Playable &amp; DM Creature Forms</h3></div>
+        <p class="card-help">Sets the character's 3D body model directly. Playable humanoids support custom heads, hair, and armor; creature forms replace the whole body model for fun DM/roleplay transformations.</p>
+        <div id="appearanceCards" class="compact-grid"></div>
+      </article>
+
+      <article class="forge-card" style="margin-bottom: 18px;">
+        <div class="card-header"><h3>Quick-Apply Wings &amp; Tails</h3></div>
+        <div id="extrasCards" class="compact-grid"></div>
+      </article>
+
+      <article class="forge-card">
+        <div class="card-header"><h3>NWN2 EE Safe Head, Hair &amp; Facial Hair ID Ranges by Race</h3></div>
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>Race / Body Type</th>
+              <th>Appearance_Type</th>
+              <th>Head Model #</th>
+              <th>Hair Style #</th>
+              <th>Facial Hair # (Male)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Human / Aasimar / Tiefling / Genasi</td><td><code>6</code> (or <code>482–515</code>)</td><td><code>1 – 16</code></td><td><code>1 – 22</code></td><td><code>0</code> (None), <code>1 – 10</code></td></tr>
+            <tr><td>Elf / Drow / Half-Elf</td><td><code>1</code> / <code>484</code> / <code>4</code></td><td><code>1 – 12</code></td><td><code>1 – 20</code></td><td><code>0</code> (Elves beardless)</td></tr>
+            <tr><td>Dwarf / Duergar</td><td><code>0</code> / <code>485</code></td><td><code>1 – 10</code></td><td><code>1 – 14</code></td><td><code>0 – 12</code> (Braids &amp; beards)</td></tr>
+            <tr><td>Gnome / Deep Gnome</td><td><code>2</code> / <code>486</code></td><td><code>1 – 8</code></td><td><code>1 – 14</code></td><td><code>0 – 8</code></td></tr>
+            <tr><td>Halfling</td><td><code>3</code></td><td><code>1 – 10</code></td><td><code>1 – 16</code></td><td><code>0 – 4</code></td></tr>
+            <tr><td>Half-Orc</td><td><code>5</code></td><td><code>1 – 10</code></td><td><code>1 – 14</code></td><td><code>0 – 8</code></td></tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+
+    <!-- PANE 6: TINT PRESETS -->
+    <section id="pane-tints" class="ref-pane">
+      <div id="tintCards" class="race-grid"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const RACE_COMPENDIUM = [
+      { name: "Human", race: 6, subrace: 17, appearance: 6, mods: "No penalties (Balanced)", ecl: 0, favored: "Any", traits: "Bonus Feat at Level 1, +4 skill points at Level 1 and +1 per level thereafter." },
+      { name: "Shield Dwarf", race: 0, subrace: 0, appearance: 0, mods: "+2 CON, -2 CHA", ecl: 0, favored: "Fighter", traits: "Darkvision, Stonecunning, +2 saves vs poison & spells, +4 dodge AC vs giants, +1 attack vs orcs & goblinoids." },
+      { name: "Gold Dwarf", race: 0, subrace: 2, appearance: 0, mods: "+2 CON, -2 DEX", ecl: 0, favored: "Fighter", traits: "Darkvision, +1 attack vs aberrations, +2 saves vs poison & spells, +4 dodge AC vs giants." },
+      { name: "Gray Dwarf (Duergar)", race: 0, subrace: 3, appearance: 485, mods: "+2 CON, -4 CHA", ecl: 2, favored: "Fighter", traits: "Darkvision, Immunity to paralysis/phantasms/poison, Invisibility & Enlarge Person 1/day, Light Sensitivity." },
+      { name: "Moon Elf", race: 1, subrace: 4, appearance: 1, mods: "+2 DEX, -2 CON", ecl: 0, favored: "Wizard", traits: "Low-Light Vision, Immunity to Sleep, +2 vs Enchantment, Keen Senses (+2 Listen/Search/Spot), Martial bow/sword prof." },
+      { name: "Sun Elf", race: 1, subrace: 5, appearance: 1, mods: "+2 INT, -2 CON", ecl: 0, favored: "Wizard", traits: "Low-Light Vision, Immunity to Sleep, +2 vs Enchantment, Keen Senses. Ideal arcane caster." },
+      { name: "Wood Elf", race: 1, subrace: 6, appearance: 1, mods: "+2 STR, +2 DEX, -2 CON, -2 INT", ecl: 0, favored: "Ranger", traits: "Low-Light Vision, Immunity to Sleep, Keen Senses. Premier archer & melee elf." },
+      { name: "Drow (Dark Elf)", race: 1, subrace: 7, appearance: 484, mods: "+2 DEX, +2 INT, +2 CHA, -2 CON", ecl: 2, favored: "Wizard / Cleric", traits: "Darkvision, Spell Resistance (11 + level), Darkness & Faerie Fire 1/day, Light Blindness." },
+      { name: "Rock Gnome", race: 2, subrace: 9, appearance: 2, mods: "+2 CON, -2 STR", ecl: 0, favored: "Bard", traits: "Small size (+1 AC/attack, +4 Hide), Low-Light Vision, +2 vs Illusions, +1 Illusion spell DC." },
+      { name: "Deep Gnome (Svirfneblin)", race: 2, subrace: 10, appearance: 486, mods: "+2 DEX, +2 WIS, -2 STR, -4 CHA", ecl: 3, favored: "Rogue", traits: "Darkvision, +4 Dodge AC, Spell Resistance (11 + level), +2 all saves, Blindness/Blur/Change Self." },
+      { name: "Lightfoot Halfling", race: 3, subrace: 11, appearance: 3, mods: "+2 DEX, -2 STR", ecl: 0, favored: "Rogue", traits: "Small size (+1 AC/attack, +4 Hide), +1 all saving throws (Lucky), +2 Listen/Move Silently." },
+      { name: "Strongheart Halfling", race: 3, subrace: 12, appearance: 3, mods: "+2 DEX, -2 STR", ecl: 0, favored: "Rogue", traits: "Small size, Bonus Feat at Level 1 (trades +1 Lucky save bonus for extra feat)." },
+      { name: "Half-Elf", race: 4, subrace: 14, appearance: 4, mods: "No penalties (Balanced)", ecl: 0, favored: "Any", traits: "Low-Light Vision, Immunity to Sleep, +2 Diplomacy/Gather Info, +1 Listen/Search/Spot." },
+      { name: "Half-Orc", race: 5, subrace: 16, appearance: 5, mods: "+2 STR, -2 INT, -2 CHA", ecl: 0, favored: "Barbarian", traits: "Darkvision. Strongest core melee physical modifier with zero ECL penalty." },
+      { name: "Aasimar", race: 20, subrace: 18, appearance: 482, mods: "+2 WIS, +2 CHA", ecl: 1, favored: "Paladin", traits: "Darkvision, Acid/Cold/Electricity Resistance 5, Light 1/day, +2 Listen & Spot." },
+      { name: "Tiefling", race: 20, subrace: 19, appearance: 483, mods: "+2 DEX, +2 INT, -2 CHA", ecl: 1, favored: "Rogue", traits: "Darkvision, Cold/Electricity/Fire Resistance 5, Darkness 1/day, +2 Bluff & Hide." },
+      { name: "Air Genasi", race: 20, subrace: 20, appearance: 510, mods: "+2 DEX, +2 INT, -2 WIS, -2 CHA", ecl: 1, favored: "Fighter", traits: "Darkvision, Electricity Resistance 5, Levitate/Gust effects, +1 saves vs Air." },
+      { name: "Fire Genasi", race: 20, subrace: 22, appearance: 512, mods: "+2 INT, -2 CHA", ecl: 1, favored: "Fighter", traits: "Darkvision, Fire Resistance 5, Reach to the Blaze, fiery visual heritage." },
+      { name: "Yuan-ti Pureblood", race: 29, subrace: 24, appearance: 515, mods: "+2 DEX, +2 INT, +2 CHA", ecl: 2, favored: "Ranger", traits: "Darkvision, Spell Resistance (11 + level), Alertness & Blind-Fight bonus feats, Chameleon Power." }
+    ];
+
+    const HAIRSTYLES = [
+      { id: 1, name: "Short Cropped Soldier", desc: "Clean military / knightly short cut" },
+      { id: 2, name: "Noble Swept Medium", desc: "Swept-back Neverwinter court style" },
+      { id: 3, name: "Long Straight Flowing", desc: "Classic long straight heroic locks" },
+      { id: 4, name: "Braided Warrior Locks", desc: "Textured warrior braids" },
+      { id: 5, name: "High Ponytail / Topknot", desc: "Tied back for combat agility" },
+      { id: 6, name: "Wild Tousled Ranger", desc: "Windblown frontier scout style" },
+      { id: 7, name: "Shoulder-Length Waves", desc: "Layered medium wavy hair" },
+      { id: 8, name: "Elven Twin Side-Braids", desc: "Delicate side braids with long back" },
+      { id: 9, name: "Shaved Sides / Ridge", desc: "Fierce barbarian / vanguard crest" },
+      { id: 10, name: "Sleek Chin-Length Bob", desc: "Sharp rogue / caster cut" },
+      { id: 11, name: "Regal Braided Updo", desc: "Highborn noble / clerical updo" },
+      { id: 12, name: "Long Curled Mane", desc: "Dramatic flowing curled locks" }
+    ];
+
+    const HEAD_MODELS = [
+      { id: 1, name: "Classic Balanced", desc: "Default balanced heroic proportions" },
+      { id: 2, name: "Rugged Scarred Veteran", desc: "Battle-tested jaw and brow" },
+      { id: 3, name: "Youthful Adventurer", desc: "Fresh-faced young hero" },
+      { id: 4, name: "Stern Commander", desc: "Strong square-jawed visage" },
+      { id: 5, name: "Aristocratic Sharp", desc: "Refined highborn features" },
+      { id: 6, name: "Weathered Mature", desc: "Seasoned elder / sage lines" },
+      { id: 7, name: "Soft Classic", desc: "Graceful, approachable features" },
+      { id: 8, name: "Fierce Angular", desc: "Intense cheekbones & gaze" },
+      { id: 9, name: "Scholarly Visage", desc: "Thoughtful arcane / clerical look" },
+      { id: 10, name: "Brooding Mysterious", desc: "Shadowy rogue / warlock look" },
+      { id: 11, name: "Battle-Hardened", desc: "Tough mercenary countenance" },
+      { id: 12, name: "Regal Highborn", desc: "Commanding noble bearing" }
+    ];
+
+    const FACIAL_HAIRS = [
+      { id: 0, name: "Clean Shaven", desc: "No beard or mustache (ID 0)" },
+      { id: 1, name: "Light Rugged Stubble", desc: "Short shadow stubble (ID 1)" },
+      { id: 2, name: "Short Trimmed Beard", desc: "Neat knightly full beard (ID 2)" },
+      { id: 3, name: "Noble Goatee", desc: "Pointed goatee & mustache (ID 3)" },
+      { id: 4, name: "Full Warrior Beard", desc: "Thick classic hero beard (ID 4)" },
+      { id: 5, name: "Handlebar Mustache", desc: "Prominent mustache style (ID 5)" },
+      { id: 6, name: "Long Braided Beard", desc: "Dwarven / Nordic braids (ID 6)" },
+      { id: 7, name: "Heavy Sideburns / Chops", desc: "Rugged mutton chops (ID 7)" },
+      { id: 8, name: "Long Wizard / Sage Beard", desc: "Flowing elder beard (ID 8)" }
+    ];
+
+    const RAW_APPEARANCES = [
+      { id: 0, name: "Dwarf Body", group: "Playable" },
+      { id: 1, name: "Elf Body", group: "Playable" },
+      { id: 2, name: "Gnome Body", group: "Playable" },
+      { id: 3, name: "Halfling Body", group: "Playable" },
+      { id: 4, name: "Half-Elf Body", group: "Playable" },
+      { id: 5, name: "Half-Orc Body", group: "Playable" },
+      { id: 6, name: "Human Body", group: "Playable" },
+      { id: 482, name: "Aasimar Body", group: "Playable" },
+      { id: 483, name: "Tiefling Body", group: "Playable" },
+      { id: 484, name: "Drow Body", group: "Playable" },
+      { id: 485, name: "Gray Dwarf (Duergar)", group: "Playable" },
+      { id: 486, name: "Deep Gnome (Svirfneblin)", group: "Playable" },
+      { id: 510, name: "Air Genasi", group: "Playable" },
+      { id: 511, name: "Earth Genasi", group: "Playable" },
+      { id: 512, name: "Fire Genasi", group: "Playable" },
+      { id: 513, name: "Water Genasi", group: "Playable" },
+      { id: 515, name: "Yuan-ti Pureblood", group: "Playable" },
+      { id: 63, name: "Skeleton Warrior", group: "DM Creature" },
+      { id: 24, name: "Vampire", group: "DM Creature" },
+      { id: 38, name: "Lich", group: "DM Creature" },
+      { id: 41, name: "Mind Flayer", group: "DM Creature" },
+      { id: 14, name: "Balor / Demon Lord", group: "DM Creature" }
+    ];
+
+    const EXTRAS = [
+      { label: "No Wings", field: "wings", value: 0, desc: "Clears wing attachment" },
+      { label: "Demon Wings", field: "wings", value: 1, desc: "Leathery fiendish wings" },
+      { label: "Angel Wings", field: "wings", value: 2, desc: "Feathered celestial wings" },
+      { label: "Bat Wings", field: "wings", value: 3, desc: "Dark nocturnal wings" },
+      { label: "Dragon Wings", field: "wings", value: 4, desc: "Scaled draconic wings" },
+      { label: "Butterfly Wings", field: "wings", value: 5, desc: "Fey / arcane wings" },
+      { label: "Bird Wings", field: "wings", value: 6, desc: "Raptor feathered wings" },
+      { label: "No Tail", field: "tail", value: 0, desc: "Clears tail attachment" },
+      { label: "Lizard Tail", field: "tail", value: 1, desc: "Scaled reptilian tail" },
+      { label: "Bone Tail", field: "tail", value: 2, desc: "Skeletal undead tail" },
+      { label: "Devil / Tiefling Tail", field: "tail", value: 3, desc: "Barbed fiendish tail" }
+    ];
+
+    const TINT_PRESETS = [
+      { name: "Neverwinter Noble", desc: "Warm fair skin, steel-blue eyes, chestnut hair", head: { "1": "#cfa784", "2": "#5f8ca8", "3": "#4e331f" }, hair: { "1": "#5a3825", "2": "#8a5e3b", "3": "#3d2518" } },
+      { name: "Sun Elf of Evermeet", desc: "Bronze-gold complexion, golden eyes, bright gold hair", head: { "1": "#d6a46e", "2": "#e2b84c", "3": "#b88a34" }, hair: { "1": "#e5be5c", "2": "#f2d688", "3": "#b28733" } },
+      { name: "Moon Elf Silver", desc: "Alabaster-pale skin, icy blue eyes, silver-white hair", head: { "1": "#ddd2cb", "2": "#7bc4e8", "3": "#99a6b5" }, hair: { "1": "#d8e0eb", "2": "#a6b8d1", "3": "#6c7f99" } },
+      { name: "Drow of Menzoberranzan", desc: "Obsidian charcoal skin, crimson eyes, stark white hair", head: { "1": "#2d2a36", "2": "#d92b3a", "3": "#d8d8e0" }, hair: { "1": "#ececf2", "2": "#c6c8d6", "3": "#9497a8" } },
+      { name: "Tiefling Hellborn", desc: "Crimson-dusted skin, glowing amber eyes, raven hair", head: { "1": "#8f423c", "2": "#f0a524", "3": "#1d181c" }, hair: { "1": "#1c171e", "2": "#4a1b24", "3": "#2b141a" } },
+      { name: "Aasimar Celestial", desc: "Luminous porcelain skin, radiant gold eyes, platinum hair", head: { "1": "#e8d5c2", "2": "#f5d364", "3": "#d4b572" }, hair: { "1": "#f0e3c2", "2": "#e8c978", "3": "#c4a35a" } },
+      { name: "Gold Dwarf Clanlord", desc: "Rich tanned bronze skin, warm amber eyes, copper-red hair", head: { "1": "#b8825a", "2": "#c9852e", "3": "#8c3b1e" }, hair: { "1": "#9e4321", "2": "#c96a32", "3": "#6e2c14" } },
+      { name: "Half-Orc Vanguard", desc: "Weathered olive-gray skin, fierce yellow eyes, iron-black hair", head: { "1": "#788068", "2": "#d4b33f", "3": "#242420" }, hair: { "1": "#232321", "2": "#403e38", "3": "#181816" } }
+    ];
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.toggle("error", isError);
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function sendToForge(type, payload, label) {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ source: "NWN2_DM_FORGE_GUIDE", type, payload }, "*");
+        showToast(`Applied ${label} to active character in DM Forge!`);
+      } else {
+        showToast("Open this guide from the main DM Forge window to one-click apply.", true);
+      }
+    }
+
+    function activateTab(paneName) {
+      document.querySelectorAll(".ref-tab").forEach((b) => b.classList.toggle("active", b.dataset.pane === paneName));
+      document.querySelectorAll(".ref-pane").forEach((p) => p.classList.toggle("active", p.id === `pane-${paneName}`));
+    }
+
+    document.querySelectorAll(".ref-tab").forEach((btn) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.pane));
+    });
+
+    // Honor URL hash (e.g. reference.html#hair)
+    const initialHash = (window.location.hash || "").replace("#", "");
+    if (["races", "hair", "heads", "fhair", "appearances", "tints"].includes(initialHash)) {
+      activateTab(initialHash);
+    }
+
+    // Render Races
+    const raceCards = document.getElementById("raceCards");
+    RACE_COMPENDIUM.forEach((r) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      const eclHtml = r.ecl > 0 ? `<span class="ecl-tag">ECL +${r.ecl}</span>` : `<span class="tag-safe">ECL +0</span>`;
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name">${r.name}</div>${eclHtml}</div>
+          <div class="race-ids">Race ${r.race} • Subrace ${r.subrace} • Appearance ${r.appearance}</div>
+          <div class="stat-mods" style="margin: 7px 0 5px;">${r.mods}</div>
+          <div class="race-traits"><strong>Favored:</strong> ${r.favored}<br/>${r.traits}</div>
+        </div>
+        <div class="race-footer">
+          <span style="font-size:11px; color:var(--text-dim);">Syncs Race, Subrace &amp; Body</span>
+          <button class="apply-btn">Apply to Hero</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_RACE", { race: r.race, subrace: r.subrace, appearance: r.appearance }, r.name));
+      raceCards.appendChild(card);
+    });
+
+    // Render Hairstyles
+    const hairCards = document.getElementById("hairCards");
+    HAIRSTYLES.forEach((h) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name">${h.name}</div><span class="id-badge">#${h.id}</span></div>
+          <div class="race-traits" style="margin-top:4px;">${h.desc}</div>
+        </div>
+        <div class="race-footer">
+          <span class="race-ids">Appearance_Hair = ${h.id}</span>
+          <button class="apply-btn">Apply Hair #${h.id}</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_HAIR", { value: h.id }, `Hair #${h.id} (${h.name})`));
+      hairCards.appendChild(card);
+    });
+
+    // Render Head Models
+    const headCards = document.getElementById("headCards");
+    HEAD_MODELS.forEach((h) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name">${h.name}</div><span class="id-badge">#${h.id}</span></div>
+          <div class="race-traits" style="margin-top:4px;">${h.desc}</div>
+        </div>
+        <div class="race-footer">
+          <span class="race-ids">Appearance_Head = ${h.id}</span>
+          <button class="apply-btn">Apply Head #${h.id}</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_HEAD", { value: h.id }, `Head #${h.id} (${h.name})`));
+      headCards.appendChild(card);
+    });
+
+    // Render Facial Hair
+    const fhairCards = document.getElementById("fhairCards");
+    FACIAL_HAIRS.forEach((f) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name">${f.name}</div><span class="id-badge">#${f.id}</span></div>
+          <div class="race-traits" style="margin-top:4px;">${f.desc}</div>
+        </div>
+        <div class="race-footer">
+          <span class="race-ids">Appearance_FHair = ${f.id}</span>
+          <button class="apply-btn">Apply #${f.id}</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_FHAIR", { value: f.id }, `Facial Hair #${f.id} (${f.name})`));
+      fhairCards.appendChild(card);
+    });
+
+    // Render Raw Appearance IDs
+    const appCards = document.getElementById("appearanceCards");
+    RAW_APPEARANCES.forEach((a) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name" style="font-size:14px;">${a.name}</div><span class="id-badge">ID ${a.id}</span></div>
+          <div class="race-traits" style="margin-top:4px;">${a.group}</div>
+        </div>
+        <div class="race-footer">
+          <span class="race-ids">Appearance_Type = ${a.id}</span>
+          <button class="apply-btn">Apply ID ${a.id}</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_APPEARANCE", { value: a.id }, `Appearance ${a.name} (${a.id})`));
+      appCards.appendChild(card);
+    });
+
+    // Render Wings & Tails
+    const extrasCards = document.getElementById("extrasCards");
+    EXTRAS.forEach((ex) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-top"><div class="race-name" style="font-size:14px;">${ex.label}</div><span class="id-badge">${ex.value}</span></div>
+          <div class="race-traits" style="margin-top:4px;">${ex.desc}</div>
+        </div>
+        <div class="race-footer">
+          <span class="race-ids">${ex.field} = ${ex.value}</span>
+          <button class="apply-btn">Apply</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_EXTRA", { field: ex.field, value: ex.value }, ex.label));
+      extrasCards.appendChild(card);
+    });
+
+    // Render Tints
+    const tintCards = document.getElementById("tintCards");
+    TINT_PRESETS.forEach((tp) => {
+      const card = document.createElement("div");
+      card.className = "race-card";
+      card.innerHTML = `
+        <div>
+          <div class="race-name">${tp.name}</div>
+          <div class="race-traits" style="margin: 4px 0 10px;">${tp.desc}</div>
+          <div class="swatch-strip">
+            <span class="swatch-dot" style="background:${tp.head["1"]}" title="Skin"></span>
+            <span class="swatch-dot" style="background:${tp.head["2"]}" title="Eyes"></span>
+            <span class="swatch-dot" style="background:${tp.head["3"]}" title="Brows"></span>
+            <span style="color:var(--text-dim); font-size:11px; margin:0 4px;">|</span>
+            <span class="swatch-dot" style="background:${tp.hair["1"]}" title="Hair"></span>
+            <span class="swatch-dot" style="background:${tp.hair["2"]}" title="Accent 1"></span>
+            <span class="swatch-dot" style="background:${tp.hair["3"]}" title="Accent 2"></span>
+          </div>
+        </div>
+        <div class="race-footer">
+          <span style="font-size:11px; color:var(--text-dim);">Head + Hair RGB Tints</span>
+          <button class="apply-btn">Apply Tints</button>
+        </div>
+      `;
+      card.querySelector("button").addEventListener("click", () => sendToForge("APPLY_TINTS", { head: tp.head, hair: tp.hair }, tp.name));
+      tintCards.appendChild(card);
+    });
+  </script>
+</body>
+</html>

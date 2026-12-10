@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NWN2 EE DM Forge — Character Grimoire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Forge Header -->
+    <header class="forge-header">
+      <div class="header-overlay"></div>
+      <div class="header-content">
+        <div class="brand">
+          <div class="crest-frame">
+            <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" />
+          </div>
+          <div class="brand-text">
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION</div>
+            <h1>NWN2 EE DM Forge</h1>
+            <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
+          </div>
+        </div>
+
+        <nav class="suite-nav" aria-label="DM Forge Modules">
+          <button class="suite-pill active" data-module="character-forge">
+            <span class="pill-dot"></span>Character Forge
+          </button>
+          <button id="openGuideHeaderBtn" class="suite-pill guide-pill" title="Pop out Visual Race, Hair, Wings & Tint Compendium">
+            ✦ Visual Race Guide ↗
+          </button>
+          <button class="suite-pill locked" title="Planned Module 2: .uti Item & Loot Crafter" disabled>
+            Item Crafter <span class="soon-tag">Soon</span>
+          </button>
+          <button class="suite-pill locked" title="Planned Module 3: .utc Creature & NPC Tuner" disabled>
+            Creature Tuner <span class="soon-tag">Soon</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Vault Browser -->
+      <aside class="vault-sidebar">
+        <div class="sidebar-top">
+          <h2 class="section-heading">Character Vaults</h2>
+          <button id="refreshVaultsBtn" class="btn-icon" title="Refresh Vaults">↻</button>
+        </div>
+
+        <div class="vault-tabs" role="tablist">
+          <button class="vault-tab active" data-vault="localvault">Local</button>
+          <button class="vault-tab" data-vault="dmvault">DM</button>
+          <button class="vault-tab" data-vault="servervault">Server</button>
+          <button class="vault-tab" data-vault="saves">Saves</button>
+        </div>
+
+        <div id="saveSelectorBox" class="save-selector-box hidden">
+          <label for="selectSaveFolder">Saved Game / Module</label>
+          <select id="selectSaveFolder" class="forge-input save-select"></select>
+        </div>
+
+        <div id="characterList" class="character-list">
+          <div class="empty-state">Scanning vaults...</div>
+        </div>
+      </aside>
+
+      <!-- Right Editor Area -->
+      <main class="editor-stage">
+        <!-- Empty State -->
+        <div id="noSelectionPanel" class="empty-stage">
+          <div class="empty-card">
+            <img src="assets/crest.jpg" alt="" class="empty-crest" />
+            <h2>Select a Hero from the Vault</h2>
+            <p>Choose any <code>.bic</code> character on the left to inspect and forge their level, gold, attributes, race, appearance, and tints. Every save automatically writes a timestamped backup first.</p>
+          </div>
+        </div>
+
+        <!-- Active Character Sheet -->
+        <div id="editorPanel" class="editor-panel hidden">
+          <!-- Hero Summary Banner -->
+          <section class="hero-banner">
+            <div class="hero-title-group">
+              <div class="hero-badges">
+                <span class="badge badge-vault" id="heroVaultBadge">localvault</span>
+                <span class="badge badge-file" id="heroFileBadge">hero.bic</span>
+              </div>
+              <h2 id="heroDisplayName">Hero Name</h2>
+              <p id="heroSubtitle" class="hero-subtitle">Human • Fighter 5</p>
+            </div>
+            <div class="hero-quick-stats">
+              <button id="heroDuplicateBtn" class="pill-btn" title="Duplicate this character into Local Vault (with optional Gender Flip)">⧉ Duplicate / Flip</button>
+              <div class="quick-stat">
+                <span class="qs-label">Current Lvl</span>
+                <span class="qs-value" id="heroCurrentLevel">1</span>
+              </div>
+              <div class="quick-stat">
+                <span class="qs-label">XP Eligible</span>
+                <span class="qs-value accent-gold" id="heroXpLevel">1</span>
+              </div>
+              <div class="quick-stat">
+                <span class="qs-label">Gold Pieces</span>
+                <span class="qs-value accent-gold" id="heroGoldSummary">0</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Grimoire Section Tabs -->
+          <div class="grimoire-tabs" role="tablist">
+            <button class="grimoire-tab active" data-tab="progression">Level &amp; Gold</button>
+            <button class="grimoire-tab" data-tab="attributes">Attributes &amp; Alignment</button>
+            <button class="grimoire-tab" data-tab="appearance">Race &amp; Appearance</button>
+            <button class="grimoire-tab" data-tab="identity">Identity &amp; Lore</button>
+            <button class="grimoire-tab" data-tab="backups">Backups <span id="backupCountBadge" class="count-pill">0</span></button>
+          </div>
+
+          <!-- Tab Content Scroll Area -->
+          <div class="grimoire-content">
+            <!-- TAB 1: LEVEL & GOLD -->
+            <div class="tab-pane active" id="tab-progression">
+              <div class="cards-grid two-col">
+                <!-- Safe XP Leveling Card -->
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Level &amp; Experience</h3>
+                    <span class="tag-safe">Recommended Safe Method</span>
+                  </div>
+                  <p class="card-help">
+                    Setting XP to a target level triggers NWN2's in-game <strong>Level Up</strong> button so you pick classes, feats, skills, and spells cleanly.
+                  </p>
+
+                  <div class="level-slider-box">
+                    <div class="level-slider-head">
+                      <span>Target Level (via XP)</span>
+                      <strong class="gold-number" id="targetLevelReadout">Level 1</strong>
+                    </div>
+                    <input type="range" id="targetLevelSlider" min="1" max="30" value="1" class="fantasy-slider" />
+                    <div class="quick-pills">
+                      <button class="pill-btn" data-set-level="1">Lvl 1</button>
+                      <button class="pill-btn" data-set-level="5">Lvl 5</button>
+                      <button class="pill-btn" data-set-level="10">Lvl 10</button>
+                      <button class="pill-btn" data-set-level="15">Lvl 15</button>
+                      <button class="pill-btn" data-set-level="20">Lvl 20</button>
+                      <button class="pill-btn" data-set-level="30">Lvl 30</button>
+                    </div>
+                  </div>
+
+                  <div class="field-row">
+                    <label for="inputExperience">Exact Experience (XP)</label>
+                    <input type="number" id="inputExperience" min="0" max="4294967295" class="forge-input" />
+                  </div>
+                </article>
+
+                <!-- Gold & Treasury Card -->
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Treasury &amp; Vitals</h3>
+                    <span class="tag-gold">Instant Edit</span>
+                  </div>
+
+                  <div class="field-row">
+                    <label for="inputGold">Gold Pieces (gp)</label>
+                    <input type="number" id="inputGold" min="0" max="4294967295" class="forge-input input-lg" />
+                  </div>
+                  <div class="quick-pills">
+                    <button class="pill-btn" data-add-gold="1000">+1,000 gp</button>
+                    <button class="pill-btn" data-add-gold="10000">+10,000 gp</button>
+                    <button class="pill-btn" data-add-gold="50000">+50,000 gp</button>
+                    <button class="pill-btn" data-add-gold="250000">+250k gp</button>
+                  </div>
+
+                  <div class="divider"></div>
+
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="inputMaxHp">Max HP</label>
+                      <input type="number" id="inputMaxHp" min="1" max="32767" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputCurrentHp">Current HP</label>
+                      <input type="number" id="inputCurrentHp" min="1" max="32767" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputSkillPoints">Unspent Skill Pts</label>
+                      <input type="number" id="inputSkillPoints" min="0" max="65535" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputBab">Base Attack Bonus</label>
+                      <input type="number" id="inputBab" min="0" max="255" class="forge-input" />
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <!-- Full Class Respec Card -->
+              <article class="forge-card" style="border-color: var(--border-gold);">
+                <div class="card-header">
+                  <h3>Full Class Respec (Change Starting Class &amp; Rebuild)</h3>
+                  <span class="tag-gold">Auto-Backed Up</span>
+                </div>
+                <p class="card-help">
+                  Replaces your current class build (<strong id="respecCurrentClasses">—</strong>) with a clean <strong>Level 1</strong> of your chosen class while keeping your <strong>XP, Gold, Gear, Race &amp; Appearance</strong>. When you load this character in NWN2 EE, the in-game <strong>Level Up</strong> button will let you rebuild every level cleanly as your new class.
+                </p>
+                <div class="mini-grid" style="align-items: end;">
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="selectRespecClass">New Starting Class</label>
+                    <select id="selectRespecClass" class="forge-input"></select>
+                  </div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <div id="respecClassInfo" style="font-size:12px; color:var(--gold-bright); padding: 9px 12px; background:var(--bg-input); border:1px solid var(--border-subtle); border-radius:7px;">
+                      Select a class to view rules
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:18px; margin: 12px 0 14px;">
+                  <label class="checkbox-row" style="margin:0;">
+                    <input type="checkbox" id="respecKeepXp" checked />
+                    <span>Keep all Experience (XP) so you can Level Up immediately in-game</span>
+                  </label>
+                  <label class="checkbox-row" style="margin:0;">
+                    <input type="checkbox" id="respecAutoAlign" checked />
+                    <span>Auto-adjust Alignment if required by class (e.g., Lawful Good for Paladin)</span>
+                  </label>
+                </div>
+                <div style="display:flex; justify-content:flex-end;">
+                  <button id="openRespecBtn" class="btn-gold">⚔ Respec Class to Level 1</button>
+                </div>
+              </article>
+
+              <!-- Advanced Direct Class Level Override -->
+              <details class="forge-card advanced-box">
+                <summary>
+                  <span>Advanced DM Override: Direct Class Level Editor</span>
+                  <span class="tag-warn">Use with Caution</span>
+                </summary>
+                <p class="card-help">
+                  Directly edits <code>ClassList[].ClassLevel</code>. Changing this without matching <code>LvlStatList</code> entries works for quick testing, but XP-based leveling above is safer for long-term play.
+                </p>
+                <div id="classListEditor" class="class-list-editor"></div>
+              </details>
+            </div>
+
+            <!-- TAB 2: ATTRIBUTES & ALIGNMENT -->
+            <div class="tab-pane" id="tab-attributes">
+              <article class="forge-card">
+                <div class="card-header">
+                  <h3>Ability Scores</h3>
+                  <div class="card-actions">
+                    <button class="pill-btn" id="presetHeroicBtn">Heroic (16s)</button>
+                    <button class="pill-btn" id="presetDemigodBtn">Demigod (22s)</button>
+                  </div>
+                </div>
+                <div class="ability-grid" id="abilityGrid">
+                  <!-- Populated by JS -->
+                </div>
+              </article>
+
+              <article class="forge-card">
+                <div class="card-header">
+                  <h3>Moral &amp; Ethical Alignment</h3>
+                  <span class="alignment-pill" id="alignmentReadout">True Neutral</span>
+                </div>
+                <div class="alignment-layout">
+                  <div class="alignment-compass" id="alignmentCompass">
+                    <button class="align-cell" data-lc="85" data-ge="85">Lawful<br/>Good</button>
+                    <button class="align-cell" data-lc="50" data-ge="85">Neutral<br/>Good</button>
+                    <button class="align-cell" data-lc="15" data-ge="85">Chaotic<br/>Good</button>
+                    <button class="align-cell" data-lc="85" data-ge="50">Lawful<br/>Neutral</button>
+                    <button class="align-cell" data-lc="50" data-ge="50">True<br/>Neutral</button>
+                    <button class="align-cell" data-lc="15" data-ge="50">Chaotic<br/>Neutral</button>
+                    <button class="align-cell" data-lc="85" data-ge="15">Lawful<br/>Evil</button>
+                    <button class="align-cell" data-lc="50" data-ge="15">Neutral<br/>Evil</button>
+                    <button class="align-cell" data-lc="15" data-ge="15">Chaotic<br/>Evil</button>
+                  </div>
+                  <div class="alignment-sliders">
+                    <div class="field-row">
+                      <label>Lawful ↔ Chaotic <strong id="lcValue">50</strong></label>
+                      <input type="range" id="inputLawfulChaotic" min="0" max="100" value="50" class="fantasy-slider" />
+                      <div class="slider-ends"><span>0 (Chaotic)</span><span>50 (Neutral)</span><span>100 (Lawful)</span></div>
+                    </div>
+                    <div class="field-row">
+                      <label>Good ↔ Evil <strong id="geValue">50</strong></label>
+                      <input type="range" id="inputGoodEvil" min="0" max="100" value="50" class="fantasy-slider" />
+                      <div class="slider-ends"><span>0 (Evil)</span><span>50 (Neutral)</span><span>100 (Good)</span></div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- TAB 3: RACE & APPEARANCE -->
+            <div class="tab-pane" id="tab-appearance">
+              <div class="visual-guide-bar">
+                <div class="vgb-label">✦ Pop-Out Visual Appearance Compendium:</div>
+                <div class="vgb-buttons">
+                  <button class="pill-btn" data-open-guide="races">Races &amp; Stats ↗</button>
+                  <button class="pill-btn" data-open-guide="hair">Hairstyles ↗</button>
+                  <button class="pill-btn" data-open-guide="heads">Head Models ↗</button>
+                  <button class="pill-btn" data-open-guide="fhair">Facial Hair ↗</button>
+                  <button class="pill-btn" data-open-guide="appearances">Raw Appearance IDs ↗</button>
+                  <button class="pill-btn" data-open-guide="tints">Tint Palettes ↗</button>
+                </div>
+              </div>
+
+              <!-- Live 3D NWN2 EE Model Previewer -->
+              <article class="forge-card preview3d-card">
+                <div class="card-header">
+                  <h3>Live 3D In-Game Model Preview (NWN2 EE <code>.mdb</code>)</h3>
+                  <div class="preview3d-toolbar">
+                    <button id="btn3dBust" class="pill-btn active" type="button">Bust</button>
+                    <button id="btn3dFull" class="pill-btn" type="button">Full Body</button>
+                    <button id="btn3dSpin" class="pill-btn" type="button">Auto-Spin</button>
+                    <button id="btn3dReset" class="pill-btn" type="button">Reset View</button>
+                  </div>
+                </div>
+                <div class="preview3d-layout">
+                  <div class="preview3d-stage">
+                    <canvas id="preview3dCanvas"></canvas>
+                    <div class="preview3d-hint">Drag to rotate • Scroll to zoom</div>
+                  </div>
+                  <div class="preview3d-controls">
+                    <div class="stepper-box">
+                      <span class="stepper-label">Head Model <span id="availHeadsCount" class="stepper-avail"></span></span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="headPrevBtn">◀</button>
+                        <strong class="stepper-val" id="stepperHeadVal">#1</strong>
+                        <button type="button" class="stat-step" id="headNextBtn">▶</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box">
+                      <span class="stepper-label">Hair Style <span id="availHairsCount" class="stepper-avail"></span></span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="hairPrevBtn">◀</button>
+                        <strong class="stepper-val" id="stepperHairVal">#1</strong>
+                        <button type="button" class="stat-step" id="hairNextBtn">▶</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box">
+                      <span class="stepper-label">Facial Hair (0 = None)</span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="fhairPrevBtn">◀</button>
+                        <strong class="stepper-val" id="stepperFHairVal">#0</strong>
+                        <button type="button" class="stat-step" id="fhairNextBtn">▶</button>
+                      </div>
+                    </div>
+                    <div id="preview3dStatus" class="preview3d-status">Ready</div>
+                  </div>
+                </div>
+              </article>
+
+              <div class="cards-grid two-col">
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Lineage (Race &amp; Subrace)</h3>
+                    <button id="openGuideTabBtn" class="pill-btn" title="Pop out Visual Race, Hair, Wings & Tints Guide">✦ Pop-out Visual Guide ↗</button>
+                  </div>
+
+                  <div class="field-row">
+                    <label for="selectSubrace">Subrace Preset</label>
+                    <select id="selectSubrace" class="forge-input"></select>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="selectRace">Base Race</label>
+                      <select id="selectRace" class="forge-input"></select>
+                    </div>
+                    <div class="field-row">
+                      <label for="selectGender">
+                        <span>Gender</span>
+                        <button type="button" id="flipGenderBtn" class="link-btn" title="Swap Male / Female">⇄ Flip</button>
+                      </label>
+                      <select id="selectGender" class="forge-input"></select>
+                    </div>
+                  </div>
+
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="autoSyncAppearance" checked />
+                    <span>Auto-sync Race &amp; Body Appearance when picking a Subrace</span>
+                  </label>
+
+                  <div class="divider"></div>
+
+                  <div class="field-row">
+                    <label for="selectAppearance">Body Appearance (<code>Appearance_Type</code>)</label>
+                    <select id="selectAppearance" class="forge-input"></select>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="inputAppearanceRaw">Raw Appearance ID</label>
+                      <input type="number" id="inputAppearanceRaw" min="0" max="65535" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputHead">Head Model #</label>
+                      <input type="number" id="inputHead" min="0" max="255" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputHair">Hair Style #</label>
+                      <input type="number" id="inputHair" min="0" max="255" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputFHair">Facial Hair #</label>
+                      <input type="number" id="inputFHair" min="0" max="255" class="forge-input" />
+                    </div>
+                  </div>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Wings, Tail, Scale &amp; Tints</h3>
+                  </div>
+
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="selectWings">Wings</label>
+                      <select id="selectWings" class="forge-input"></select>
+                    </div>
+                    <div class="field-row">
+                      <label for="selectTail">Tail</label>
+                      <select id="selectTail" class="forge-input"></select>
+                    </div>
+                  </div>
+
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="inputNeverDrawHelmet" />
+                    <span>Hide Helmet in Game (<code>NeverDrawHelmet</code>)</span>
+                  </label>
+
+                  <div class="divider"></div>
+
+                  <div class="scale-header">
+                    <span>Model Scale (Height / Build)</span>
+                    <label class="checkbox-inline">
+                      <input type="checkbox" id="lockUniformScale" checked /> Lock Uniform
+                    </label>
+                  </div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row">
+                      <label for="inputScaleX">X (Width)</label>
+                      <input type="number" id="inputScaleX" step="0.05" min="0.25" max="3.0" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputScaleY">Y (Depth)</label>
+                      <input type="number" id="inputScaleY" step="0.05" min="0.25" max="3.0" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="inputScaleZ">Z (Height)</label>
+                      <input type="number" id="inputScaleZ" step="0.05" min="0.25" max="3.0" class="forge-input" />
+                    </div>
+                  </div>
+
+                  <div class="divider"></div>
+
+                  <div class="tints-section">
+                    <div class="tint-group">
+                      <span class="tint-title">Head Tints</span>
+                      <div class="tint-row">
+                        <label class="swatch-field"><span>Skin</span><input type="color" id="tintHead1" /></label>
+                        <label class="swatch-field"><span>Eyes</span><input type="color" id="tintHead2" /></label>
+                        <label class="swatch-field"><span>Brows</span><input type="color" id="tintHead3" /></label>
+                      </div>
+                    </div>
+                    <div class="tint-group">
+                      <span class="tint-title">Hair Tints</span>
+                      <div class="tint-row">
+                        <label class="swatch-field"><span>Primary</span><input type="color" id="tintHair1" /></label>
+                        <label class="swatch-field"><span>Accent 1</span><input type="color" id="tintHair2" /></label>
+                        <label class="swatch-field"><span>Accent 2</span><input type="color" id="tintHair3" /></label>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- TAB 4: IDENTITY & LORE -->
+            <div class="tab-pane" id="tab-identity">
+              <article class="forge-card">
+                <div class="card-header">
+                  <h3>Name, Faith &amp; Biography</h3>
+                </div>
+                <div class="mini-grid">
+                  <div class="field-row">
+                    <label for="inputFirstName">First Name</label>
+                    <input type="text" id="inputFirstName" class="forge-input" />
+                  </div>
+                  <div class="field-row">
+                    <label for="inputLastName">Last Name</label>
+                    <input type="text" id="inputLastName" class="forge-input" />
+                  </div>
+                  <div class="field-row">
+                    <label for="inputAge">Age</label>
+                    <input type="number" id="inputAge" min="1" max="9999" class="forge-input" />
+                  </div>
+                  <div class="field-row">
+                    <label for="inputDeity">Deity</label>
+                    <input type="text" id="inputDeity" class="forge-input" />
+                  </div>
+                  <div class="field-row">
+                    <label for="inputPortrait">Portrait ResRef</label>
+                    <input type="text" id="inputPortrait" maxlength="32" class="forge-input" placeholder="e.g. po_hu_m_01_" />
+                  </div>
+                </div>
+                <div class="field-row" style="margin-top: 14px;">
+                  <label for="inputDescription">Character Biography / Description</label>
+                  <textarea id="inputDescription" rows="6" class="forge-input forge-textarea"></textarea>
+                </div>
+              </article>
+            </div>
+
+            <!-- TAB 5: BACKUPS -->
+            <div class="tab-pane" id="tab-backups">
+              <article class="forge-card">
+                <div class="card-header">
+                  <h3>Automatic Vault Backups</h3>
+                  <span class="tag-safe">Saved Before Every Write</span>
+                </div>
+                <p class="card-help">
+                  Restoring a backup automatically archives your current <code>.bic</code> file first so you can never lose progress.
+                </p>
+                <div id="backupList" class="backup-list"></div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom Inscribe Bar -->
+          <footer class="inscribe-bar">
+            <div class="pending-status">
+              <span class="status-dot" id="dirtyDot"></span>
+              <span id="dirtySummary">No unsaved changes</span>
+            </div>
+            <div class="inscribe-actions">
+              <button id="revertBtn" class="btn-secondary" disabled>Revert Changes</button>
+              <button id="saveBtn" class="btn-inscribe" disabled>
+                <img src="assets/wax-seal.jpg" alt="" class="seal-icon" />
+                <span>Inscribe to Vault</span>
+              </button>
+            </div>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Respec Confirmation Modal -->
+  <div id="respecModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="respecModalTitle">
+    <div class="modal-card modal-gold">
+      <h3 id="respecModalTitle">Confirm Full Class Respec?</h3>
+      <p id="respecModalBody" class="modal-body"></p>
+      <p class="modal-note">An automatic backup will be created first so you can restore your previous build anytime from the <strong>Backups</strong> tab.</p>
+      <div class="modal-actions">
+        <button id="cancelRespecBtn" class="btn-secondary">Cancel</button>
+        <button id="confirmRespecBtn" class="btn-gold">Yes, Respec to Level 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Duplicate & Flip Modal -->
+  <div id="duplicateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="duplicateModalTitle">
+    <div class="modal-card modal-gold">
+      <h3 id="duplicateModalTitle">Duplicate Character to Local Vault</h3>
+      <p id="duplicateModalSub" class="modal-body" style="font-size:13px; color:var(--text-muted);"></p>
+      <div class="mini-grid">
+        <div class="field-row">
+          <label for="dupFirstName">New First Name</label>
+          <input type="text" id="dupFirstName" class="forge-input" />
+        </div>
+        <div class="field-row">
+          <label for="dupLastName">New Last Name</label>
+          <input type="text" id="dupLastName" class="forge-input" />
+        </div>
+      </div>
+      <label class="checkbox-row" style="margin: 12px 0 18px;">
+        <input type="checkbox" id="dupFlipGender" />
+        <span><strong>Flip Gender (Male ↔ Female)</strong> &amp; clear facial hair if switching to Female</span>
+      </label>
+      <div class="modal-actions">
+        <button id="cancelDuplicateBtn" class="btn-secondary">Cancel</button>
+        <button id="confirmDuplicateBtn" class="btn-gold">Create Duplicate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <h3 id="deleteModalTitle">Delete Character from Vault?</h3>
+      <p id="deleteModalBody" class="modal-body">Are you sure you want to delete this character?</p>
+      <p class="modal-note">A safety archive copy will be saved in <code>tools/dm-character-editor/backups/</code> before removal.</p>
+      <div class="modal-actions">
+        <button id="cancelDeleteBtn" class="btn-secondary">Cancel</button>
+        <button id="confirmDeleteBtn" class="btn-danger">Yes, Delete Character</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+  <script type="module" src="preview3d.js"></script>
+</body>
+</html>

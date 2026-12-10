@@ -1,0 +1,10 @@
+# Keep personal character & save backups out of Git
+backups/
+__pycache__/
+*.pyc
+*.pyo
+dist/
+build/
+*.spec
+.venv/
+venv/
