@@ -240,6 +240,40 @@ class Nwn2ItemCatalog:
         if not desc:
             desc = self.resolve_loc_string(s.get("Description"), fallback="")
         props = self.summarize_properties(s.get("PropertiesList"))
+
+        # Granular subtype (splits generic "Armor" into Full Plate, Half Plate, Chainmail, etc.)
+        subtype = bi["name"]
+        if base_id == 16:  # Generic Armor in NWN2 baseitems.2da
+            low_all = f"{name} {tag} {resref} {desc[:200]}".lower()
+            if "full plate" in low_all or "fullplate" in low_all:
+                subtype = "Full Plate"
+            elif "half plate" in low_all or "halfplate" in low_all:
+                subtype = "Half Plate"
+            elif "banded" in low_all:
+                subtype = "Banded Mail"
+            elif "splint" in low_all:
+                subtype = "Splint Mail"
+            elif "breastplate" in low_all or "breast plate" in low_all:
+                subtype = "Breastplate"
+            elif "chain shirt" in low_all or "chainshirt" in low_all:
+                subtype = "Chain Shirt"
+            elif "chainmail" in low_all or "chain mail" in low_all:
+                subtype = "Chainmail"
+            elif "scale" in low_all:
+                subtype = "Scale Mail"
+            elif "hide" in low_all:
+                subtype = "Hide Armor"
+            elif "studded" in low_all:
+                subtype = "Studded Leather"
+            elif "leather" in low_all:
+                subtype = "Leather Armor"
+            elif "padded" in low_all:
+                subtype = "Padded Armor"
+            elif "robe" in low_all or "cloth" in low_all or "tunic" in low_all or "outfit" in low_all:
+                subtype = "Robes & Clothing"
+            else:
+                subtype = "Armor (Other)"
+
         return {
             "index": index,
             "slotId": s.struct_id,
@@ -248,7 +282,7 @@ class Nwn2ItemCatalog:
             "name": name,
             "description": desc,
             "baseItem": base_id,
-            "baseItemName": bi["name"],
+            "baseItemName": subtype,
             "category": bi["category"],
             "icon": int(s.get("Icon", 0)),
             "cost": int(s.get("Cost", 0)),
@@ -299,20 +333,48 @@ class Nwn2ItemCatalog:
         except Exception:
             pass
 
-    def search(self, query: str = "", category: str = "All", sort_by: str = "name", limit: int = 80, offset: int = 0) -> Dict[str, Any]:
+    def search(
+        self,
+        query: str = "",
+        category: str = "All",
+        subtype: str = "All",
+        magic_only: bool = False,
+        sort_by: str = "name",
+        limit: int = 80,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
         self.ensure_loaded()
-        q = query.strip().lower()
-        filtered = self.items
-        if category and category != "All":
-            filtered = [it for it in filtered if it["category"] == category]
-        if q:
-            filtered = [
-                it for it in filtered
-                if q in it["name"].lower()
-                or q in it["baseItemName"].lower()
-                or q in it["resref"].lower()
-                or q in it["description"].lower()
-            ]
+        # First filter by category so we can compute exact Subtype counts for the dropdown
+        in_cat = self.items if (not category or category == "All") else [it for it in self.items if it["category"] == category]
+        subtype_counts: Dict[str, int] = {}
+        for it in in_cat:
+            st = it["baseItemName"]
+            subtype_counts[st] = subtype_counts.get(st, 0) + 1
+        subtypes = [{"name": k, "count": subtype_counts[k]} for k in sorted(subtype_counts.keys())]
+
+        filtered = in_cat
+        if subtype and subtype != "All":
+            filtered = [it for it in filtered if it["baseItemName"] == subtype]
+        if magic_only:
+            filtered = [it for it in filtered if len(it.get("properties") or []) > 0]
+
+        terms = [t for t in query.strip().lower().split() if t]
+        if terms:
+            matched = []
+            for it in filtered:
+                haystack = " ".join(
+                    [
+                        it["name"],
+                        it["baseItemName"],
+                        it["category"],
+                        it["resref"],
+                        " ".join(it.get("properties") or []),
+                        it["description"],
+                    ]
+                ).lower()
+                if all(t in haystack for t in terms):
+                    matched.append(it)
+            filtered = matched
 
         if sort_by == "cost_desc":
             filtered = sorted(filtered, key=lambda x: (-x["cost"], x["name"].lower()))
@@ -328,6 +390,7 @@ class Nwn2ItemCatalog:
             "total": len(filtered),
             "catalogTotal": len(self.items),
             "categories": ["All"] + cats,
+            "subtypes": subtypes,
             "items": filtered[offset : offset + limit],
         }
 

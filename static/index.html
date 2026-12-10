@@ -504,14 +504,20 @@
                   <span class="tag-gold" id="catalogTotalTag">Loading catalog...</span>
                 </div>
                 <div class="armory-toolbar">
-                  <input type="text" id="itemSearchInput" class="forge-input" placeholder="Search 2,700+ items (e.g. Holy Avenger, Full Plate, Ring of Protection, Bag of Holding)..." />
+                  <input type="text" id="itemSearchInput" class="forge-input" placeholder="Multi-word search (e.g. longsword +5, full plate, ring regeneration)..." />
                   <select id="itemCategorySelect" class="forge-input armory-select"></select>
+                  <select id="itemSubtypeSelect" class="forge-input armory-select">
+                    <option value="All">All Item Types</option>
+                  </select>
                   <select id="itemSortSelect" class="forge-input armory-select">
                     <option value="magic">Sort: Most Magical</option>
                     <option value="name">Sort: Name (A–Z)</option>
                     <option value="cost_desc">Sort: Highest Value (gp)</option>
                     <option value="cost_asc">Sort: Lowest Value (gp)</option>
                   </select>
+                  <label class="checkbox-inline" style="font-size:12px; color:var(--gold-bright); white-space:nowrap;">
+                    <input type="checkbox" id="itemMagicOnly" /> ✦ Magic Only
+                  </label>
                 </div>
 
                 <div class="armory-split">

@@ -871,10 +871,22 @@ class ForgeHandler(BaseHTTPRequestHandler):
             if route == "/api/items/catalog":
                 q = qs.get("q", [""])[0]
                 cat = qs.get("category", ["All"])[0]
+                subtype = qs.get("subtype", ["All"])[0]
+                magic_only = qs.get("magicOnly", ["0"])[0] == "1"
                 sort_by = qs.get("sort", ["name"])[0]
                 limit = min(150, max(10, int(qs.get("limit", ["60"])[0])))
                 offset = max(0, int(qs.get("offset", ["0"])[0]))
-                self.send_json(ITEM_CATALOG.search(query=q, category=cat, sort_by=sort_by, limit=limit, offset=offset))
+                self.send_json(
+                    ITEM_CATALOG.search(
+                        query=q,
+                        category=cat,
+                        subtype=subtype,
+                        magic_only=magic_only,
+                        sort_by=sort_by,
+                        limit=limit,
+                        offset=offset,
+                    )
+                )
                 return
 
             if route == "/api/items/icon":

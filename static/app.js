@@ -714,6 +714,8 @@ function inspectItem(item, mode) {
 async function loadArmoryCatalog(reset = true) {
   const q = $("itemSearchInput").value.trim();
   const category = $("itemCategorySelect").value || "All";
+  const subtype = $("itemSubtypeSelect").value || "All";
+  const magicOnly = $("itemMagicOnly").checked ? "1" : "0";
   const sort = $("itemSortSelect").value || "magic";
   if (reset) {
     state.armory.offset = 0;
@@ -723,6 +725,8 @@ async function loadArmoryCatalog(reset = true) {
     const qs = new URLSearchParams({
       q,
       category,
+      subtype,
+      magicOnly,
       sort,
       limit: "60",
       offset: String(state.armory.offset),
@@ -743,6 +747,18 @@ async function loadArmoryCatalog(reset = true) {
         catSel.appendChild(opt);
       }
     }
+
+    // Refresh granular Subtype dropdown for the active Category
+    const subSel = $("itemSubtypeSelect");
+    const prevSub = subSel.value || "All";
+    subSel.innerHTML = `<option value="All">All Item Types</option>`;
+    for (const st of data.subtypes || []) {
+      const opt = document.createElement("option");
+      opt.value = st.name;
+      opt.textContent = `${st.name} (${st.count})`;
+      subSel.appendChild(opt);
+    }
+    subSel.value = Array.from(subSel.options).some((o) => o.value === prevSub) ? prevSub : "All";
 
     const grid = $("armoryGrid");
     if (!state.armory.items.length) {
@@ -1202,7 +1218,12 @@ function bindEvents() {
     clearTimeout(_armorySearchTimer);
     _armorySearchTimer = setTimeout(() => loadArmoryCatalog(true), 220);
   });
-  $("itemCategorySelect").addEventListener("change", () => loadArmoryCatalog(true));
+  $("itemCategorySelect").addEventListener("change", () => {
+    $("itemSubtypeSelect").value = "All";
+    loadArmoryCatalog(true);
+  });
+  $("itemSubtypeSelect").addEventListener("change", () => loadArmoryCatalog(true));
+  $("itemMagicOnly").addEventListener("change", () => loadArmoryCatalog(true));
   $("itemSortSelect").addEventListener("change", () => loadArmoryCatalog(true));
   $("armoryLoadMoreBtn").addEventListener("click", () => loadArmoryCatalog(false));
 
