@@ -58,9 +58,63 @@ from nwn2_data import (
 from mdb_loader import ASSET_INDEX, get_character_3d_model, render_tinted_texture_png
 from item_catalog import ITEM_CATALOG
 
-TOOL_DIR = Path(__file__).resolve().parent
-NWN2_ROOT = TOOL_DIR.parent.parent  # ...\Neverwinter Nights 2
-STATIC_DIR = TOOL_DIR / "static"
+def _detect_static_dir() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "static"
+    return Path(__file__).resolve().parent / "static"
+
+
+def _detect_runtime_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        try:
+            test = exe_dir / ".forge_write_test"
+            test.write_text("ok", encoding="utf-8")
+            test.unlink(missing_ok=True)
+            return exe_dir
+        except Exception:
+            fallback = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NWN2_EE_DM_Forge"
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+    return Path(__file__).resolve().parent
+
+
+def _detect_nwn2_root() -> Path:
+    env_root = os.environ.get("NWN2_ROOT")
+    if env_root and Path(env_root).is_dir():
+        return Path(env_root).resolve()
+
+    # Check relative to source script (if inside Documents\Neverwinter Nights 2\tools\dm-character-editor)
+    rel_root = Path(__file__).resolve().parent.parent.parent
+    if (rel_root / "localvault").is_dir() or (rel_root / "saves").is_dir():
+        return rel_root
+
+    candidates: List[Path] = []
+    # Check Windows Personal/Documents shell folder via winreg
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") as k:
+            docs_dir, _ = winreg.QueryValueEx(k, "Personal")
+            if docs_dir:
+                candidates.append(Path(docs_dir) / "Neverwinter Nights 2")
+    except Exception:
+        pass
+
+    home = Path.home()
+    candidates.extend([
+        home / "OneDrive" / "Documents" / "Neverwinter Nights 2",
+        home / "Documents" / "Neverwinter Nights 2",
+    ])
+
+    for c in candidates:
+        if c.is_dir():
+            return c.resolve()
+    return candidates[0] if candidates else rel_root
+
+
+TOOL_DIR = _detect_runtime_dir()
+NWN2_ROOT = _detect_nwn2_root()
+STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
 SAVES_DIR = NWN2_ROOT / "saves"
 ALLOWED_VAULTS = ("localvault", "dmvault", "servervault")

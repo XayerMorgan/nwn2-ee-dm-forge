@@ -97,6 +97,31 @@ class Nwn2AssetIndex:
         env_dir = os.environ.get("NWN2_EE_DATA_DIR")
         if env_dir and Path(env_dir).is_dir():
             return Path(env_dir)
+
+        # Dynamically scan all Steam library folders from libraryfolders.vdf
+        vdf_candidates = [
+            Path(r"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf"),
+            Path(r"C:\Program Files\Steam\steamapps\libraryfolders.vdf"),
+        ]
+        steam_libs: List[Path] = []
+        for vdf in vdf_candidates:
+            if vdf.is_file():
+                try:
+                    txt = vdf.read_text(encoding="utf-8", errors="replace")
+                    for m in re.finditer(r'"path"\s+"([^"]+)"', txt):
+                        lib = Path(m.group(1).replace("\\\\", "\\"))
+                        if lib.is_dir():
+                            steam_libs.append(lib)
+                except Exception:
+                    pass
+
+        for lib in steam_libs:
+            common = lib / "steamapps" / "common"
+            for folder_name in ("NWN2 Enhanced Edition", "Neverwinter Nights 2 Enhanced Edition", "Neverwinter Nights 2"):
+                d = common / folder_name / "Data"
+                if d.is_dir():
+                    return d
+
         for p in CANDIDATE_DATA_DIRS:
             if p.is_dir():
                 return p

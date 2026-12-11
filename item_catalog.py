@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import struct
+import sys
 import zipfile
 from functools import lru_cache
 from pathlib import Path
@@ -24,8 +26,12 @@ try:
 except ImportError:
     Image = None  # type: ignore
 
-TOOL_DIR = Path(__file__).resolve().parent
-CATALOG_CACHE_PATH = TOOL_DIR / "item_catalog_cache.json"
+if getattr(sys, "frozen", False):
+    _cache_base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NWN2_EE_DM_Forge"
+    _cache_base.mkdir(parents=True, exist_ok=True)
+    CATALOG_CACHE_PATH = _cache_base / "item_catalog_cache.json"
+else:
+    CATALOG_CACHE_PATH = Path(__file__).resolve().parent / "item_catalog_cache.json"
 
 # Human-friendly category groupings by baseitems.2da label keywords
 def classify_base_item(label: str, base_id: int) -> str:

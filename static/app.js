@@ -296,6 +296,21 @@ function openVisualGuide(section = "races") {
   if (win) win.focus();
 }
 
+function openModeHelp(mode) {
+  const map = { localvault: "local", dmvault: "dm", servervault: "server", saves: "saves" };
+  const hash = map[mode || state.activeVault] || "local";
+  const w = Math.min(980, Math.max(720, window.outerWidth - 120));
+  const h = Math.min(780, Math.max(580, window.outerHeight - 80));
+  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+  const win = window.open(
+    `help.html#${hash}`,
+    "NWN2ForgeModeHelp",
+    `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
+  );
+  if (win) win.focus();
+}
+
 function updateRespecInfo() {
   if (!state.lookups || !state.lookups.baseClasses) return;
   const id = parseInt($("selectRespecClass").value, 10);
@@ -1202,9 +1217,11 @@ function bindEvents() {
     showToast(`Flipped gender to ${next === 1 ? "Female" : "Male"}. Click Inscribe to save.`);
   });
 
-  // Pop-out Visual Guide buttons
+  // Pop-out Visual Guide & Mode Help buttons
   $("openGuideHeaderBtn").addEventListener("click", () => openVisualGuide("races"));
   $("openGuideTabBtn").addEventListener("click", () => openVisualGuide("races"));
+  $("openHelpHeaderBtn").addEventListener("click", () => openModeHelp());
+  $("openModeHelpBtn").addEventListener("click", () => openModeHelp());
   document.querySelectorAll("[data-open-guide]").forEach((btn) => {
     btn.addEventListener("click", () => openVisualGuide(btn.dataset.openGuide));
   });
