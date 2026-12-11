@@ -23,7 +23,9 @@ A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory T
 - **93 Playable & Companion Voice Sets with Live 🔊 Audio Preview:**
   - Audition real NWN2 EE voice lines directly from your game's `.ssf` and sound/VO archives before saving.
 - **Inventory & Armory Visual Data Browser (2,650+ Real NWN2 EE Items):**
-  - Inspect Equipped Gear and Backpack items with real upscaled NWN2 EE icons, delete items with confirmation (`✕`), adjust stack sizes, and search/filter all Base + MotB + SoZ items by Category, granular Subtype (*Longsword*, *Full Plate*, *Tower Shield*, etc.), and *Magic Only* — with full `dialog.tlk` lore descriptions and one-click **+ Add to Backpack**.
+  - Inspect Equipped Gear and Backpack items with real upscaled NWN2 EE icons, delete items with confirmation (`✕`), adjust stack sizes, and search/filter all Base + MotB + SoZ items by Category, granular Subtype (*Longsword*, *Full Plate*, *Tower Shield*, etc.), *Magic Only*, and one-click **↺ Reset** — with full `dialog.tlk` lore descriptions and one-click **+ Add to Backpack**.
+- **Module 2 — Item Crafter Studio (`.uti` Forge + Live 3D Weapon/Shield Preview):**
+  - Forge custom weapons, shields, armor, rings, and amulets from 27 NWN2 EE base types with mix-and-match **Blade / Hilt / Pommel** 3D `.mdb` parts, 3-channel RGB tints, **17 verified enchantment types** (Enhancement `+1..+10`, Elemental Damage, Visual Weapon Glows, Keen, Haste, Ability/AC/Save Bonuses, True Seeing, Spell Resistance, etc.), a reusable **My Forged Items** library (`custom_items/`), and one-click **⚔ Send to Active Hero's Backpack** — [Guide](docs/item-crafter.md).
 - **Safety-First Automatic Backups:**
   - Every save, respec, inventory edit, or delete automatically writes a timestamped backup to `backups/` with one-click **Restore** inside the app.
 
@@ -65,12 +67,13 @@ python build_exe.py
 
 ---
 
-## Mode Guides
+## Mode & Studio Guides
 
 - [Local Vault Guide](docs/local-vault.md)
 - [DM Vault Guide](docs/dm-vault.md)
 - [Server Vault Guide](docs/server-vault.md)
 - [Saved Games Guide](docs/saved-games.md)
+- [Item Crafter Studio Guide](docs/item-crafter.md)
 
 ## Privacy & Safety
 - **100% local execution** — no telemetry, no cloud uploads, no external API calls.

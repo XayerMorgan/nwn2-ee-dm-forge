@@ -61,6 +61,7 @@
       <button class="help-tab" data-pane="dm">DM Vault</button>
       <button class="help-tab" data-pane="server">Server Vault</button>
       <button class="help-tab" data-pane="saves">Saved Games</button>
+      <button class="help-tab" data-pane="crafter">Item Crafter</button>
     </div>
 
     <!-- LOCAL VAULT -->
@@ -142,6 +143,23 @@
         </ul>
       </article>
     </section>
+
+    <!-- ITEM CRAFTER -->
+    <section id="pane-crafter" class="help-pane">
+      <article class="help-card">
+        <h2>Item Crafter Studio (Module 2 — <code>.uti</code> Forge)</h2>
+        <p>Design custom Neverwinter Nights 2 EE weapons, shields, armor, rings, and amulets with <strong>Live 3D <code>.mdb</code> weapon/shield previews</strong>, 3-channel RGB tints, and 17 verified enchantment types — then inject them straight into any Vault or Saved Game character's backpack.</p>
+        <h3>How to Forge &amp; Send a Custom Item</h3>
+        <ol>
+          <li>Select your target hero (or companion) in the left sidebar under <strong>Local</strong>, <strong>DM</strong>, <strong>Server</strong>, or <strong>Saves</strong>.</li>
+          <li>Click <strong>Item Crafter</strong> in the top navigation bar.</li>
+          <li>Pick any of the <strong>27 Base Item Types</strong>, customize its Name, Lore, Gold Value, Icon ID, and RGB Metal/Trim/Grip tints.</li>
+          <li>For weapons &amp; shields, use the <strong>Blade / Hilt / Pommel</strong> steppers to mix-and-match real NWN2 EE 3D parts in the rotatable 3D viewport.</li>
+          <li>Use the <strong>Enchantment Forge</strong> to add Enhancement Bonuses, Elemental Damage, Visual Weapon Glows (Fire/Frost/Holy/Evil/Shock/Acid), AC, Ability Bonuses, Keen, Haste, True Seeing, Spell Resistance, and more.</li>
+          <li>Click <strong>⚔ Send to [Hero]'s Backpack</strong> (auto-backs up your file first!) or <strong>Save to Library</strong> to keep a reusable <code>.uti</code> file in <code>custom_items/</code>.</li>
+        </ol>
+      </article>
+    </section>
   </div>
 
   <script>
@@ -151,7 +169,7 @@
     }
     document.querySelectorAll(".help-tab").forEach((btn) => btn.addEventListener("click", () => activate(btn.dataset.pane)));
     const h = (window.location.hash || "").replace("#", "");
-    if (["local", "dm", "server", "saves"].includes(h)) activate(h);
+    if (["local", "dm", "server", "saves", "crafter"].includes(h)) activate(h);
   </script>
 </body>
 </html>
