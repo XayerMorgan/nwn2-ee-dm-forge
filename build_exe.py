@@ -28,6 +28,8 @@ def ensure_icon() -> None:
 
 def main() -> None:
     ensure_icon()
+    import tempfile
+    workpath = Path(tempfile.gettempdir()) / "nwn2_forge_build"
     cmd = [
         sys.executable,
         "-m",
@@ -36,6 +38,8 @@ def main() -> None:
         "--clean",
         "--onefile",
         "--windowed",
+        "--workpath",
+        str(workpath),
         "--name",
         "NWN2_EE_DM_Forge",
         "--icon",
