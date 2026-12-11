@@ -387,6 +387,56 @@ def get_character_3d_model(
     }
 
 
+def get_item_3d_model(
+    item_class: str,
+    model_type: int = 2,
+    part1: int = 1,
+    part2: int = 1,
+    part3: int = 1,
+) -> Dict[str, Any]:
+    """Load real NWN2 EE 3D .mdb weapon/shield meshes (ModelPart1/2/3)."""
+    ASSET_INDEX.ensure_indexed()
+    if not ASSET_INDEX.data_dir or not item_class:
+        return {"available": False, "meshes": [], "availA": [], "availB": [], "availC": []}
+
+    ic = item_class.lower()
+    avail_a = sorted({int(m.group(1)) for k in ASSET_INDEX.models if (m := re.match(rf"^{re.escape(ic)}(\d+)_a$", k))})
+    avail_b = sorted({int(m.group(1)) for k in ASSET_INDEX.models if (m := re.match(rf"^{re.escape(ic)}(\d+)_b$", k))})
+    avail_c = sorted({int(m.group(1)) for k in ASSET_INDEX.models if (m := re.match(rf"^{re.escape(ic)}(\d+)_c$", k))})
+    avail_single = sorted({int(m.group(1)) for k in ASSET_INDEX.models if (m := re.match(rf"^{re.escape(ic)}(\d+)$", k))})
+
+    stems: List[Tuple[str, str]] = []
+    if int(model_type) == 2 and (avail_a or avail_b or avail_c):
+        p1 = part1 if part1 in avail_a else (avail_a[0] if avail_a else 1)
+        p2 = part2 if part2 in avail_b else (avail_b[0] if avail_b else 1)
+        p3 = part3 if part3 in avail_c else (avail_c[0] if avail_c else 1)
+        stems = [
+            (f"{ic}{p1:02d}_a", "part1"),
+            (f"{ic}{p2:02d}_b", "part2"),
+            (f"{ic}{p3:02d}_c", "part3"),
+        ]
+    elif avail_single:
+        p1 = part1 if part1 in avail_single else avail_single[0]
+        stems = [(f"{ic}{p1:02d}", "part1")]
+
+    all_meshes: List[Dict[str, Any]] = []
+    loaded_files: List[str] = []
+    for stem, tag in stems:
+        raw = ASSET_INDEX.read_mdb(stem)
+        if raw:
+            all_meshes.extend(parse_mdb_meshes(raw, tag, fhair_id=0))
+            loaded_files.append(f"{stem}.mdb")
+
+    return {
+        "available": len(all_meshes) > 0,
+        "loadedFiles": loaded_files,
+        "meshes": all_meshes,
+        "availA": avail_a or avail_single,
+        "availB": avail_b,
+        "availC": avail_c,
+    }
+
+
 def _parse_hex(h: str) -> Tuple[float, float, float]:
     s = h.strip().lstrip("#")
     if len(s) != 6:

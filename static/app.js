@@ -635,6 +635,9 @@ function populateEditorForm() {
   renderInventory();
   updateDirtyState();
   schedule3DRefresh();
+  if (typeof window.updateCrafterHeroButton === "function") {
+    window.updateCrafterHeroButton();
+  }
 }
 
 function itemIconHtml(iconId) {

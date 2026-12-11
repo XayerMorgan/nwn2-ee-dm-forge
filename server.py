@@ -55,8 +55,9 @@ from nwn2_data import (
     XP_TABLE,
     level_for_xp,
 )
-from mdb_loader import ASSET_INDEX, get_character_3d_model, render_tinted_texture_png
+from mdb_loader import ASSET_INDEX, get_character_3d_model, get_item_3d_model, render_tinted_texture_png
 from item_catalog import ITEM_CATALOG
+from item_crafter import ENCHANTMENT_DEFS, FORGE_BASE_ITEMS, build_forged_item_struct, list_custom_utis, save_custom_uti
 
 def _detect_static_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -116,10 +117,12 @@ TOOL_DIR = _detect_runtime_dir()
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
+CUSTOM_ITEMS_DIR = TOOL_DIR / "custom_items"
 SAVES_DIR = NWN2_ROOT / "saves"
 ALLOWED_VAULTS = ("localvault", "dmvault", "servervault")
 
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+CUSTOM_ITEMS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def safe_vault_file(vault: str, filename: str) -> Path:
@@ -978,6 +981,25 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.wfile.write(audio_bytes)
                 return
 
+            if route == "/api/crafter/meta":
+                self.send_json(
+                    {
+                        "baseItems": FORGE_BASE_ITEMS,
+                        "enchantments": ENCHANTMENT_DEFS,
+                        "customItems": list_custom_utis(CUSTOM_ITEMS_DIR),
+                    }
+                )
+                return
+
+            if route == "/api/3d/item":
+                ic = qs.get("itemClass", [""])[0]
+                mt = int(qs.get("modelType", ["2"])[0])
+                p1 = int(qs.get("p1", ["1"])[0])
+                p2 = int(qs.get("p2", ["1"])[0])
+                p3 = int(qs.get("p3", ["1"])[0])
+                self.send_json(get_item_3d_model(ic, mt, p1, p2, p3))
+                return
+
             if route == "/api/character":
                 source_type = qs.get("sourceType", ["vault"])[0]
                 if source_type == "save":
@@ -1057,6 +1079,86 @@ class ForgeHandler(BaseHTTPRequestHandler):
                             "ok": True,
                             "backupFile": backup_name,
                             "character": updated,
+                            "backups": list_vault_backups(vault, filename),
+                        }
+                    )
+                return
+
+            if route == "/api/crafter/save-library":
+                spec = body.get("spec", {})
+                saved = save_custom_uti(CUSTOM_ITEMS_DIR, spec)
+                self.send_json({"ok": True, "item": saved, "customItems": list_custom_utis(CUSTOM_ITEMS_DIR)})
+                return
+
+            if route == "/api/crafter/inject":
+                source_type = str(body.get("sourceType", "vault"))
+                spec = body.get("spec", {})
+                new_item_proto = build_forged_item_struct(spec)
+
+                def inject_item(r: GffStruct) -> None:
+                    import copy as _copy
+                    item_list = r.get("ItemList")
+                    if not isinstance(item_list, list):
+                        item_list = []
+                        r.set_value("ItemList", item_list, GFF_LIST)
+                    cloned = _copy.deepcopy(new_item_proto)
+                    max_repo = max((int(it.get("Repos_Index", -1)) for it in item_list if isinstance(it, GffStruct)), default=-1)
+                    cloned.set_value("Repos_Index", max_repo + 1, GFF_DWORD)
+                    item_list.append(cloned)
+
+                if source_type == "save":
+                    save_folder = str(body.get("saveFolder", ""))
+                    entry = safe_save_entry(str(body.get("file", "")))
+                    sv = safe_save_dir(save_folder)
+                    rz = sv / "resgff.zip"
+                    backup_name = create_save_backup(save_folder, rz)
+                    replacements: Dict[str, bytes] = {}
+                    with zipfile.ZipFile(rz, "r") as zf:
+                        names = zf.namelist()
+                        if entry not in names:
+                            raise FileNotFoundError(f"Entry {entry} not found in {save_folder}/resgff.zip")
+                        gff = parse_gff(zf.read(entry))
+                        inject_item(gff.root)
+                        replacements[entry] = serialize_gff(gff)
+
+                        if entry.lower() == "player.bic" and "playerlist.ifo" in names:
+                            ifo = parse_gff(zf.read("playerlist.ifo"))
+                            plist = ifo.root.get("Mod_PlayerList")
+                            if isinstance(plist, list) and len(plist) > 0 and isinstance(plist[0], GffStruct):
+                                inject_item(plist[0])
+                                replacements["playerlist.ifo"] = serialize_gff(ifo)
+
+                        tmp_zip = rz.with_suffix(".zip.tmp")
+                        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as out_zf:
+                            for info in zf.infolist():
+                                if info.filename in replacements:
+                                    out_zf.writestr(info.filename, replacements[info.filename], compress_type=info.compress_type)
+                                else:
+                                    out_zf.writestr(info, zf.read(info.filename))
+                    os.replace(tmp_zip, rz)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_save_character_full(save_folder, entry),
+                            "backups": list_save_backups(save_folder),
+                        }
+                    )
+                else:
+                    vault = str(body.get("vault", ""))
+                    filename = str(body.get("file", ""))
+                    path = safe_vault_file(vault, filename)
+                    backup_name = create_vault_backup(vault, path)
+                    gff = parse_gff(path.read_bytes())
+                    inject_item(gff.root)
+                    tmp_path = path.with_suffix(".bic.tmp")
+                    tmp_path.write_bytes(serialize_gff(gff))
+                    os.replace(tmp_path, path)
+                    self.send_json(
+                        {
+                            "ok": True,
+                            "backupFile": backup_name,
+                            "character": extract_vault_full(vault, path),
                             "backups": list_vault_backups(vault, filename),
                         }
                     )

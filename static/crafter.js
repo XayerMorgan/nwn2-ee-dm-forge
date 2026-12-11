@@ -1,0 +1,356 @@
+/* NWN2 EE DM Forge — Module 2: Item Crafter Studio */
+
+const crafterState = {
+  loaded: false,
+  baseItems: [],
+  enchantments: [],
+  customItems: [],
+  availParts: { a: [], b: [], c: [] },
+  spec: {
+    baseKey: "longsword",
+    name: "Blade of Neverwinter",
+    description: "Forged in the arcane fires of the DM Forge.",
+    cost: 15000,
+    stackSize: 1,
+    icon: 831,
+    modelPart1: 2,
+    modelPart2: 5,
+    modelPart3: 4,
+    tints: { "1": "#d4af37", "2": "#8b9bb4", "3": "#5a2a27" },
+    enchantments: [
+      { id: "enhancement", subtype: 0, value: 5, label: "Enhancement Bonus: +5" },
+      { id: "damage_bonus", subtype: 10, value: 7, label: "Elemental / Bonus Damage: Fire (1d6)" },
+      { id: "visual_vfx", subtype: 3, value: 0, label: "Visual Weapon Glow (VFX): Fire Glow" },
+    ],
+  },
+};
+
+function cEl(id) {
+  return document.getElementById(id);
+}
+
+function getActiveBaseItem() {
+  return crafterState.baseItems.find((b) => b.key === crafterState.spec.baseKey) || crafterState.baseItems[0];
+}
+
+function updateCrafterHeroButton() {
+  const btn = cEl("crafterSendToHeroBtn");
+  if (!btn) return;
+  if (typeof state !== "undefined" && state.originalChar) {
+    const c = state.originalChar;
+    const heroName = `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file;
+    btn.textContent = `⚔ Send to ${heroName}'s Backpack`;
+    btn.disabled = false;
+  } else {
+    btn.textContent = "Select a Hero on the Left to Send";
+    btn.disabled = true;
+  }
+}
+
+function renderCrafterTooltip() {
+  const s = crafterState.spec;
+  const base = getActiveBaseItem();
+  const card = cEl("crafterTooltipCard");
+  if (!card) return;
+  const propsHtml = s.enchantments.length
+    ? s.enchantments
+        .map(
+          (en, i) =>
+            `<span class="prop-pill">${escapeHtml(en.label)} <button type="button" class="pill-x" data-rm-ench="${i}" title="Remove enchantment">✕</button></span>`
+        )
+        .join("")
+    : `<span class="race-ids">No enchantments added yet</span>`;
+
+  card.innerHTML = `
+    <div class="insp-head">
+      <div class="insp-icon"><img src="/api/items/icon?id=${encodeURIComponent(s.icon || 831)}" alt="" onerror="this.parentElement.textContent='⚔'" /></div>
+      <div>
+        <div class="insp-title">${escapeHtml(s.name || "Forged Item")}</div>
+        <div class="insp-sub">${escapeHtml(base ? base.name : "")} • ${Number(s.cost || 0).toLocaleString()} gp</div>
+      </div>
+    </div>
+    <div class="insp-props">${propsHtml}</div>
+    <div class="insp-desc">${escapeHtml(s.description || "")}</div>
+  `;
+
+  card.querySelectorAll("[data-rm-ench]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.rmEnch, 10);
+      crafterState.spec.enchantments.splice(idx, 1);
+      renderCrafterTooltip();
+    });
+  });
+}
+
+let _item3dTimer = null;
+function scheduleItem3DRefresh() {
+  clearTimeout(_item3dTimer);
+  _item3dTimer = setTimeout(async () => {
+    const base = getActiveBaseItem();
+    if (!base) return;
+    const isModular = base.modelType === 2 && Boolean(base.itemClass);
+    const isSingle3D = base.modelType === 0 && Boolean(base.itemClass);
+    cEl("part1Box").classList.toggle("hidden", !isModular && !isSingle3D);
+    cEl("part2Box").classList.toggle("hidden", !isModular);
+    cEl("part3Box").classList.toggle("hidden", !isModular);
+
+    cEl("crafterPart1Val").textContent = `#${crafterState.spec.modelPart1}`;
+    cEl("crafterPart2Val").textContent = `#${crafterState.spec.modelPart2}`;
+    cEl("crafterPart3Val").textContent = `#${crafterState.spec.modelPart3}`;
+
+    if (window.DMForgeItem3D) {
+      const res = await window.DMForgeItem3D.loadItem({
+        itemClass: base.itemClass,
+        modelType: base.modelType,
+        p1: crafterState.spec.modelPart1,
+        p2: crafterState.spec.modelPart2,
+        p3: crafterState.spec.modelPart3,
+        tints: crafterState.spec.tints,
+      });
+      if (res) {
+        crafterState.availParts = {
+          a: res.availA || [],
+          b: res.availB || [],
+          c: res.availC || [],
+        };
+      }
+    }
+  }, 120);
+}
+
+function stepWeaponPart(which, delta) {
+  const field = which === "a" ? "modelPart1" : which === "b" ? "modelPart2" : "modelPart3";
+  const list = crafterState.availParts[which] || [];
+  const cur = Number(crafterState.spec[field] || 1);
+  let next = cur + delta;
+  if (list.length) {
+    const idx = list.indexOf(cur);
+    next = idx >= 0 ? list[(idx + delta + list.length) % list.length] : list[0];
+  } else {
+    next = Math.max(1, Math.min(20, next));
+  }
+  crafterState.spec[field] = next;
+  scheduleItem3DRefresh();
+}
+
+function populateEnchantmentSubControls() {
+  const id = cEl("crafterEnchType").value;
+  const def = crafterState.enchantments.find((e) => e.id === id);
+  if (!def) return;
+  const subSel = cEl("crafterEnchSubtype");
+  const valSel = cEl("crafterEnchValue");
+  subSel.innerHTML = "";
+  valSel.innerHTML = "";
+  for (const st of def.subtypes) {
+    const o = document.createElement("option");
+    o.value = st.id;
+    o.textContent = st.name;
+    subSel.appendChild(o);
+  }
+  for (const v of def.values) {
+    const o = document.createElement("option");
+    o.value = v.id;
+    o.textContent = v.name;
+    valSel.appendChild(o);
+  }
+}
+
+function renderCustomLibrary() {
+  const listEl = cEl("customLibraryList");
+  if (!listEl) return;
+  const items = crafterState.customItems || [];
+  if (!items.length) {
+    listEl.innerHTML = `<div class="empty-state">No saved custom blueprints yet. Click <strong>Save to Library</strong> above to store your creations.</div>`;
+    return;
+  }
+  listEl.innerHTML = "";
+  for (const it of items) {
+    const row = document.createElement("div");
+    row.className = "inv-item";
+    row.innerHTML = `
+      <div class="item-icon-box"><img src="/api/items/icon?id=${encodeURIComponent(it.icon || 831)}" alt="" onerror="this.parentElement.textContent='⚔'" /></div>
+      <div class="inv-item-info">
+        <div class="inv-item-name">${escapeHtml(it.name)}</div>
+        <div class="inv-item-meta">${escapeHtml(it.baseItemName)} • ${Number(it.cost || 0).toLocaleString()} gp • <code>${escapeHtml(it.file)}</code></div>
+      </div>
+    `;
+    listEl.appendChild(row);
+  }
+}
+
+async function initItemCrafter() {
+  if (crafterState.loaded) {
+    updateCrafterHeroButton();
+    if (window.DMForgeItem3D) window.DMForgeItem3D.resize();
+    scheduleItem3DRefresh();
+    return;
+  }
+
+  try {
+    const data = await apiGet("/api/crafter/meta");
+    crafterState.loaded = true;
+    crafterState.baseItems = data.baseItems || [];
+    crafterState.enchantments = data.enchantments || [];
+    crafterState.customItems = data.customItems || [];
+
+    const baseSel = cEl("crafterBaseSelect");
+    baseSel.innerHTML = "";
+    for (const b of crafterState.baseItems) {
+      const opt = document.createElement("option");
+      opt.value = b.key;
+      opt.textContent = `${b.name} (${b.category})`;
+      baseSel.appendChild(opt);
+    }
+    baseSel.value = crafterState.spec.baseKey;
+
+    const enchSel = cEl("crafterEnchType");
+    enchSel.innerHTML = "";
+    for (const e of crafterState.enchantments) {
+      const opt = document.createElement("option");
+      opt.value = e.id;
+      opt.textContent = `[${e.group}] ${e.name}`;
+      enchSel.appendChild(opt);
+    }
+    populateEnchantmentSubControls();
+
+    // Sync initial form inputs
+    cEl("crafterName").value = crafterState.spec.name;
+    cEl("crafterDesc").value = crafterState.spec.description;
+    cEl("crafterCost").value = crafterState.spec.cost;
+    cEl("crafterStack").value = crafterState.spec.stackSize;
+    cEl("crafterIcon").value = crafterState.spec.icon;
+    cEl("crafterTint1").value = crafterState.spec.tints["1"];
+    cEl("crafterTint2").value = crafterState.spec.tints["2"];
+    cEl("crafterTint3").value = crafterState.spec.tints["3"];
+
+    renderCrafterTooltip();
+    renderCustomLibrary();
+    updateCrafterHeroButton();
+    if (window.DMForgeItem3D) window.DMForgeItem3D.resize();
+    scheduleItem3DRefresh();
+  } catch (err) {
+    showToast(`Item Crafter failed to load: ${err.message}`, true);
+  }
+}
+
+function bindCrafterEvents() {
+  // Module switching (Character Forge <-> Item Crafter)
+  document.querySelectorAll(".suite-pill[data-module]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mod = btn.dataset.module;
+      document.querySelectorAll(".suite-pill[data-module]").forEach((b) => b.classList.toggle("active", b === btn));
+      const isCrafter = mod === "item-crafter";
+      cEl("characterForgeStage").classList.toggle("hidden", isCrafter);
+      cEl("itemCrafterStage").classList.toggle("hidden", !isCrafter);
+      if (isCrafter) initItemCrafter();
+    });
+  });
+
+  cEl("crafterBaseSelect")?.addEventListener("change", (e) => {
+    crafterState.spec.baseKey = e.target.value;
+    const base = getActiveBaseItem();
+    if (base) {
+      crafterState.spec.icon = base.defaultIcon;
+      crafterState.spec.modelPart1 = 1;
+      crafterState.spec.modelPart2 = 1;
+      crafterState.spec.modelPart3 = 1;
+      cEl("crafterIcon").value = base.defaultIcon;
+    }
+    renderCrafterTooltip();
+    scheduleItem3DRefresh();
+  });
+
+  cEl("crafterName")?.addEventListener("input", (e) => {
+    crafterState.spec.name = e.target.value;
+    renderCrafterTooltip();
+  });
+  cEl("crafterDesc")?.addEventListener("input", (e) => {
+    crafterState.spec.description = e.target.value;
+    renderCrafterTooltip();
+  });
+  cEl("crafterCost")?.addEventListener("input", (e) => {
+    crafterState.spec.cost = Math.max(0, parseInt(e.target.value, 10) || 0);
+    renderCrafterTooltip();
+  });
+  cEl("crafterStack")?.addEventListener("input", (e) => {
+    crafterState.spec.stackSize = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+  });
+  cEl("crafterIcon")?.addEventListener("input", (e) => {
+    crafterState.spec.icon = Math.max(1, parseInt(e.target.value, 10) || 831);
+    renderCrafterTooltip();
+  });
+
+  for (const [id, ch] of [["crafterTint1", "1"], ["crafterTint2", "2"], ["crafterTint3", "3"]]) {
+    cEl(id)?.addEventListener("input", (e) => {
+      crafterState.spec.tints[ch] = e.target.value;
+      scheduleItem3DRefresh();
+    });
+  }
+
+  cEl("part1Prev")?.addEventListener("click", () => stepWeaponPart("a", -1));
+  cEl("part1Next")?.addEventListener("click", () => stepWeaponPart("a", 1));
+  cEl("part2Prev")?.addEventListener("click", () => stepWeaponPart("b", -1));
+  cEl("part2Next")?.addEventListener("click", () => stepWeaponPart("b", 1));
+  cEl("part3Prev")?.addEventListener("click", () => stepWeaponPart("c", -1));
+  cEl("part3Next")?.addEventListener("click", () => stepWeaponPart("c", 1));
+
+  cEl("crafterEnchType")?.addEventListener("change", populateEnchantmentSubControls);
+
+  cEl("crafterAddEnchBtn")?.addEventListener("click", () => {
+    const id = cEl("crafterEnchType").value;
+    const def = crafterState.enchantments.find((e) => e.id === id);
+    if (!def) return;
+    const subId = parseInt(cEl("crafterEnchSubtype").value, 10);
+    const valId = parseInt(cEl("crafterEnchValue").value, 10);
+    const subName = def.subtypes.find((s) => Number(s.id) === subId)?.name || "";
+    const valName = def.values.find((v) => Number(v.id) === valId)?.name || "";
+    const detail = [subName !== "Standard" && subName !== "Active" ? subName : "", valName !== "Enabled" ? valName : ""]
+      .filter(Boolean)
+      .join(" ");
+    crafterState.spec.enchantments.push({
+      id,
+      subtype: subId,
+      value: valId,
+      label: detail ? `${def.name.split(" (")[0]}: ${detail}` : def.name.split(" (")[0],
+    });
+    renderCrafterTooltip();
+  });
+
+  cEl("crafterSaveLibBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/crafter/save-library", { spec: crafterState.spec });
+      crafterState.customItems = res.customItems || [];
+      renderCustomLibrary();
+      showToast(`Saved ${res.item.name} (${res.item.file}) to My Forged Items!`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  cEl("crafterSendToHeroBtn")?.addEventListener("click", async () => {
+    if (typeof state === "undefined" || !state.originalChar) {
+      showToast("Select a character from the left sidebar first!", true);
+      return;
+    }
+    const c = state.originalChar;
+    try {
+      const res = await apiPost("/api/crafter/inject", {
+        sourceType: c.sourceType || "vault",
+        vault: c.vault,
+        saveFolder: c.saveFolder,
+        file: c.file,
+        spec: crafterState.spec,
+      });
+      state.originalChar = deepClone(res.character);
+      state.draftChar = deepClone(res.character);
+      state.backups = res.backups || [];
+      populateEditorForm();
+      showToast(`Forged "${crafterState.spec.name}" and added to backpack! (Backup: ${res.backupFile})`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindCrafterEvents);
+window.updateCrafterHeroButton = updateCrafterHeroButton;

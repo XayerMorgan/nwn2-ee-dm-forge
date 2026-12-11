@@ -30,14 +30,14 @@
           <button class="suite-pill active" data-module="character-forge">
             <span class="pill-dot"></span>Character Forge
           </button>
+          <button class="suite-pill" data-module="item-crafter">
+            <span class="pill-dot"></span>Item Crafter
+          </button>
           <button id="openGuideHeaderBtn" class="suite-pill guide-pill" title="Pop out Visual Race, Hair, Wings & Tint Compendium">
             ✦ Visual Race Guide ↗
           </button>
           <button id="openHelpHeaderBtn" class="suite-pill guide-pill" title="Open Mode Help (Local, DM, Server, Saves)">
             ? Mode Help ↗
-          </button>
-          <button class="suite-pill locked" title="Planned Module 2: .uti Item & Loot Crafter" disabled>
-            Item Crafter <span class="soon-tag">Soon</span>
           </button>
           <button class="suite-pill locked" title="Planned Module 3: .utc Creature & NPC Tuner" disabled>
             Creature Tuner <span class="soon-tag">Soon</span>
@@ -77,6 +77,8 @@
 
       <!-- Right Editor Area -->
       <main class="editor-stage">
+        <!-- MODULE 1: CHARACTER FORGE -->
+        <div id="characterForgeStage" class="module-stage">
         <!-- Empty State -->
         <div id="noSelectionPanel" class="empty-stage">
           <div class="empty-card">
@@ -626,6 +628,135 @@
             </div>
           </footer>
         </div>
+        </div>
+
+        <!-- MODULE 2: ITEM CRAFTER STUDIO -->
+        <div id="itemCrafterStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="crafter-header">
+              <div>
+                <h2>Item Crafter Studio (<code>.uti</code> Forge)</h2>
+                <p class="brand-sub">Design custom weapons, shields, armor &amp; rings with live 3D NWN2 EE visuals, RGB tints, and real enchantments — then inject straight into your active character's backpack.</p>
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button id="crafterSaveLibBtn" class="btn-secondary" type="button">Save to Library</button>
+                <button id="crafterSendToHeroBtn" class="btn-gold" type="button">⚔ Send to Active Hero's Backpack</button>
+              </div>
+            </div>
+
+            <div class="crafter-grid">
+              <!-- Left: Live 3D Preview + Tooltip -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>Live 3D Item Preview</h3>
+                    <span class="tag-gold">Real NWN2 EE .mdb</span>
+                  </div>
+                  <div class="preview3d-stage" style="height: 300px;">
+                    <canvas id="item3dCanvas"></canvas>
+                    <div class="preview3d-hint">Drag to rotate • Scroll to zoom</div>
+                  </div>
+                  <div class="mini-grid three-col" style="margin-top: 12px;">
+                    <div class="stepper-box" id="part1Box">
+                      <span class="stepper-label">Blade / Part 1</span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="part1Prev">◀</button>
+                        <strong class="stepper-val" id="crafterPart1Val">#1</strong>
+                        <button type="button" class="stat-step" id="part1Next">▶</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box" id="part2Box">
+                      <span class="stepper-label">Hilt / Guard 2</span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="part2Prev">◀</button>
+                        <strong class="stepper-val" id="crafterPart2Val">#1</strong>
+                        <button type="button" class="stat-step" id="part2Next">▶</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box" id="part3Box">
+                      <span class="stepper-label">Pommel 3</span>
+                      <div class="stepper-row">
+                        <button type="button" class="stat-step" id="part3Prev">◀</button>
+                        <strong class="stepper-val" id="crafterPart3Val">#1</strong>
+                        <button type="button" class="stat-step" id="part3Next">▶</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="item3dStatus" class="preview3d-status" style="margin-top: 8px;">Ready</div>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header"><h3>Live Item Tooltip Preview</h3></div>
+                  <div id="crafterTooltipCard" class="item-inspector" style="min-height: 180px;"></div>
+                </article>
+              </div>
+
+              <!-- Right: Workbench Controls -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <article class="forge-card">
+                  <div class="card-header"><h3>Base Item, Lore &amp; Visual Tints</h3></div>
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="crafterBaseSelect">Base Item Type</label>
+                      <select id="crafterBaseSelect" class="forge-input"></select>
+                    </div>
+                    <div class="field-row">
+                      <label for="crafterName">Custom Item Name</label>
+                      <input type="text" id="crafterName" class="forge-input" />
+                    </div>
+                  </div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row">
+                      <label for="crafterCost">Gold Value (gp)</label>
+                      <input type="number" id="crafterCost" min="0" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="crafterStack">Stack Qty</label>
+                      <input type="number" id="crafterStack" min="1" max="999" value="1" class="forge-input" />
+                    </div>
+                    <div class="field-row">
+                      <label for="crafterIcon">Icon ID</label>
+                      <input type="number" id="crafterIcon" min="1" max="65535" class="forge-input" />
+                    </div>
+                  </div>
+                  <div class="tint-row" style="margin: 6px 0 12px;">
+                    <label class="swatch-field"><span>Primary Metal</span><input type="color" id="crafterTint1" value="#d4af37" /></label>
+                    <label class="swatch-field"><span>Accent / Trim</span><input type="color" id="crafterTint2" value="#8b9bb4" /></label>
+                    <label class="swatch-field"><span>Grip / Gem</span><input type="color" id="crafterTint3" value="#5a2a27" /></label>
+                  </div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="crafterDesc">Item Lore / Description</label>
+                    <textarea id="crafterDesc" rows="3" class="forge-input forge-textarea"></textarea>
+                  </div>
+                </article>
+
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header"><h3>Enchantment Forge (<code>PropertiesList</code>)</h3></div>
+                  <div class="field-row">
+                    <label for="crafterEnchType">Enchantment</label>
+                    <select id="crafterEnchType" class="forge-input"></select>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row">
+                      <label for="crafterEnchSubtype">Type / Element / Stat</label>
+                      <select id="crafterEnchSubtype" class="forge-input"></select>
+                    </div>
+                    <div class="field-row">
+                      <label for="crafterEnchValue">Power / Bonus</label>
+                      <select id="crafterEnchValue" class="forge-input"></select>
+                    </div>
+                  </div>
+                  <button id="crafterAddEnchBtn" type="button" class="pill-btn" style="width:100%; padding:9px;">+ Add Enchantment to Item</button>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header"><h3>My Forged Items Library (<code>custom_items/</code>)</h3></div>
+                  <div id="customLibraryList" class="inv-grid" style="max-height: 180px;"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </div>
@@ -687,5 +818,7 @@
 
   <script src="app.js"></script>
   <script type="module" src="preview3d.js"></script>
+  <script type="module" src="item3d.js"></script>
+  <script src="crafter.js"></script>
 </body>
 </html>
