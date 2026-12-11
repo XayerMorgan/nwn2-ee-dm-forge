@@ -805,7 +805,7 @@ code {
 
 .armory-toolbar {
   display: grid;
-  grid-template-columns: 1fr 170px 185px 175px auto;
+  grid-template-columns: 1fr 165px 175px 165px auto auto;
   gap: 8px;
   align-items: center;
   margin-bottom: 14px;

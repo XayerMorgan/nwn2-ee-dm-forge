@@ -1296,6 +1296,14 @@ function bindEvents() {
   $("itemSubtypeSelect").addEventListener("change", () => loadArmoryCatalog(true));
   $("itemMagicOnly").addEventListener("change", () => loadArmoryCatalog(true));
   $("itemSortSelect").addEventListener("change", () => loadArmoryCatalog(true));
+  $("itemResetFiltersBtn").addEventListener("click", () => {
+    $("itemSearchInput").value = "";
+    $("itemCategorySelect").value = "All";
+    $("itemSubtypeSelect").value = "All";
+    $("itemMagicOnly").checked = false;
+    $("itemSortSelect").value = "magic";
+    loadArmoryCatalog(true);
+  });
   $("armoryLoadMoreBtn").addEventListener("click", () => loadArmoryCatalog(false));
 
   // XP & Level slider
