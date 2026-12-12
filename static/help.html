@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NWN2 EE DM Forge — Help &amp; Mode Guides</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
     html, body { overflow: auto; height: auto; }
@@ -50,8 +47,8 @@
   <div class="help-shell">
     <header class="help-header">
       <div>
-        <h1>NWN2 EE DM Forge — Mode Help &amp; Field Guide</h1>
-        <p>Step-by-step instructions for <strong>Local Vault</strong>, <strong>DM Vault</strong>, <strong>Server Vault</strong>, and <strong>Saved Games</strong>.</p>
+        <h1>NWN2 EE DM Forge <span class="version-pill" style="vertical-align:middle; margin-left:6px;">v1.5.0</span> — Mode Help &amp; Field Guide</h1>
+        <p>Complete offline reference for <strong>Character Vaults</strong>, <strong>Item Crafter</strong>, <strong>Creature Tuner</strong>, and <strong>Procedural Module Studio</strong>.</p>
       </div>
       <button class="btn-secondary" onclick="window.close()">Close Help</button>
     </header>
@@ -177,10 +174,33 @@
         </ol>
       </article>
     </section>
-    <!-- PROCEDURAL & IMAGE IMPORT -->
+    <!-- PROCEDURAL & SPATIAL GRID STUDIO -->
     <section id="pane-procedural" class="help-pane">
+      <article class="help-card" style="border-color: var(--border-gold);">
+        <h2>Module 4 — Procedural Studio, Spatial Quadrant Grid &amp; Real NWN2 Interiors (v1.5.0)</h2>
+        <p>Design, paint, and export playable multi-area <strong>Neverwinter Nights 2: Enhanced Edition</strong> adventures powered by your local or LAN <strong>LM Studio</strong> server (or Deterministic Seeded mode).</p>
+        <h3>1. Scalable Spatial Quadrant Grid &amp; Visual Area Painter</h3>
+        <ul>
+          <li><strong>NWN2 Area Sizes:</strong> Choose from <code>8×8 (80m)</code>, <code>12×12 (120m)</code>, <code>16×16 (160m)</code>, <code>24×24 (240m)</code>, or <code>32×32 (320m)</code> — every quadrant <code>(col, row)</code> maps directly to real NWN2 world coordinates.</li>
+          <li><strong>Paint Surfaces:</strong> Click or drag with <strong>Road</strong>, <strong>Plaza</strong>, <strong>Trees</strong>, <strong>Water</strong>, or <strong>Erase</strong> to lay out streets and town squares.</li>
+          <li><strong>Stamp Real NWN2 Buildings:</strong> Pick a building (<strong>Tavern</strong>, <strong>Armory / Blacksmith</strong>, <strong>Arcane Library</strong>, <strong>Temple / Shrine</strong>, <strong>House</strong>, <strong>Keep</strong>, <strong>Warehouse</strong>, or <strong>Gatehouse</strong>) and click any quadrant. Press <strong>R</strong> (or click <strong>↻ Facing</strong>) to rotate the doorway (<code>N / E / S / W</code>) so the gold doorway marker opens directly onto your painted street.</li>
+          <li><strong>Live Spatial QC:</strong> Green tiles in front of each building show clear arrival zones; red highlights warn you if a doorway is blocked by another building, water, or trees.</li>
+          <li><strong>Switch Views Anytime:</strong> Toggle between <strong>⊞ Spatial Grid</strong> and <strong>◎ Story Graph</strong> (for secret passages, node locking, and image-to-map import).</li>
+        </ul>
+        <h3>2. Exterior Squares vs. Real NWN2:EE Indoor Building Shells</h3>
+        <ul>
+          <li><strong>Level Exterior Districts:</strong> Outdoor squares use a level, obstacle-free NWN2 terrain shell with hooked exterior buildings (zero floating doors, zero invisible collision ledges).</li>
+          <li><strong>True Indoor Interiors:</strong> Stepping through any building door transitions you into a real sanitized NWN2:EE indoor area (Timber Tavern with bar &amp; hearth, City Watch Armory, Arcane Study, Temple, Town House, Castle Keep, Warehouse, or Stone Crypt) with talking AI NPCs (<code>.dlg</code>), encounters (<code>.utc</code>), and forged loot strongboxes (<code>.uti</code>).</li>
+        </ul>
+        <h3>3. My NWN2 Modules Manager &amp; AI Diagnostics Console</h3>
+        <ul>
+          <li><strong>Load / Duplicate / Delete Modules:</strong> Manage your <code>modules/</code> folders right inside Procedural Studio. Reload any procedural plan into the editor, duplicate a module under a clean English title, or delete with an automatic safety <code>.zip</code> archive in <code>backups/</code>.</li>
+          <li><strong>LM Studio Backend &amp; AI Console:</strong> Connect to LAN or Localhost LM Studio, monitor live <code>tok/s</code> and latency, and click <strong>📋 Copy Log / Error</strong> to inspect or share diagnostics.</li>
+        </ul>
+      </article>
+
       <article class="help-card">
-        <h2>Procedural Studio &amp; Image-to-Room-Graph Import Guide</h2>
+        <h2>Image-to-Room-Graph Import Guide</h2>
         <p>Upload any clean top-down dungeon or city schematic (<code>.png</code> / <code>.jpg</code>) and DM Forge detects up to <strong>12 distinct rooms</strong>, builds a connected NWN2 Room Graph, and overlays your image as a translucent guide on the 2D Map Maker.</p>
         <h3>Optimal Image Specs for Best Scanning</h3>
         <ul>

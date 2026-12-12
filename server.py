@@ -146,6 +146,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
+APP_VERSION = "1.5.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -883,6 +884,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
                         "genders": GENDERS,
                         "soundsets": ITEM_CATALOG.get_soundsets(),
                         "xpTable": XP_TABLE,
+                        "appVersion": APP_VERSION,
                         "nwn2Root": str(NWN2_ROOT),
                     }
                 )

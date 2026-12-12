@@ -1028,7 +1028,18 @@ def export_procedural_nwn2_module(
                 lt.set_value("IsOn", 1, GFF_BYTE)
                 area_lights.append(lt)
 
-            # Arrange Exterior Buildings along a spacious Town Square courtyard facing inward
+            # Arrange Exterior Buildings using painted Spatial Grid quadrants if present,
+            # otherwise fall back to a spacious Town Square courtyard!
+            sgrid = plan.get("spatialGrid") if isinstance(plan.get("spatialGrid"), dict) else None
+            grid_size = int(sgrid.get("size", 12)) if sgrid else 12
+            cell_m = float(sgrid.get("cellMeters", 10.0)) if sgrid else 10.0
+            grid_bldg_by_rid = {
+                str(b.get("roomId", "")): b
+                for b in (sgrid.get("buildings") or [])
+                if isinstance(b, dict)
+            } if sgrid else {}
+            facing_to_theta = {"S": math.pi / 2.0, "N": -math.pi / 2.0, "E": math.pi, "W": 0.0}
+
             neighbors = adj.get(rid, [])
             n_nb = len(neighbors)
             ring_r = max(28.0, (n_nb * 26.0) / (2.0 * math.pi))
@@ -1040,9 +1051,18 @@ def export_procedural_nwn2_module(
                 facade = _pick_door_facade(True, nb_room, etype)
                 door_label, door_desc = rich_transition_copy(True, nb_name, nb_arch, etype)
 
-                theta = (math.pi / 2.0) - (2.0 * math.pi * n_idx) / max(1, n_nb)
-                bx = round(ext_cx + math.cos(theta) * ring_r, 2)
-                by = round(ext_cy + math.sin(theta) * ring_r, 2)
+                gb = grid_bldg_by_rid.get(nb_id)
+                if gb is not None:
+                    half_g = (grid_size - 1) / 2.0
+                    # Scale cell pitch up slightly if dense so 20m buildings never clip
+                    pitch = max(cell_m, 14.0) if grid_size <= 12 else cell_m
+                    bx = round(ext_cx + (float(gb.get("col", 0)) - half_g) * pitch, 2)
+                    by = round(ext_cy - (float(gb.get("row", 0)) - half_g) * pitch, 2)
+                    theta = facing_to_theta.get(str(gb.get("facing", "S")).upper(), math.pi / 2.0)
+                else:
+                    theta = (math.pi / 2.0) - (2.0 * math.pi * n_idx) / max(1, n_nb)
+                    bx = round(ext_cx + math.cos(theta) * ring_r, 2)
+                    by = round(ext_cy + math.sin(theta) * ring_r, 2)
                 b_bearing = round(theta + facade["bldg_offset"], 4)
                 d_bearing = round(b_bearing + facade["door_offset"], 4)
 

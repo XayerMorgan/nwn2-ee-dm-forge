@@ -1707,6 +1707,9 @@ async function init() {
   bindEvents();
   try {
     state.lookups = await apiGet("/api/lookups");
+    if (state.lookups.appVersion && $("appVersionBadge")) {
+      $("appVersionBadge").textContent = `v${state.lookups.appVersion}`;
+    }
     $("rootPathDisplay").textContent = "Local Vault Grimoire • 100% Offline Execution";
     $("rootPathDisplay").title = `NWN2 Root: ${state.lookups.nwn2Root}`;
     await loadVaults();

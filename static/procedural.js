@@ -3,6 +3,11 @@
 const procState = {
   loaded: false,
   mode: "dungeon", // "dungeon", "city", "room"
+  viewMode: "grid", // "grid" (Spatial Quadrant Painter) or "graph" (Story Node Graph)
+  gridTool: "stamp_building", // "stamp_building", "paint_road", "paint_plaza", "paint_trees", "paint_water", "stamp_prop", "erase"
+  gridFacing: "S", // "N", "E", "S", "W"
+  hoverCell: null, // { col, row }
+  isPainting: false,
   mapTool: "select", // "select", "add_room", "connect_corridor", "connect_secret", "delete_room"
   connectFromId: null,
   underlayImg: null,
@@ -16,6 +21,336 @@ const procState = {
   draggingRoomId: null,
   clientErrors: [],
 };
+
+const GRID_FACING_ORDER = ["S", "W", "N", "E"];
+const GRID_FACING_DELTA = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+const GRID_TILE_COLORS = {
+  road: "#5c4d3c",
+  plaza: "#463d4f",
+  trees: "#1e422b",
+  water: "#1c4366",
+};
+const GRID_BLDG_COLORS = {
+  tavern: "#c47c2b",
+  armory: "#9e3b3b",
+  library: "#4c5fa8",
+  shrine: "#4c8e7c",
+  rest_sanctuary: "#7d6852",
+  house: "#7d6852",
+  throne_room: "#a68032",
+  treasure_vault: "#8a6d2b",
+  gate: "#6a6475",
+};
+
+function ensureSpatialGrid(plan, forceAuto = false) {
+  if (!plan) return null;
+  const selSize = parseInt(pEl("procGridSizeSel")?.value || "12", 10) || 12;
+  if (!forceAuto && plan.spatialGrid && Array.isArray(plan.spatialGrid.buildings)) {
+    if (pEl("procGridSizeSel")) pEl("procGridSizeSel").value = String(plan.spatialGrid.size || 12);
+    return plan.spatialGrid;
+  }
+  const N = selSize;
+  const mid = Math.floor(N / 2);
+  const tiles = {};
+  // Paint a coherent Main Street + Cross-Street + 3x3 Central Town Plaza
+  for (let i = 1; i < N - 1; i++) {
+    tiles[`${i},${mid}`] = "road";
+    tiles[`${mid},${i}`] = "road";
+  }
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      tiles[`${mid + dx},${mid + dy}`] = "plaza";
+    }
+  }
+  // Scenic treeline corners on larger grids
+  for (const [tc, tr] of [[0, 0], [1, 0], [0, 1], [N - 1, 0], [N - 2, 0], [N - 1, 1], [0, N - 1], [N - 1, N - 1]]) {
+    tiles[`${tc},${tr}`] = "trees";
+  }
+
+  // Place buildings from plan.rooms neatly facing the Main Street / Plaza (no overlap, clear doorways!)
+  const slotDefs = [
+    [mid - 2, Math.max(1, mid - 2), "S"],
+    [Math.min(N - 2, mid + 2), Math.max(1, mid - 2), "S"],
+    [Math.min(N - 2, mid + 2), Math.min(N - 2, mid + 2), "N"],
+    [mid - 2, Math.min(N - 2, mid + 2), "N"],
+    [Math.max(1, mid - 3), mid - 1, "S"],
+    [Math.min(N - 2, mid + 3), mid + 1, "N"],
+    [mid - 1, Math.max(1, mid - 3), "S"],
+    [mid + 1, Math.min(N - 2, mid + 3), "N"],
+  ];
+  const rooms = plan.rooms || [];
+  const buildings = [];
+  const bldgRooms = rooms.length > 1 ? rooms.slice(1) : rooms;
+  bldgRooms.forEach((r, idx) => {
+    const slot = slotDefs[idx % slotDefs.length];
+    const col = Math.max(1, Math.min(N - 2, slot[0]));
+    const row = Math.max(1, Math.min(N - 2, slot[1]));
+    buildings.push({
+      id: `bldg_${idx + 1}`,
+      roomId: r.id,
+      name: r.name || `Building ${idx + 1}`,
+      archetype: r.archetype || "house",
+      col,
+      row,
+      facing: slot[2],
+    });
+    delete tiles[`${col},${row}`];
+  });
+
+  const props = [
+    { col: mid, row: mid, propId: "fountain" },
+    { col: Math.max(1, mid - 1), row: mid, propId: "stall" },
+    { col: Math.min(N - 2, mid + 1), row: mid, propId: "brazier" },
+  ];
+
+  plan.spatialGrid = { size: N, cellMeters: 10.0, tiles, buildings, props };
+  return plan.spatialGrid;
+}
+
+function cellToNwnWorld(col, row, size, cellMeters = 10.0) {
+  const half = (size - 1) / 2.0;
+  // Centered on level exterior terrain (120, 120); N = +Y in NWN2, S = -Y
+  const wx = Math.round((120.0 + (col - half) * cellMeters) * 10) / 10;
+  const wy = Math.round((120.0 - (row - half) * cellMeters) * 10) / 10;
+  return { x: wx, y: wy };
+}
+
+function evaluateGridSpatialQc(grid) {
+  if (!grid) return { collisions: 0, blockedIds: new Set() };
+  const occupied = new Set();
+  for (const b of grid.buildings || []) occupied.add(`${b.col},${b.row}`);
+  const blockedIds = new Set();
+  for (const b of grid.buildings || []) {
+    const [dx, dy] = GRID_FACING_DELTA[b.facing || "S"] || [0, 1];
+    const dc = b.col + dx;
+    const dr = b.row + dy;
+    if (dc < 0 || dr < 0 || dc >= grid.size || dr >= grid.size) {
+      blockedIds.add(b.id);
+      continue;
+    }
+    const key = `${dc},${dr}`;
+    if (occupied.has(key) || grid.tiles?.[key] === "water" || grid.tiles?.[key] === "trees") {
+      blockedIds.add(b.id);
+    }
+  }
+  return { collisions: blockedIds.size, blockedIds };
+}
+
+function getGridMetrics(w, h, size) {
+  const padL = 28, padT = 22, padR = 14, padB = 14;
+  const avail = Math.min(w - padL - padR, h - padT - padB);
+  const cell = Math.max(10, Math.floor(avail / size));
+  const boardPx = cell * size;
+  const ox = Math.floor((w - boardPx) / 2) + 6;
+  const oy = Math.floor((h - boardPx) / 2) + 4;
+  return { ox, oy, cell, boardPx };
+}
+
+function drawSpatialGrid(ctx, w, h) {
+  const grid = ensureSpatialGrid(procState.plan);
+  if (!grid) return;
+  const N = grid.size || 12;
+  const { ox, oy, cell, boardPx } = getGridMetrics(w, h, N);
+  const qc = evaluateGridSpatialQc(grid);
+
+  // Update QC badge
+  const qcBadge = pEl("procSpatialQcBadge");
+  if (qcBadge) {
+    if (qc.collisions === 0) {
+      qcBadge.textContent = `✓ Spatial QC: 0 Doorway Collisions (${N}×${N} = ${N * 10}m²)`;
+      qcBadge.style.borderColor = "var(--emerald)";
+      qcBadge.style.color = "#86efac";
+    } else {
+      qcBadge.textContent = `⚠ Spatial QC: ${qc.collisions} Blocked Doorway${qc.collisions === 1 ? "" : "s"} — Rotate (R) or clear tile!`;
+      qcBadge.style.borderColor = "var(--crimson-bright)";
+      qcBadge.style.color = "#ffb3b8";
+    }
+  }
+
+  // Board backdrop (grassland)
+  ctx.fillStyle = "#18241b";
+  ctx.fillRect(ox, oy, boardPx, boardPx);
+
+  // Painted terrain tiles
+  for (const [key, ttype] of Object.entries(grid.tiles || {})) {
+    const [c, r] = key.split(",").map(Number);
+    if (c < 0 || r < 0 || c >= N || r >= N) continue;
+    ctx.fillStyle = GRID_TILE_COLORS[ttype] || "#243026";
+    ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+    if (ttype === "trees" && cell >= 16) {
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(ox + c * cell + cell * 0.5, oy + r * cell + cell * 0.5, Math.max(3, cell * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Grid lines & Quadrant axis indices
+  ctx.strokeStyle = "rgba(217, 174, 95, 0.16)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= N; i++) {
+    ctx.beginPath();
+    ctx.moveTo(ox + i * cell, oy);
+    ctx.lineTo(ox + i * cell, oy + boardPx);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ox, oy + i * cell);
+    ctx.lineTo(ox + boardPx, oy + i * cell);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#a19888";
+  ctx.font = "10px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  const stepLbl = N >= 24 ? 4 : N >= 16 ? 2 : 1;
+  for (let i = 0; i < N; i += stepLbl) {
+    ctx.fillText(String(i + 1), ox + i * cell + cell / 2, oy - 6);
+    ctx.fillText(String(i + 1), ox - 12, oy + i * cell + cell / 2 + 3);
+  }
+
+  // Courtyard Props
+  const propIcons = { fountain: "⛲", stall: "🏪", brazier: "🔥", chest: "📦", statue: "🗿" };
+  for (const pr of grid.props || []) {
+    const px = ox + pr.col * cell + cell / 2;
+    const py = oy + pr.row * cell + cell / 2;
+    ctx.fillStyle = "rgba(217, 174, 95, 0.24)";
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(4, cell * 0.32), 0, Math.PI * 2);
+    ctx.fill();
+    if (cell >= 16) {
+      ctx.font = `${Math.max(10, Math.floor(cell * 0.52))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(propIcons[pr.propId] || "✦", px, py + cell * 0.18);
+    }
+  }
+
+  // Stamped Buildings + Doorway Facing Arrows + Green/Red Arrival Clearance Zone
+  for (const b of grid.buildings || []) {
+    const bx = ox + b.col * cell;
+    const by = oy + b.row * cell;
+    const isBlocked = qc.blockedIds.has(b.id);
+    const isSel = procState.selectedRoomId && b.roomId === procState.selectedRoomId;
+    const [dx, dy] = GRID_FACING_DELTA[b.facing || "S"] || [0, 1];
+
+    // Draw arrival clearance zone in front of doorway
+    const ac = b.col + dx;
+    const ar = b.row + dy;
+    if (ac >= 0 && ar >= 0 && ac < N && ar < N) {
+      ctx.fillStyle = isBlocked ? "rgba(230, 85, 94, 0.35)" : "rgba(74, 222, 128, 0.22)";
+      ctx.fillRect(ox + ac * cell + 2, oy + ar * cell + 2, cell - 4, cell - 4);
+    }
+
+    // Building footprint
+    ctx.fillStyle = GRID_BLDG_COLORS[b.archetype] || "#8f6b47";
+    ctx.fillRect(bx + 2, by + 2, cell - 4, cell - 4);
+    ctx.strokeStyle = isBlocked ? "#e6555e" : isSel ? "#f2cf84" : "#d9ae5f";
+    ctx.lineWidth = isSel || isBlocked ? 2.5 : 1.5;
+    ctx.strokeRect(bx + 2, by + 2, cell - 4, cell - 4);
+
+    // Gold doorway marker on facing edge
+    const cx = bx + cell / 2;
+    const cy = by + cell / 2;
+    const tx = cx + dx * (cell * 0.44);
+    const ty = cy + dy * (cell * 0.44);
+    ctx.fillStyle = isBlocked ? "#ffb3b8" : "#f2cf84";
+    ctx.beginPath();
+    ctx.arc(tx, ty, Math.max(3, cell * 0.16), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Short label inside/above cell
+    if (cell >= 20) {
+      ctx.fillStyle = "#fff8e7";
+      ctx.font = `700 ${Math.max(9, Math.min(11, Math.floor(cell * 0.32)))}px Segoe UI, sans-serif`;
+      ctx.textAlign = "center";
+      const shortLbl = (b.archetype || "Bldg").slice(0, 5).toUpperCase();
+      ctx.fillText(shortLbl, cx, cy + 3);
+    }
+  }
+
+  // Hover highlight
+  if (procState.hoverCell) {
+    const { col, row } = procState.hoverCell;
+    if (col >= 0 && row >= 0 && col < N && row < N) {
+      ctx.strokeStyle = "#f2cf84";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox + col * cell + 1, oy + row * cell + 1, cell - 2, cell - 2);
+    }
+  }
+}
+
+function applyGridToolAt(col, row) {
+  const grid = ensureSpatialGrid(procState.plan);
+  if (!grid || col < 0 || row < 0 || col >= grid.size || row >= grid.size) return;
+  const key = `${col},${row}`;
+  const tool = procState.gridTool;
+
+  if (tool === "erase") {
+    delete grid.tiles[key];
+    grid.props = (grid.props || []).filter((p) => !(p.col === col && p.row === row));
+    const removed = (grid.buildings || []).find((b) => b.col === col && b.row === row);
+    grid.buildings = (grid.buildings || []).filter((b) => !(b.col === col && b.row === row));
+    if (removed && removed.roomId && procState.plan.rooms.length > 1) {
+      procState.plan.rooms = procState.plan.rooms.filter((r) => r.id !== removed.roomId);
+      procState.plan.edges = (procState.plan.edges || []).filter((e) => e.from !== removed.roomId && e.to !== removed.roomId);
+    }
+  } else if (tool.startsWith("paint_")) {
+    const surf = tool.replace("paint_", "");
+    grid.tiles[key] = surf;
+  } else if (tool === "stamp_prop") {
+    const propId = pEl("procStampPropSel")?.value || "fountain";
+    grid.props = (grid.props || []).filter((p) => !(p.col === col && p.row === row));
+    grid.props.push({ col, row, propId });
+  } else if (tool === "stamp_building") {
+    const existing = (grid.buildings || []).find((b) => b.col === col && b.row === row);
+    if (existing) {
+      // Clicking an existing building selects it and rotates its facing!
+      existing.facing = procState.gridFacing;
+      procState.selectedRoomId = existing.roomId;
+      renderSelectedRoomInspector();
+    } else {
+      const arch = pEl("procStampBldgSel")?.value || "tavern";
+      const archObj = procState.archetypes.find((a) => a.id === arch);
+      const bNum = (grid.buildings?.length || 0) + 1;
+      const newRid = `room_g_${Date.now().toString().slice(-4)}`;
+      const bName = `${archObj ? archObj.name : arch} (Q${col + 1},${row + 1})`;
+      const wpos = cellToNwnWorld(col, row, grid.size, grid.cellMeters || 10.0);
+      procState.plan.rooms.push({
+        id: newRid,
+        name: bName,
+        archetype: arch === "gate" ? "combat_arena" : arch,
+        level: 1,
+        locked: false,
+        x: wpos.x,
+        y: wpos.y,
+        description: `Placed at Quadrant (${col + 1}, ${row + 1}) facing ${procState.gridFacing}.`,
+        lighting: { color: "#ffd8a8", intensity: 1.0, flicker: true },
+        audio: { musicDay: 103, musicBattle: 40, ambient: 15 },
+        props: ["brazier", "chest"],
+        encounters: [],
+        loot: [],
+        npc: null,
+      });
+      const hubId = procState.plan.rooms[0]?.id;
+      if (hubId && hubId !== newRid) {
+        procState.plan.edges = procState.plan.edges || [];
+        procState.plan.edges.push({ from: hubId, to: newRid, type: "corridor" });
+      }
+      grid.buildings.push({
+        id: `bldg_${bNum}_${Date.now().toString().slice(-3)}`,
+        roomId: newRid,
+        name: bName,
+        archetype: arch,
+        col,
+        row,
+        facing: procState.gridFacing,
+      });
+      delete grid.tiles[key];
+      procState.selectedRoomId = newRid;
+      renderSelectedRoomInspector();
+    }
+  }
+  syncPlanJsonView();
+  drawProcMap();
+}
 
 async function refreshAiConsole() {
   try {
@@ -225,7 +560,7 @@ function drawProcMap() {
   if (!canvas || !procState.plan) return;
   const rect = canvas.parentElement.getBoundingClientRect();
   const w = Math.max(420, Math.floor(rect.width));
-  const h = 360;
+  const h = 410;
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -235,6 +570,11 @@ function drawProcMap() {
 
   ctx.fillStyle = "#100d16";
   ctx.fillRect(0, 0, w, h);
+
+  if (procState.viewMode === "grid") {
+    drawSpatialGrid(ctx, w, h);
+    return;
+  }
 
   // Optional translucent uploaded map image underlay
   if (procState.underlayImg) {
@@ -598,6 +938,68 @@ function bindProceduralEvents() {
     });
   });
 
+  // Spatial Grid vs Story Graph view toggle & grid tools
+  document.querySelectorAll("[data-proc-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-proc-view]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      procState.viewMode = btn.dataset.procView;
+      pEl("procGridToolbar")?.classList.toggle("hidden", procState.viewMode !== "grid");
+      pEl("procGraphToolbar")?.classList.toggle("hidden", procState.viewMode !== "graph");
+      pEl("procMapHint").textContent =
+        procState.viewMode === "grid"
+          ? "Click any quadrant to stamp or paint • Press R to rotate doorway facing (N/E/S/W)"
+          : "Solid = Corridor • Dashed Gold = Secret Door • Blue = Stairs • 🔒 = Locked";
+      drawProcMap();
+    });
+  });
+
+  document.querySelectorAll("[data-grid-tool]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-grid-tool]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      procState.gridTool = btn.dataset.gridTool;
+    });
+  });
+
+  const rotateFacing = () => {
+    const idx = GRID_FACING_ORDER.indexOf(procState.gridFacing);
+    procState.gridFacing = GRID_FACING_ORDER[(idx + 1) % GRID_FACING_ORDER.length];
+    if (pEl("procFacingLbl")) pEl("procFacingLbl").textContent = procState.gridFacing;
+    if (procState.plan?.spatialGrid && procState.selectedRoomId) {
+      const b = (procState.plan.spatialGrid.buildings || []).find((x) => x.roomId === procState.selectedRoomId);
+      if (b) {
+        b.facing = procState.gridFacing;
+        syncPlanJsonView();
+        drawProcMap();
+      }
+    }
+  };
+  pEl("procRotateFacingBtn")?.addEventListener("click", rotateFacing);
+  window.addEventListener("keydown", (e) => {
+    if (procState.viewMode !== "grid") return;
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      rotateFacing();
+    }
+  });
+
+  pEl("procGridSizeSel")?.addEventListener("change", () => {
+    if (!procState.plan) return;
+    ensureSpatialGrid(procState.plan, true);
+    syncPlanJsonView();
+    drawProcMap();
+  });
+
+  pEl("procAutoGridBtn")?.addEventListener("click", () => {
+    if (!procState.plan) return;
+    ensureSpatialGrid(procState.plan, true);
+    syncPlanJsonView();
+    drawProcMap();
+    showToast("Generated clean street grid with doorway-aligned buildings!");
+  });
+
   // Map Creation Palette buttons
   document.querySelectorAll("[data-map-tool]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -709,6 +1111,18 @@ function bindProceduralEvents() {
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
 
+      if (procState.viewMode === "grid") {
+        const grid = ensureSpatialGrid(procState.plan);
+        const { ox, oy, cell } = getGridMetrics(canvas.width, canvas.height, grid.size || 12);
+        const col = Math.floor((mx - ox) / cell);
+        const row = Math.floor((my - oy) / cell);
+        if (col >= 0 && row >= 0 && col < grid.size && row < grid.size) {
+          procState.isPainting = procState.gridTool.startsWith("paint_") || procState.gridTool === "erase";
+          applyGridToolAt(col, row);
+        }
+        return;
+      }
+
       let hitRoom = null;
       for (const r of procState.plan.rooms || []) {
         const p = getRoomCanvasPos(r, canvas.width, canvas.height);
@@ -788,17 +1202,37 @@ function bindProceduralEvents() {
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (!procState.draggingRoomId || !procState.plan) return;
+      if (!procState.plan) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (procState.viewMode === "grid") {
+        const grid = ensureSpatialGrid(procState.plan);
+        const { ox, oy, cell } = getGridMetrics(canvas.width, canvas.height, grid.size || 12);
+        const col = Math.floor((mx - ox) / cell);
+        const row = Math.floor((my - oy) / cell);
+        if (col >= 0 && row >= 0 && col < grid.size && row < grid.size) {
+          procState.hoverCell = { col, row };
+          const wpos = cellToNwnWorld(col, row, grid.size, grid.cellMeters || 10.0);
+          if (pEl("procGridCoordsLbl")) {
+            pEl("procGridCoordsLbl").textContent = `Quadrant (${col + 1}, ${row + 1}) • NWN2 World: (${wpos.x}, ${wpos.y})`;
+          }
+          if (procState.isPainting) applyGridToolAt(col, row);
+          else drawProcMap();
+        }
+        return;
+      }
+      if (!procState.draggingRoomId) return;
       const r = (procState.plan.rooms || []).find((x) => x.id === procState.draggingRoomId);
       if (!r) return;
-      const rect = canvas.getBoundingClientRect();
-      const nwn = canvasToNwnPos(e.clientX - rect.left, e.clientY - rect.top, canvas.width, canvas.height);
+      const nwn = canvasToNwnPos(mx, my, canvas.width, canvas.height);
       r.x = nwn.x;
       r.y = nwn.y;
       drawProcMap();
     });
 
     const endDrag = () => {
+      procState.isPainting = false;
       if (procState.draggingRoomId) syncPlanJsonView();
       procState.draggingRoomId = null;
     };

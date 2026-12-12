@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION</div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.5.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1005,11 +1005,56 @@
               <!-- Right: Interactive 2D Visual Map Maker + Selected Room Inspector -->
               <div style="display:flex; flex-direction:column; gap:16px;">
                 <article class="forge-card" style="border-color: var(--border-gold);">
-                  <div class="card-header">
-                    <h3>2D Map Maker &amp; Creation Palette</h3>
+                  <div class="card-header" style="flex-wrap:wrap; gap:8px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                      <h3>2D Spatial Quadrant Grid &amp; Area Painter</h3>
+                      <div class="quick-pills" style="margin:0;">
+                        <button type="button" class="pill-btn active" id="procViewGridBtn" data-proc-view="grid">⊞ Spatial Grid</button>
+                        <button type="button" class="pill-btn" id="procViewGraphBtn" data-proc-view="graph">◎ Story Graph</button>
+                      </div>
+                      <select id="procGridSizeSel" class="forge-input" style="width:130px; padding:4px 8px; font-size:12px;" aria-label="Spatial grid size">
+                        <option value="8">8×8 (80m)</option>
+                        <option value="12" selected>12×12 (120m)</option>
+                        <option value="16">16×16 (160m)</option>
+                        <option value="24">24×24 (240m)</option>
+                        <option value="32">32×32 (320m)</option>
+                      </select>
+                    </div>
                     <span class="tag-safe" id="procAiNote">Ready</span>
                   </div>
-                  <div class="quick-pills" style="margin: 0 0 10px 0; align-items:center;">
+
+                  <!-- Spatial Grid Painter Toolbar -->
+                  <div id="procGridToolbar" class="quick-pills" style="margin: 0 0 10px 0; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="pill-btn active" data-grid-tool="stamp_building">🏛 Stamp Building</button>
+                    <select id="procStampBldgSel" class="forge-input" style="width:155px; padding:4px 8px; font-size:12px;" aria-label="Building stamp archetype">
+                      <option value="tavern">Tavern (Real Inn)</option>
+                      <option value="armory">Armory / Blacksmith</option>
+                      <option value="library">Arcane Library</option>
+                      <option value="shrine">Temple / Shrine</option>
+                      <option value="rest_sanctuary">House / Tenement</option>
+                      <option value="throne_room">Keep / Great Hall</option>
+                      <option value="treasure_vault">Warehouse / Vault</option>
+                      <option value="gate">Stone Gatehouse</option>
+                    </select>
+                    <button type="button" id="procRotateFacingBtn" class="pill-btn" title="Rotate doorway facing (Hotkey: R)">↻ Facing: <strong id="procFacingLbl">S</strong></button>
+                    <button type="button" class="pill-btn" data-grid-tool="paint_road">🛣 Road</button>
+                    <button type="button" class="pill-btn" data-grid-tool="paint_plaza">⬜ Plaza</button>
+                    <button type="button" class="pill-btn" data-grid-tool="paint_trees">🌲 Trees</button>
+                    <button type="button" class="pill-btn" data-grid-tool="paint_water">💧 Water</button>
+                    <button type="button" class="pill-btn" data-grid-tool="stamp_prop">⛲ Prop</button>
+                    <select id="procStampPropSel" class="forge-input" style="width:125px; padding:4px 8px; font-size:12px;" aria-label="Courtyard prop stamp">
+                      <option value="fountain">Fountain</option>
+                      <option value="stall">Market Stall</option>
+                      <option value="brazier">Brazier</option>
+                      <option value="chest">Loot Chest</option>
+                      <option value="statue">Hero Statue</option>
+                    </select>
+                    <button type="button" class="pill-btn" data-grid-tool="erase">🧹 Erase</button>
+                    <button type="button" id="procAutoGridBtn" class="pill-btn" title="Auto-layout buildings neatly along a painted Main Street &amp; Town Square">✦ Auto-Street</button>
+                  </div>
+
+                  <!-- Story Graph Toolbar (shown in Story Graph view) -->
+                  <div id="procGraphToolbar" class="quick-pills hidden" style="margin: 0 0 10px 0; align-items:center;">
                     <button type="button" class="pill-btn active" data-map-tool="select">✋ Select / Drag</button>
                     <button type="button" class="pill-btn" data-map-tool="add_room">+ Add Room</button>
                     <button type="button" class="pill-btn" data-map-tool="connect_corridor">🔗 Connect Corridor</button>
@@ -1022,9 +1067,14 @@
                     </label>
                     <button type="button" id="procMapHelpBtn" class="pill-btn" title="Image Import Specs &amp; Nano Banana Prompts">? Map Guide ↗</button>
                   </div>
-                  <div class="preview3d-stage" style="height: 360px;">
-                    <canvas id="procMapCanvas" style="width:100%; height:100%; display:block; cursor:pointer;"></canvas>
-                    <div class="preview3d-hint" id="procMapHint">Solid = Corridor • Dashed Gold = Secret Door • Blue = Stairs • 🔒 = Locked</div>
+
+                  <div class="preview3d-stage" style="height: 410px;">
+                    <canvas id="procMapCanvas" style="width:100%; height:100%; display:block; cursor:crosshair;"></canvas>
+                    <div class="preview3d-hint" id="procMapHint">Click any quadrant to stamp or paint • Press R to rotate doorway facing (N/E/S/W)</div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12px; color:var(--text-dim); flex-wrap:wrap; gap:8px;">
+                    <span id="procGridCoordsLbl">Quadrant: — • NWN2 World: —</span>
+                    <span id="procSpatialQcBadge" class="tag-safe">✓ Spatial QC: 0 Collisions</span>
                   </div>
                 </article>
 
