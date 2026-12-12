@@ -2502,6 +2502,11 @@ function bindProceduralEvents() {
     showToast(`Set Dungeon Wizard target level to Hero Level ${lvl}!`);
   });
 
+  pEl("wizGenerateBtnBottom")?.addEventListener("click", () => {
+    const scroller = document.querySelector("#proceduralStudioStage .crafter-scroll");
+    if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
+    pEl("wizGenerateBtn")?.click();
+  });
   pEl("wizGenerateBtn")?.addEventListener("click", async () => {
     const btn = pEl("wizGenerateBtn");
     btn.disabled = true;
