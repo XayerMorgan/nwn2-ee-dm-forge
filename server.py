@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from voice_dictation import VOICE_MANAGER
 from gff import (
     GFF_BYTE,
     GFF_CEXOLOC_STRING,
@@ -151,7 +152,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.1.1"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -895,6 +896,10 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            if route == "/api/voice/poll":
+                self.send_json(VOICE_MANAGER.poll())
+                return
+
             if route == "/api/vaults":
                 vaults_data = []
                 for v in ALLOWED_VAULTS:
@@ -1338,6 +1343,14 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 theme = str(body.get("theme", ""))
                 ai_cfg = body.get("aiConfig", {})
                 self.send_json(generate_story_from_seed(seed_sentence, theme, ai_cfg))
+                return
+
+            if route == "/api/voice/start":
+                self.send_json(VOICE_MANAGER.start())
+                return
+
+            if route == "/api/voice/stop":
+                self.send_json(VOICE_MANAGER.stop())
                 return
 
             if route == "/api/creatures/save":

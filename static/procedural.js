@@ -625,73 +625,104 @@ function updateAiCapabilityNotice() {
   }
 }
 
-let _speechRec = null;
 let _activeMicBtn = null;
+let _voicePollTimer = null;
+let _voiceTargetEl = null;
+let _voiceBaseText = "";
+let _voiceLastPartial = "";
 
-function stopVoiceDictation() {
-  if (_speechRec) {
-    try { _speechRec.stop(); } catch (_) {}
-    _speechRec = null;
+async function stopVoiceDictation() {
+  if (_voicePollTimer) {
+    clearInterval(_voicePollTimer);
+    _voicePollTimer = null;
   }
-  if (_activeMicBtn) {
-    _activeMicBtn.classList.remove("listening");
-    _activeMicBtn.textContent = _activeMicBtn.dataset.origLabel || "🎙 Talk";
-    _activeMicBtn = null;
+  const btn = _activeMicBtn;
+  const targetEl = _voiceTargetEl;
+  const baseText = _voiceBaseText;
+  const lastPartial = _voiceLastPartial;
+  _activeMicBtn = null;
+  _voiceTargetEl = null;
+  _voiceLastPartial = "";
+
+  if (btn) {
+    btn.classList.remove("listening");
+    btn.textContent = btn.dataset.origLabel || "🎙 Talk";
   }
+
+  try {
+    const res = await apiJson("/api/voice/stop", { method: "POST", body: "{}" });
+    if (targetEl) {
+      const spoken = (res.finalText || lastPartial || "").trim();
+      const combined = [baseText, spoken].filter(Boolean).join(" ").trim();
+      if (combined) {
+        targetEl.value = combined;
+        targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+  } catch (_) {}
 }
 
-function toggleVoiceDictation(btn) {
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) {
-    showToast("Voice dictation is not supported in this browser/webview. Use Chrome, Edge, or Windows Win+H voice typing.", true);
-    return;
-  }
+async function toggleVoiceDictation(btn) {
   if (_activeMicBtn === btn) {
-    stopVoiceDictation();
+    await stopVoiceDictation();
+    showToast("🎙 Voice dictation stopped.");
     return;
   }
-  stopVoiceDictation();
+  if (_activeMicBtn) {
+    await stopVoiceDictation();
+  }
+
   const targetEl = pEl(btn.dataset.micTarget);
   if (!targetEl) return;
 
-  btn.dataset.origLabel = btn.textContent;
+  btn.dataset.origLabel = btn.dataset.origLabel || btn.textContent;
   btn.classList.add("listening");
-  btn.textContent = "● Listening...";
+  btn.textContent = "● Starting mic...";
   _activeMicBtn = btn;
+  _voiceTargetEl = targetEl;
+  _voiceBaseText = targetEl.value.trim();
+  _voiceLastPartial = "";
 
-  const rec = new SpeechRec();
-  rec.lang = "en-US";
-  rec.interimResults = false;
-  rec.continuous = true;
-  _speechRec = rec;
-
-  rec.onresult = (event) => {
-    let added = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      if (event.results[i].isFinal) {
-        added += event.results[i][0].transcript;
-      }
-    }
-    if (added.trim()) {
-      const cur = targetEl.value.trim();
-      targetEl.value = cur ? `${cur} ${added.trim()}` : added.trim();
-      targetEl.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  };
-  rec.onerror = (e) => {
-    if (e.error !== "aborted" && e.error !== "no-speech") {
-      showToast(`Microphone error (${e.error}) — check Windows microphone permissions or press Win+H.`, true);
-    }
-    stopVoiceDictation();
-  };
-  rec.onend = () => {
-    if (_activeMicBtn === btn) stopVoiceDictation();
-  };
   try {
-    rec.start();
-    showToast("🎙 Listening — speak your dungeon idea, then click the mic button again to stop!");
+    const startRes = await apiJson("/api/voice/start", { method: "POST", body: "{}" });
+    if (!startRes.ok) {
+      await stopVoiceDictation();
+      showToast(`Microphone error: ${startRes.error || "Could not start Windows Speech Recognition."}`, true);
+      return;
+    }
+    btn.textContent = "● Listening...";
+    showToast("🎙 Listening offline via Windows Speech Recognition — speak now, then click again to stop!");
+
+    _voicePollTimer = setInterval(async () => {
+      if (_activeMicBtn !== btn) return;
+      try {
+        const st = await apiJson("/api/voice/poll");
+        if (!st.ok && st.error) {
+          showToast(`Microphone error: ${st.error}`, true);
+          await stopVoiceDictation();
+          return;
+        }
+        const finalTxt = (st.finalText || "").trim();
+        const partialTxt = (st.partialText || "").trim();
+        if (partialTxt) _voiceLastPartial = partialTxt;
+
+        const combined = [_voiceBaseText, finalTxt, partialTxt].filter(Boolean).join(" ").trim();
+        if (combined && _voiceTargetEl) {
+          _voiceTargetEl.value = combined;
+          _voiceTargetEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+
+        const lvl = Number(st.level || 0);
+        const bars = lvl > 35 ? "▂▄▆" : lvl > 15 ? "▂▄" : lvl > 3 ? "▂" : "";
+        btn.textContent = bars ? `● Listening ${bars}` : "● Listening...";
+
+        if (!st.active) {
+          await stopVoiceDictation();
+        }
+      } catch (_) {}
+    }, 220);
   } catch (err) {
-    stopVoiceDictation();
+    await stopVoiceDictation();
     showToast(`Could not start microphone: ${err.message}`, true);
   }
 }
