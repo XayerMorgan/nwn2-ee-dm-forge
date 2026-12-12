@@ -1612,7 +1612,11 @@ async function exportProceduralModule() {
     showToast(
       `Exported "modules/${res.moduleFolder}"! (${res.areas || 1} connected areas, ${res.doors || 0} transition doors, ${res.placeables} buildings/props, ${res.placedCreatures} NPCs/foes, ${res.dialogues.length} .dlg)`
     );
-    await loadProceduralModulesList();
+    if (window.ForgeAudio) {
+      window.ForgeAudio.playSfx("fanfare");
+      setTimeout(() => window.ForgeAudio.playVoice("export_done"), 450);
+    }
+    try { await loadProceduralModulesList(); } catch (_) {}
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -1721,6 +1725,10 @@ function goToLcarsStage(stageNum) {
   if (n === 4) {
     renderExportManifest();
   }
+  if (window.ForgeAudio) {
+    window.ForgeAudio.playSfx("parchment");
+    window.ForgeAudio.playVoice(`stage${n}`);
+  }
 }
 
 async function runStoryExtraction(advanceToStage2 = false) {
@@ -1742,7 +1750,10 @@ async function runStoryExtraction(advanceToStage2 = false) {
       aiConfig: collectAiConfig(),
     });
     if (res.moduleTitle) {
-      if (!pEl("procTheme").value.trim()) pEl("procTheme").value = res.moduleTitle;
+      const themeEl = pEl("procTheme");
+      if (themeEl && themeEl.dataset.userEdited !== "1") {
+        themeEl.value = res.moduleTitle;
+      }
       pEl("procModuleFolder").value = res.moduleTitle;
     }
     if (res.factions) {
@@ -2025,13 +2036,39 @@ function bindProceduralEvents() {
     }
   });
 
-  // Stage 01: Import .txt/.md story file & Offline Story button
+  // Stage 01: Paste from clipboard, live word/character counter, Import .txt/.md & Offline Story
+  const updateStoryCounter = () => {
+    const cnt = pEl("procStoryCounter");
+    const txt = pEl("procHooks")?.value || "";
+    if (!cnt) return;
+    const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+    cnt.textContent = `${words.toLocaleString()} words · ${txt.length.toLocaleString()} characters`;
+  };
+  pEl("procHooks")?.addEventListener("input", updateStoryCounter);
+  pEl("procTheme")?.addEventListener("input", (e) => { e.target.dataset.userEdited = e.target.value.trim() ? "1" : ""; });
+  pEl("procPasteStoryBtn")?.addEventListener("click", async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (clip) {
+        pEl("procHooks").value = clip;
+        updateStoryCounter();
+        showToast("📋 Pasted storyline from clipboard!");
+      } else {
+        pEl("procHooks")?.focus();
+        showToast("Clipboard is empty — press Ctrl+V to paste.");
+      }
+    } catch (_) {
+      pEl("procHooks")?.focus();
+      showToast("Press Ctrl+V to paste into the storyline box.");
+    }
+  });
   pEl("procImportStoryInput")?.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       pEl("procHooks").value = String(reader.result || "");
+      updateStoryCounter();
       showToast(`Imported storyline from "${file.name}"!`);
     };
     reader.readAsText(file);

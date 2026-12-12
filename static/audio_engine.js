@@ -1,0 +1,186 @@
+/* NWN2 EE DM Forge — 100% Local Offline Audio Engine (Professor Charlie Voice Cues + RPG SFX + Citadel Ambient Music) */
+
+(function () {
+  const STORAGE_KEY = "dmForgeAudioPrefs_v1";
+  const VOICE_FILES = {
+    welcome: "assets/audio/dm_welcome.mp3",
+    stage1: "assets/audio/dm_stage1.mp3",
+    stage2: "assets/audio/dm_stage2.mp3",
+    stage3: "assets/audio/dm_stage3.mp3",
+    stage4: "assets/audio/dm_stage4.mp3",
+    export_done: "assets/audio/dm_export_done.mp3",
+  };
+  const SFX_FILES = {
+    dice: "assets/audio/sfx_dice.mp3",
+    click: "assets/audio/sfx_click.mp3",
+    parchment: "assets/audio/sfx_parchment.mp3",
+    fanfare: "assets/audio/sfx_fanfare.mp3",
+  };
+  const MUSIC_FILE = "assets/audio/bgm_citadel.mp3";
+
+  const defaults = {
+    muted: false,
+    voiceEnabled: true,
+    sfxEnabled: true,
+    musicEnabled: false,
+    masterVolume: 0.78,
+    musicVolume: 0.24,
+  };
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return { ...defaults, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { ...defaults };
+  }
+
+  const prefs = loadPrefs();
+  let activeVoice = null;
+  let bgmAudio = null;
+  let welcomePlayed = false;
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    } catch (_) {}
+  }
+
+  function ensureBgm() {
+    if (!bgmAudio) {
+      bgmAudio = new Audio(MUSIC_FILE);
+      bgmAudio.loop = true;
+    }
+    bgmAudio.volume = Math.max(0, Math.min(1, prefs.musicVolume * prefs.masterVolume));
+    return bgmAudio;
+  }
+
+  function syncAudioUi() {
+    const muteBtn = document.getElementById("headerAudioToggleBtn");
+    if (muteBtn) {
+      muteBtn.textContent = prefs.muted ? "🔇 No Sound" : "🔊 Sound";
+      muteBtn.classList.toggle("active-audio", !prefs.muted);
+    }
+    const musicBtn = document.getElementById("headerMusicToggleBtn");
+    if (musicBtn) {
+      musicBtn.textContent = prefs.musicEnabled && !prefs.muted ? "🎵 Music: On" : "🎵 Music";
+      musicBtn.classList.toggle("active-audio", prefs.musicEnabled && !prefs.muted);
+    }
+    const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+    setChk("audioVoiceToggle", prefs.voiceEnabled);
+    setChk("audioSfxToggle", prefs.sfxEnabled);
+    setChk("audioMusicToggle", prefs.musicEnabled);
+    const volPct = String(Math.round(prefs.masterVolume * 100));
+    const mv = document.getElementById("audioMasterVol");
+    if (mv) mv.value = volPct;
+    const hmv = document.getElementById("headerMasterVol");
+    if (hmv) hmv.value = volPct;
+    const bv = document.getElementById("audioMusicVol");
+    if (bv) bv.value = String(Math.round(prefs.musicVolume * 100));
+  }
+
+  function applyMusicState() {
+    const bgm = ensureBgm();
+    if (prefs.musicEnabled && !prefs.muted) {
+      bgm.volume = Math.max(0, Math.min(1, prefs.musicVolume * prefs.masterVolume));
+      bgm.play().catch(() => {});
+    } else {
+      try { bgm.pause(); } catch (_) {}
+    }
+  }
+
+  function playVoice(key) {
+    if (prefs.muted || !prefs.voiceEnabled) return;
+    const src = VOICE_FILES[key];
+    if (!src) return;
+    if (activeVoice) {
+      try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
+    }
+    const a = new Audio(src);
+    a.volume = Math.max(0, Math.min(1, prefs.masterVolume));
+    activeVoice = a;
+    a.play().catch(() => {});
+  }
+
+  function playSfx(key) {
+    if (prefs.muted || !prefs.sfxEnabled) return;
+    const src = SFX_FILES[key];
+    if (!src) return;
+    const a = new Audio(src);
+    a.volume = Math.max(0, Math.min(1, prefs.masterVolume * 0.72));
+    a.play().catch(() => {});
+  }
+
+  function setPref(key, val) {
+    prefs[key] = val;
+    savePrefs();
+    applyMusicState();
+    syncAudioUi();
+  }
+
+  function bindAudioUi() {
+    syncAudioUi();
+
+    document.getElementById("headerAudioToggleBtn")?.addEventListener("click", () => {
+      setPref("muted", !prefs.muted);
+      if (!prefs.muted) playSfx("click");
+    });
+
+    document.getElementById("headerMusicToggleBtn")?.addEventListener("click", () => {
+      if (prefs.muted) prefs.muted = false;
+      setPref("musicEnabled", !prefs.musicEnabled);
+      playSfx("click");
+    });
+
+    document.getElementById("audioVoiceToggle")?.addEventListener("change", (e) => setPref("voiceEnabled", e.target.checked));
+    document.getElementById("audioSfxToggle")?.addEventListener("change", (e) => setPref("sfxEnabled", e.target.checked));
+    document.getElementById("audioMusicToggle")?.addEventListener("change", (e) => setPref("musicEnabled", e.target.checked));
+    document.getElementById("audioMasterVol")?.addEventListener("input", (e) => setPref("masterVolume", Number(e.target.value) / 100));
+    document.getElementById("headerMasterVol")?.addEventListener("input", (e) => {
+      if (prefs.muted && Number(e.target.value) > 0) prefs.muted = false;
+      setPref("masterVolume", Number(e.target.value) / 100);
+    });
+    document.getElementById("audioMusicVol")?.addEventListener("input", (e) => setPref("musicVolume", Number(e.target.value) / 100));
+
+    document.getElementById("testCharlieVoiceBtn")?.addEventListener("click", () => {
+      if (prefs.muted) setPref("muted", false);
+      playVoice("welcome");
+    });
+    document.getElementById("testDiceSfxBtn")?.addEventListener("click", () => {
+      if (prefs.muted) setPref("muted", false);
+      playSfx("dice");
+    });
+
+    // Subtle global UI SFX for Home Launcher tiles, Dice buttons & Stage navigation
+    document.addEventListener("click", (e) => {
+      if (e.target.closest(".got-tile[data-module]")) {
+        playSfx("click");
+      } else if (e.target.closest(".cast-gen-dlg, #procRerollSeedBtn, #procRerollMapBtn")) {
+        playSfx("dice");
+      }
+    });
+
+    // Play Professor Charlie's welcome greeting on first interaction if enabled
+    const onFirstClick = () => {
+      if (!welcomePlayed && !prefs.muted && prefs.voiceEnabled) {
+        welcomePlayed = true;
+        if (!document.getElementById("homeLauncherStage")?.classList.contains("hidden")) {
+          playVoice("welcome");
+        }
+      }
+      if (prefs.musicEnabled && !prefs.muted) applyMusicState();
+      document.removeEventListener("pointerdown", onFirstClick);
+    };
+    document.addEventListener("pointerdown", onFirstClick, { once: true });
+  }
+
+  window.ForgeAudio = {
+    playVoice,
+    playSfx,
+    setPref,
+    prefs,
+    syncAudioUi,
+  };
+
+  window.addEventListener("DOMContentLoaded", bindAudioUi);
+})();
