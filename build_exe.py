@@ -62,10 +62,17 @@ def main() -> None:
     local_dist.mkdir(parents=True, exist_ok=True)
     final_exe = local_dist / "NWN2_EE_DM_Forge.exe"
 
-    # Ensure no running instance locks dist\NWN2_EE_DM_Forge.exe
+    # Ensure no running instance locks dist\NWN2_EE_DM_Forge.exe and retry past brief OneDrive/AV scan locks
+    import time
     subprocess.run(["taskkill", "/F", "/IM", "NWN2_EE_DM_Forge.exe"], capture_output=True)
-
-    shutil.copy2(built_exe, final_exe)
+    for attempt in range(6):
+        try:
+            shutil.copy2(built_exe, final_exe)
+            break
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(1.0)
     # Clean up temporary staging folders so only ONE canonical .exe exists
     shutil.rmtree(distpath, ignore_errors=True)
     shutil.rmtree(workpath, ignore_errors=True)
