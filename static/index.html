@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.5.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.6.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1122,18 +1122,31 @@
                     <div id="procRoomEncList" class="insp-props" style="margin-top:6px;"></div>
                   </div>
 
-                  <!-- AI NPC Dialogue Tree Generator (.dlg) -->
+                  <!-- Incremental Room Cast (Walking Waitresses, Vendors & AI NPCs) -->
                   <div class="divider"></div>
                   <div class="field-row" style="margin-bottom:0;">
                     <label style="align-items:center;">
-                      <span>Room NPC &amp; AI Dialogue Tree (Compiles to <code>.dlg</code>)</span>
+                      <span>Incremental Room Cast — Walking NPCs, Vendors (<code>.utm</code>) &amp; AI Dialogue (<code>.dlg</code>)</span>
                       <button type="button" id="procGenDlgBtn" class="pill-btn">✦ AI Generate Dialogue</button>
                     </label>
-                    <div class="mini-grid" style="margin-bottom:6px;">
-                      <input type="text" id="procNpcName" class="forge-input" aria-label="Room NPC Name" placeholder="NPC Name (leave blank for none)" />
-                      <input type="text" id="procNpcPersonality" class="forge-input" aria-label="Room NPC Personality or Role" placeholder="Personality / Role" />
+                    <div class="quick-pills" style="margin:0 0 8px 0; flex-wrap:wrap;">
+                      <button type="button" class="pill-btn" data-add-cast="waitress">+ Walking Waitress</button>
+                      <button type="button" class="pill-btn" data-add-cast="tavern_vendor">+ Tavern Vendor</button>
+                      <button type="button" class="pill-btn" data-add-cast="armory_vendor">+ Armory Vendor</button>
+                      <button type="button" class="pill-btn" data-add-cast="magic_vendor">+ Magic Vendor</button>
+                      <button type="button" class="pill-btn" data-add-cast="patron">+ Walking Patron</button>
+                      <button type="button" class="pill-btn" data-add-cast="guard">+ Patrolling Guard</button>
                     </div>
-                    <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:160px; font-size:13px;">No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.</div>
+                    <div style="display:flex; gap:6px; margin-bottom:8px;">
+                      <input type="text" id="procPopulatePrompt" class="forge-input" aria-label="AI prompt to incrementally add NPCs to this room" placeholder="e.g. Add 2 friendly waitresses walking between tables and a dwarf barkeep vendor..." style="flex:1;" />
+                      <button type="button" id="procPopulateCastBtn" class="pill-btn" style="border-color:var(--gold);">✦ AI Add to Cast</button>
+                    </div>
+                    <div id="procRoomCastList" class="insp-props" style="margin-bottom:8px;"></div>
+                    <div class="mini-grid" style="margin-bottom:6px;">
+                      <input type="text" id="procNpcName" class="forge-input" aria-label="Primary Room NPC Name" placeholder="Primary NPC Name (optional)" />
+                      <input type="text" id="procNpcPersonality" class="forge-input" aria-label="Primary Room NPC Personality or Role" placeholder="Personality / Role" />
+                    </div>
+                    <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:160px; font-size:13px;">No NPC dialogue in this room yet. Add cast members above or enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.</div>
                   </div>
                 </article>
 

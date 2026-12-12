@@ -240,19 +240,95 @@ def extract_interior_shell(archetype: str) -> Optional[Dict[str, Any]]:
     }
 
 
+def build_trn_height_sampler(trn_bytes: bytes, fallback_z: float = 0.0):
+    """
+    Parse NWN2 .TRN TRRN megatile vertices (625 verts/tile at offset 408, stride 44)
+    and return a fast nearest-vertex `sample_z(x, y)` height sampler for flush placement.
+    """
+    grid: Dict[Tuple[int, int], float] = {}
+    try:
+        pkt_cnt = struct.unpack_from("<I", trn_bytes, 8)[0]
+        for i in range(pkt_cnt):
+            pt, off = struct.unpack_from("<4sI", trn_bytes, 12 + i * 8)
+            if pt == b"TRRN":
+                nv = struct.unpack_from("<I", trn_bytes, off + 400)[0]
+                if nv == 625:
+                    base = off + 408
+                    for vi in range(0, 625, 2):
+                        vx, vy, vz = struct.unpack_from("<3f", trn_bytes, base + vi * 44)
+                        key = (int(round(vx / 2.0)), int(round(vy / 2.0)))
+                        grid[key] = vz
+    except Exception:
+        pass
+
+    def sample_z(x: float, y: float) -> float:
+        if not grid:
+            return fallback_z
+        gx, gy = int(round(x / 2.0)), int(round(y / 2.0))
+        if (gx, gy) in grid:
+            return round(grid[(gx, gy)], 3)
+        for rad in (1, 2, 3, 5):
+            for dx in range(-rad, rad + 1):
+                for dy in range(-rad, rad + 1):
+                    v = grid.get((gx + dx, gy + dy))
+                    if v is not None:
+                        return round(v, 3)
+        return fallback_z
+
+    return sample_z
+
+
+STORE_TEMPLATE_MAP: Dict[str, Tuple[str, str]] = {
+    "sundries": ("templates/g_it_st_sundmed.UTM", "Tavern & General Goods"),
+    "alchemy": ("templates/g_it_st_alchmed.UTM", "Potions & Elixirs"),
+    "weapons": ("templates/g_it_st_weapmed.UTM", "Weaponsmith"),
+    "armor": ("templates/g_it_st_armmed.UTM", "Armorer"),
+    "magic": ("templates/g_it_st_magicmed.UTM", "Arcane Goods"),
+    "scrolls": ("templates/g_it_st_scrlmed.UTM", "Scrolls & Tomes"),
+}
+
+
+def load_utm_store_struct(store_type: str, tag: str, store_name: str, x: float, y: float, z: float = 0.0) -> Optional[GffStruct]:
+    """Clone a real pre-stocked NWN2:EE .UTM store blueprint from Data/templates.zip for a Vendor NPC."""
+    import zipfile
+    from gff import GFF_FLOAT
+    if not ASSET_INDEX.data_dir:
+        return None
+    zp = ASSET_INDEX.data_dir / "templates.zip"
+    if not zp.is_file():
+        return None
+    entry, _lbl = STORE_TEMPLATE_MAP.get(store_type.lower(), STORE_TEMPLATE_MAP["sundries"])
+    try:
+        with zipfile.ZipFile(zp, "r") as zf:
+            if entry not in zf.namelist():
+                return None
+            st = parse_gff(zf.read(entry)).root
+        st.struct_id = 11  # StoreList struct_id in NWN2 .GIT
+        st.set_value("Tag", tag[:32], GFF_CEXOS_STRING)
+        st.set_value("LocName", GffLocString(strref=-1, substrings=[(0, store_name[:48])]), GFF_CEXOLOC_STRING)
+        st.set_value("XPosition", float(x), GFF_FLOAT)
+        st.set_value("YPosition", float(y), GFF_FLOAT)
+        st.set_value("ZPosition", float(z), GFF_FLOAT)
+        st.set_value("XOrientation", 0.0, GFF_FLOAT)
+        st.set_value("YOrientation", 1.0, GFF_FLOAT)
+        return st
+    except Exception:
+        return None
+
+
 def extract_flat_exterior_shell() -> Optional[Dict[str, Any]]:
     """
-    Extract a 100% obstacle-free, level exterior terrain shell (g_x2.mod :: g56_random_road_01,
-    0 baked placeables -> ZERO invisible coliseum ledges!) centered at (120.0, 120.0).
-    Clears trees within 48m of the central town square so buildings and streets are wide open
-    while keeping the distant treeline horizon.
+    Extract a temperate Sword Coast, obstacle-free, level exterior terrain shell
+    (1200_highcliff.mod :: 1202_willow_ext centered at (110, 190) — 0 baked placeables in
+    the 64x64 town square, temperate grass & trees, no palm trees!) with an exact TRRN
+    ground-height sampler so every building, porch, and door sits 100% flush with the terrain.
     """
     mods_dir = _nwn2_modules_dir()
     if not mods_dir:
         return None
     for mfn, ares, cx, cy, base_z in (
+        ("1200_highcliff.mod", "1202_willow_ext", 110.0, 190.0, -1.8),
         ("g_x2.mod", "g56_random_road_01", 120.0, 120.0, -0.7),
-        ("g_x2.mod", "g52_random_plains_01", 120.0, 120.0, -0.7),
     ):
         mp = mods_dir / mfn
         if not mp.is_file():
@@ -265,7 +341,7 @@ def extract_flat_exterior_shell() -> Optional[Dict[str, Any]]:
         for sf in _AREA_SCRIPT_FIELDS:
             if sf in are.root.fields:
                 are.root.set_value(sf, "", GFF_CRESREF)
-        # Clear campaign objects; keep only outer horizon trees (> 48m from town square center)
+        # Clear campaign objects; keep only outer horizon trees (> 46m from town square center)
         for clear_key in ("Creature List", "Encounter List", "TriggerList", "StoreList", "WaypointList", "Placeable List", "Door List"):
             if clear_key in git.root.fields:
                 git.root.set_value(clear_key, [], GFF_LIST)
@@ -273,19 +349,21 @@ def extract_flat_exterior_shell() -> Optional[Dict[str, Any]]:
             outer_trees = [
                 t for t in (git.root.get("TreeList") or [])
                 if isinstance(t, GffStruct)
-                and math.hypot(float(t.get("X", 0.0)) - cx, float(t.get("Y", 0.0)) - cy) > 48.0
+                and math.hypot(float(t.get("X", 0.0)) - cx, float(t.get("Y", 0.0)) - cy) > 46.0
             ]
             git.root.set_value("TreeList", outer_trees, GFF_LIST)
+        trn_bytes = raw_files.get(RES_TRN, b"")
         return {
-            "shellLabel": f"Level Exterior Square ({ares})",
+            "shellLabel": f"Temperate Level Square ({ares})",
             "are": are,
             "git": git,
             "gicBytes": raw_files.get(RES_GIC, b""),
-            "trnBytes": raw_files.get(RES_TRN, b""),
+            "trnBytes": trn_bytes,
             "trxBytes": raw_files.get(RES_TRX, b""),
             "cx": cx,
             "cy": cy,
             "baseZ": base_z,
+            "sampleZ": build_trn_height_sampler(trn_bytes, fallback_z=base_z),
         }
     return None
 

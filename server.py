@@ -81,6 +81,7 @@ from procedural_studio import (
     get_ai_transactions,
     list_nwn2_modules,
     load_module_procedural_plan,
+    populate_room_cast_with_lm_studio,
     test_lm_studio,
 )
 from procedural_tools import (
@@ -146,7 +147,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -1287,6 +1288,14 @@ class ForgeHandler(BaseHTTPRequestHandler):
             if route == "/api/procedural/modules/delete":
                 folder = str(body.get("folder", "")).strip()
                 self.send_json(delete_nwn2_module(NWN2_ROOT, BACKUP_DIR, folder))
+                return
+
+            if route == "/api/procedural/populate-room":
+                room = body.get("room", {})
+                prompt = str(body.get("prompt", "")).strip() or "Add a walking waitress and a tavern vendor."
+                theme = str(body.get("theme", ""))
+                ai_cfg = body.get("aiConfig", {})
+                self.send_json(populate_room_cast_with_lm_studio(room, prompt, theme, ai_cfg))
                 return
 
             if route == "/api/creatures/save":

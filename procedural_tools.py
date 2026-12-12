@@ -235,12 +235,26 @@ def _make_dlg_link(index: int, is_child: int = 0) -> GffStruct:
     )
 
 
-def _make_dlg_node(text: str, links: List[GffStruct], is_entry: bool) -> GffStruct:
+def _make_dlg_script_entry(script_resref: str, params: List[str]) -> GffStruct:
+    param_structs = [
+        GffStruct(struct_id=0, fields={"Param": GffField(GFF_CEXOS_STRING, str(p))})
+        for p in params
+    ]
+    return GffStruct(
+        struct_id=0,
+        fields={
+            "Script": GffField(GFF_CRESREF, script_resref[:16]),
+            "Parameters": GffField(GFF_LIST, param_structs),
+        },
+    )
+
+
+def _make_dlg_node(text: str, links: List[GffStruct], is_entry: bool, scripts: Optional[List[GffStruct]] = None) -> GffStruct:
     fields: Dict[str, GffField] = {
         "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(strref=-1, substrings=[(0, text)])),
         "GUID": GffField(GFF_VOID, uuid.uuid4().bytes),
         "AnimList": GffField(GFF_LIST, []),
-        "ScriptList": GffField(GFF_LIST, []),
+        "ScriptList": GffField(GFF_LIST, scripts or []),
         "Animation": GffField(GFF_DWORD, 0),
         "Delay": GffField(GFF_DWORD, 0),
         "DelayF": GffField(GFF_FLOAT, 0.0),
@@ -260,17 +274,19 @@ def _make_dlg_node(text: str, links: List[GffStruct], is_entry: bool) -> GffStru
     return GffStruct(struct_id=0, fields=fields)
 
 
-def compile_dialogue_tree_to_dlg(tree: Dict[str, Any]) -> bytes:
+def compile_dialogue_tree_to_dlg(tree: Dict[str, Any], store_tag: str = "") -> bytes:
     """
     Compile a structured dialogue tree JSON:
       { "greeting": "...", "branches": [ { "player": "...", "npc": "...", "end": false }, ... ] }
     into a valid NWN2:EE DLG V3.2 binary file.
+    If `store_tag` is provided, automatically adds a "Show me your wares." reply wired to
+    NWN2:EE's built-in compiled `ga_open_store` script!
     """
     greeting = str(tree.get("greeting") or "Greetings, traveler. What brings you here?")
-    branches = tree.get("branches") or [
+    branches = list(tree.get("branches") or [
         {"player": "Tell me about this place.", "npc": "Dark forces have claimed these halls. Tread carefully.", "end": False},
         {"player": "Farewell.", "npc": "", "end": True},
-    ]
+    ])
 
     entries: List[GffStruct] = []
     replies: List[GffStruct] = []
@@ -278,6 +294,19 @@ def compile_dialogue_tree_to_dlg(tree: Dict[str, Any]) -> bytes:
 
     # Reserve Entry 0 for the Greeting
     entries.append(GffStruct(struct_id=0, fields={}))  # placeholder
+
+    # If this NPC is a Vendor, prepend a real in-game Store reply wired to ga_open_store!
+    if store_tag:
+        shop_reply_idx = len(replies)
+        greeting_reply_links.append(_make_dlg_link(shop_reply_idx, is_child=0))
+        replies.append(
+            _make_dlg_node(
+                "Show me your wares.",
+                [],
+                is_entry=False,
+                scripts=[_make_dlg_script_entry("ga_open_store", [store_tag, "0", "0"])],
+            )
+        )
 
     for b in branches:
         p_text = str(b.get("player") or "...").strip()

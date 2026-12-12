@@ -52,7 +52,12 @@ from gff import (
     serialize_gff,
 )
 from item_crafter import build_forged_item_struct
-from nwn2_interior_shells import extract_flat_exterior_shell, extract_interior_shell, rich_transition_copy
+from nwn2_interior_shells import (
+    extract_flat_exterior_shell,
+    extract_interior_shell,
+    load_utm_store_struct,
+    rich_transition_copy,
+)
 from procedural_tools import (
     ARCHETYPE_PLACEABLES,
     BEHAVIORS,
@@ -300,6 +305,13 @@ def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _strip_room_number_suffix(name: str) -> str:
+    """Remove distracting parenthetical numbers like '(2)' or '(Q4,5)' from narrative room names."""
+    s = str(name or "").strip()
+    s = re.sub(r"\s*\((?:Q?\d+(?:,\d+)?)\)\s*$", "", s).strip()
+    return s or "Chamber"
+
+
 def _clean_english_module_folder(title: str) -> str:
     """Turn an AI or user adventure title into a clean, English-friendly NWN2:EE module folder name."""
     t = str(title or "").strip()
@@ -416,10 +428,21 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
                 }
             )
 
+        # Clean narrative room names (zero parenthetical numbers!)
+        used_names = {r["name"] for r in rooms}
+        base_rname = f"{theme} - Main Square" if (i == 0 and mode == "city") else (f"{theme} - {arch['name']}" if i == 0 else arch["name"])
+        if base_rname in used_names:
+            prefixes = ["Old", "East", "West", "Upper", "Shadowed", "Gilded", "Quiet", "Back-Alley"]
+            for pfx in prefixes:
+                cand = f"{pfx} {arch['name']}"
+                if cand not in used_names:
+                    base_rname = cand
+                    break
+
         rooms.append(
             {
                 "id": rid,
-                "name": f"{arch['name']} ({i + 1})" if i > 0 else f"{theme} — {arch['name']}",
+                "name": base_rname,
                 "archetype": aid,
                 "level": lvl_num,
                 "locked": False,
@@ -791,7 +814,8 @@ def export_procedural_nwn2_module(
     for idx, room in enumerate(rooms):
         rid = str(room.get("id", f"room_{idx + 1}"))
         ares = area_resrefs[rid]
-        rname = str(room.get("name", f"Room {idx + 1}"))
+        rname = _strip_room_number_suffix(str(room.get("name", f"Room {idx + 1}")))
+        room["name"] = rname
         rarch = str(room.get("archetype", "entrance")).lower()
         rtag = f"PROC_WP_{idx + 1}"
         # Clear Exterior vs. Interior rule:
@@ -810,8 +834,10 @@ def export_procedural_nwn2_module(
         area_plcs: List[GffStruct] = []
         area_doors: List[GffStruct] = []
         area_creatures: List[GffStruct] = []
+        area_stores: List[GffStruct] = []
         floor_spots: List[Tuple[float, float]] = []
         floor_cursor = 0
+        area_sample_z = lambda _x, _y: 0.0
 
         # 4. Generate real .UTI loot blueprints for this room (used by both exterior and interior)
         room_loot_structs: List[GffStruct] = []
@@ -953,10 +979,12 @@ def export_procedural_nwn2_module(
                 area_plcs.append(chest)
 
         else:
-            # === EXTERIOR CITY SQUARE / COURTYARD PATH (Level obstacle-free terrain + hooked NWN2 buildings!) ===
+            # === EXTERIOR CITY SQUARE / COURTYARD PATH (Temperate level terrain + exact Z flushness!) ===
             flat_ext = extract_flat_exterior_shell()
             if flat_ext is not None:
                 ext_cx, ext_cy, ext_z = flat_ext["cx"], flat_ext["cy"], flat_ext["baseZ"]
+                area_sample_z = flat_ext["sampleZ"]
+                ext_z = area_sample_z(ext_cx, ext_cy)
                 if flat_ext["gicBytes"]:
                     (mod_dir / f"{ares}.GIC").write_bytes(flat_ext["gicBytes"])
                 if flat_ext["trnBytes"]:
@@ -968,6 +996,7 @@ def export_procedural_nwn2_module(
                 ext_shell_lbl = flat_ext["shellLabel"]
             else:
                 ext_cx, ext_cy, ext_z = 200.0, 136.0, 0.0
+                area_sample_z = lambda _x, _y: 0.0
                 if shell_gic_path:
                     shutil.copy2(shell_gic_path, mod_dir / f"{ares}.GIC")
                 if shell_trn_path:
@@ -1046,7 +1075,7 @@ def export_procedural_nwn2_module(
 
             for n_idx, (nb_id, etype) in enumerate(neighbors):
                 nb_room = room_by_id[nb_id]
-                nb_name = str(nb_room.get("name", nb_id))
+                nb_name = _strip_room_number_suffix(str(nb_room.get("name", nb_id)))
                 nb_arch = str(nb_room.get("archetype", "house")).lower()
                 facade = _pick_door_facade(True, nb_room, etype)
                 door_label, door_desc = rich_transition_copy(True, nb_name, nb_arch, etype)
@@ -1054,7 +1083,6 @@ def export_procedural_nwn2_module(
                 gb = grid_bldg_by_rid.get(nb_id)
                 if gb is not None:
                     half_g = (grid_size - 1) / 2.0
-                    # Scale cell pitch up slightly if dense so 20m buildings never clip
                     pitch = max(cell_m, 14.0) if grid_size <= 12 else cell_m
                     bx = round(ext_cx + (float(gb.get("col", 0)) - half_g) * pitch, 2)
                     by = round(ext_cy - (float(gb.get("row", 0)) - half_g) * pitch, 2)
@@ -1069,7 +1097,11 @@ def export_procedural_nwn2_module(
                 hx, hy, hz = facade["hx"], facade["hy"], facade["hz"]
                 door_x = round(bx + hx * math.cos(b_bearing) - hy * math.sin(b_bearing), 2)
                 door_y = round(by + hx * math.sin(b_bearing) + hy * math.cos(b_bearing), 2)
-                door_z = round(ext_z + hz, 2)
+
+                # Sample EXACT TRRN terrain ground height under BOTH building center & doorway
+                # so the porch & threshold sit 100% FLUSH on top of the grass (never buried!)
+                bldg_z = round(max(area_sample_z(bx, by), area_sample_z(door_x, door_y)) + 0.08, 2)
+                door_z = round(bldg_z + hz, 2)
 
                 nx = -math.cos(theta)
                 ny = -math.sin(theta)
@@ -1077,13 +1109,14 @@ def export_procedural_nwn2_module(
                 needed_from_door = max(5.0, (facade["radius"] + 2.5) - door_inward_dist)
                 arr_x = round(door_x + nx * needed_from_door, 2)
                 arr_y = round(door_y + ny * needed_from_door, 2)
+                arr_z = round(area_sample_z(arr_x, arr_y), 2)
 
                 if proto_plc is not None:
                     bldg = copy.deepcopy(proto_plc)
                     bldg.struct_id = 9
                     bldg.set_value("X", bx, GFF_FLOAT)
                     bldg.set_value("Y", by, GFF_FLOAT)
-                    bldg.set_value("Z", ext_z, GFF_FLOAT)
+                    bldg.set_value("Z", bldg_z, GFF_FLOAT)
                     bldg.set_value("Bearing", b_bearing, GFF_FLOAT)
                     bldg.set_value("TemplateResRef", facade["resref"][:16], GFF_CRESREF)
                     bldg.set_value("Appearance", int(facade["appearance"]), GFF_DWORD)
@@ -1103,7 +1136,7 @@ def export_procedural_nwn2_module(
                     brz.struct_id = 9
                     brz.set_value("X", br_x, GFF_FLOAT)
                     brz.set_value("Y", br_y, GFF_FLOAT)
-                    brz.set_value("Z", ext_z, GFF_FLOAT)
+                    brz.set_value("Z", round(area_sample_z(br_x, br_y), 2), GFF_FLOAT)
                     brz.set_value("Bearing", 0.0, GFF_FLOAT)
                     brz.set_value("TemplateResRef", "plc_mc_brazier01", GFF_CRESREF)
                     brz.set_value("Appearance", 1575, GFF_DWORD)
@@ -1124,7 +1157,7 @@ def export_procedural_nwn2_module(
                     awp = copy.deepcopy(proto_wp)
                     awp.set_value("XPosition", arr_x, GFF_FLOAT)
                     awp.set_value("YPosition", arr_y, GFF_FLOAT)
-                    awp.set_value("ZPosition", ext_z, GFF_FLOAT)
+                    awp.set_value("ZPosition", arr_z, GFF_FLOAT)
                     awp.set_value("Tag", arr_wp_tag, GFF_CEXOS_STRING)
                     awp.set_value("HasMapNote", 1, GFF_BYTE)
                     awp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, door_label)]), GFF_CEXOLOC_STRING)
@@ -1168,7 +1201,7 @@ def export_procedural_nwn2_module(
                     plc.struct_id = 9
                     plc.set_value("X", px, GFF_FLOAT)
                     plc.set_value("Y", py, GFF_FLOAT)
-                    plc.set_value("Z", ext_z, GFF_FLOAT)
+                    plc.set_value("Z", round(area_sample_z(px, py), 2), GFF_FLOAT)
                     plc.set_value("Bearing", round(math.atan2(ext_cy - py, ext_cx - px), 3), GFF_FLOAT)
                     plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
                     plc.set_value("Appearance", int(pdef["appearance"]), GFF_DWORD)
@@ -1245,15 +1278,46 @@ def export_procedural_nwn2_module(
             else:
                 dynamic_spawns.append((resref, rtag, count, spawn_rule))
 
-        # 7. Place Real Talking AI NPC (.DLG + .UTC + .GIT) in this room
-        npc = room.get("npc")
-        if isinstance(npc, dict) and npc.get("name"):
-            npc_resref = f"pr_npc_{idx + 1}"
+        # 7. Place Incremental Room Cast: Talking AI NPCs, Walking Waitresses/Guards & Real .UTM Vendors!
+        cast_list: List[Dict[str, Any]] = []
+        if isinstance(room.get("npcs"), list) and room["npcs"]:
+            cast_list = [n for n in room["npcs"] if isinstance(n, dict) and n.get("name")]
+        elif isinstance(room.get("npc"), dict) and room["npc"].get("name"):
+            cast_list = [room["npc"]]
+
+        for n_i, npc in enumerate(cast_list[:10]):
+            npc_resref = f"pr_n_{idx + 1}_{n_i + 1}"
+            npc_tag = npc_resref.upper()
+            role = str(npc.get("role", "quest_giver")).lower()
+            store_type = str(npc.get("storeType", "")).lower()
+            is_vendor = role == "vendor" or bool(store_type)
+            is_walker = role in ("waitress", "walker", "guard", "patron")
+            gender_val = 1 if (str(npc.get("gender", "")).lower() == "female" or role == "waitress") else 0
+
+            nx_pos, ny_pos = _next_actor_spot(2.5 + n_i * 1.4, 2.0 + n_i * 1.1)
+            nz_pos = round(area_sample_z(nx_pos, ny_pos), 2)
+
+            store_tag = ""
+            if is_vendor:
+                store_tag = f"PR_ST_{idx + 1}_{n_i + 1}"
+                st_struct = load_utm_store_struct(
+                    store_type or "sundries",
+                    store_tag,
+                    f"{npc['name']}'s Wares",
+                    nx_pos,
+                    ny_pos,
+                    nz_pos,
+                )
+                if st_struct is not None:
+                    area_stores.append(st_struct)
+                else:
+                    store_tag = ""
+
             dlg_tree = npc.get("dialogue") or build_default_dialogue_tree(
                 npc["name"], rname, str(plan.get("theme", "")), str(plan.get("faction", "")), str(plan.get("storyHooks", ""))
             )
             dlg_name = f"{npc_resref}.dlg"
-            (mod_dir / dlg_name).write_bytes(compile_dialogue_tree_to_dlg(dlg_tree))
+            (mod_dir / dlg_name).write_bytes(compile_dialogue_tree_to_dlg(dlg_tree, store_tag=store_tag))
             created_dlgs.append(dlg_name)
 
             try:
@@ -1268,9 +1332,10 @@ def export_procedural_nwn2_module(
                     "firstName": str(npc["name"]),
                     "lastName": "",
                     "resref": npc_resref,
-                    "tag": npc_resref.upper(),
+                    "tag": npc_tag,
                     "faction": int(npc.get("faction", 2)),
                     "conversation": npc_resref,
+                    "gender": gender_val,
                     "cr": 3.0,
                     "classLevel": 3,
                     "maxHp": 45,
@@ -1285,25 +1350,40 @@ def export_procedural_nwn2_module(
 
             npc_git = copy.deepcopy(npc_base.root)
             npc_git.struct_id = 4
-            nx_pos, ny_pos = _next_actor_spot(2.5, 2.0)
             npc_git.set_value("XPosition", nx_pos, GFF_FLOAT)
             npc_git.set_value("YPosition", ny_pos, GFF_FLOAT)
-            npc_git.set_value("ZPosition", 0.0, GFF_FLOAT)
+            npc_git.set_value("ZPosition", nz_pos, GFF_FLOAT)
             npc_git.set_value("XOrientation", 0.0, GFF_FLOAT)
             npc_git.set_value("YOrientation", 1.0, GFF_FLOAT)
             area_creatures.append(npc_git)
+
+            # For Walking Waitresses / Patrons / Guards, emit 3 native NWN2 ambient patrol waypoints
+            # (`WP_<TAG>_01..03`) so built-in nw_c2_default9 + nw_c2_default1 walks them around the room!
+            if is_walker and proto_wp is not None and len(floor_spots) >= 2:
+                for step_i in range(3):
+                    wx, wy = floor_spots[(floor_cursor + step_i) % len(floor_spots)]
+                    pwp = copy.deepcopy(proto_wp)
+                    pwp.set_value("XPosition", wx, GFF_FLOAT)
+                    pwp.set_value("YPosition", wy, GFF_FLOAT)
+                    pwp.set_value("ZPosition", round(area_sample_z(wx, wy), 2), GFF_FLOAT)
+                    pwp.set_value("Tag", f"WP_{npc_tag}_{step_i + 1:02d}", GFF_CEXOS_STRING)
+                    pwp.set_value("HasMapNote", 0, GFF_BYTE)
+                    pwp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
+                    area_wps.append(pwp)
 
             ai_profiles.append(
                 {
                     "id": npc_resref,
                     "name": npc["name"],
+                    "role": role,
+                    "storeTag": store_tag,
                     "dlgFile": dlg_name,
                     "utcFile": dest_npc.name,
                     "areaResRef": ares,
                     "roomId": rid,
                     "roomName": rname,
                     "faction": int(npc.get("faction", 2)),
-                    "behavior": str(npc.get("behavior", "quest_giver")),
+                    "behavior": role,
                     "personality": npc.get("personality", ""),
                     "speakingStyle": npc.get("speakingStyle", ""),
                     "dialogue": dlg_tree,
@@ -1318,6 +1398,8 @@ def export_procedural_nwn2_module(
         git.root.set_value("Placeable List", area_plcs, GFF_LIST)
         git.root.set_value("Door List", area_doors, GFF_LIST)
         git.root.set_value("Creature List", area_creatures, GFF_LIST)
+        if area_stores:
+            git.root.set_value("StoreList", area_stores, GFF_LIST)
         (mod_dir / f"{ares}.GIT").write_bytes(serialize_gff(git))
 
         total_wps += len(area_wps)
@@ -1543,3 +1625,76 @@ def delete_nwn2_module(nwn2_root: Path, backup_dir: Path, folder_name: str) -> D
         "archivedAs": zip_name,
         "modules": list_nwn2_modules(nwn2_root),
     }
+
+
+def populate_room_cast_with_lm_studio(
+    room: Dict[str, Any],
+    user_prompt: str,
+    theme: str,
+    ai_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Incrementally generate NPCs (walking waitresses, vendors, patrons, guards) via LM Studio."""
+    rname = _strip_room_number_suffix(str(room.get("name", "Tavern")))
+    rarch = str(room.get("archetype", "tavern"))
+    prompt = (
+        f"Generate an array of NWN2:EE NPCs to ADD incrementally to the room '{rname}' (archetype: {rarch}, theme: {theme}).\n"
+        f"DM Request: {user_prompt}\n"
+        "Return ONLY JSON: {\"npcs\": [{\"name\": \"Evocative Fantasy Name\", "
+        "\"role\": \"vendor\"|\"waitress\"|\"patron\"|\"guard\"|\"quest_giver\", "
+        "\"gender\": \"female\"|\"male\", "
+        "\"storeType\": \"\"|\"sundries\"|\"alchemy\"|\"weapons\"|\"armor\"|\"magic\"|\"scrolls\", "
+        "\"personality\": \"short description\", "
+        "\"greeting\": \"in-character opening line\"}]}"
+    )
+    text, err = call_lm_studio_chat(
+        base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+        model=str(ai_cfg.get("model", "")),
+        system_prompt="You are a Neverwinter Nights 2 Dungeon Master. Output ONLY valid JSON.",
+        user_prompt=prompt,
+        temperature=float(ai_cfg.get("temperature", 0.75)),
+        max_tokens=min(2048, int(ai_cfg.get("maxTokens", 2048))),
+        api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+        action_label=f"Populate Cast ({rname})",
+    )
+    parsed = _extract_json_block(text) if (text and not err) else None
+    raw_npcs = parsed.get("npcs") if isinstance(parsed, dict) and isinstance(parsed.get("npcs"), list) else None
+
+    if not raw_npcs:
+        # Clean deterministic fallback matching the user's request keywords
+        low = user_prompt.lower()
+        raw_npcs = []
+        if "waitress" in low or "server" in low or "barmaid" in low:
+            raw_npcs.append({"name": "Brynna the Barmaid", "role": "waitress", "gender": "female", "storeType": "", "personality": "Cheerful tavern server weaving between tables.", "greeting": "Ale or spiced mead, traveler? Fresh from the cellar!"})
+            raw_npcs.append({"name": "Talia Quickstep", "role": "waitress", "gender": "female", "storeType": "", "personality": "Sharp-eared waitress who hears every rumor in the room.", "greeting": "Careful where you sit — the regulars guard their favorite benches."})
+        if "vendor" in low or "merchant" in low or "barkeep" in low or "shop" in low or "blacksmith" in low:
+            st = "weapons" if ("weapon" in low or "smith" in low or "armory" in low) else "magic" if "magic" in low else "sundries"
+            raw_npcs.append({"name": "Garrick the Innkeep", "role": "vendor", "gender": "male", "storeType": st, "personality": "Jovial merchant with a keen eye for coin.", "greeting": "Welcome! Looking to buy supplies or trade a few curios?"})
+        if not raw_npcs:
+            raw_npcs.append({"name": "Maren of the Square", "role": "patron", "gender": "female", "storeType": "", "personality": "Local regular sharing tales of the district.", "greeting": "You look new to these streets. Keep your purse close."})
+
+    out_npcs: List[Dict[str, Any]] = []
+    for item in raw_npcs[:6]:
+        if not isinstance(item, dict) or not item.get("name"):
+            continue
+        nm = str(item["name"]).strip()[:40]
+        role = str(item.get("role", "patron")).lower()
+        st = str(item.get("storeType", "")).lower()
+        greet = str(item.get("greeting", f"Greetings from {rname}, traveler.")).strip()
+        out_npcs.append(
+            {
+                "name": nm,
+                "role": role,
+                "gender": str(item.get("gender", "female" if role == "waitress" else "male")).lower(),
+                "storeType": st,
+                "faction": 2,
+                "personality": str(item.get("personality", "")),
+                "dialogue": {
+                    "greeting": greet,
+                    "branches": [
+                        {"player": "Any news around here?", "npc": f"Things have been lively in {rname} lately. Keep your wits sharp.", "end": False},
+                        {"player": "Farewell.", "npc": "", "end": True},
+                    ],
+                },
+            }
+        )
+    return {"ok": True, "source": "lm_studio" if (parsed and not err) else "fallback", "npcs": out_npcs, "note": err or ""}

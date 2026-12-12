@@ -311,7 +311,7 @@ function applyGridToolAt(col, row) {
       const archObj = procState.archetypes.find((a) => a.id === arch);
       const bNum = (grid.buildings?.length || 0) + 1;
       const newRid = `room_g_${Date.now().toString().slice(-4)}`;
-      const bName = `${archObj ? archObj.name : arch} (Q${col + 1},${row + 1})`;
+      const bName = archObj ? archObj.name : arch;
       const wpos = cellToNwnWorld(col, row, grid.size, grid.cellMeters || 10.0);
       procState.plan.rooms.push({
         id: newRid,
@@ -738,6 +738,28 @@ function renderSelectedRoomInspector() {
     encEl.appendChild(span);
   });
 
+  // Incremental Room Cast pills (Walking Waitresses, Vendors, Patrons, Guards, Quest NPCs)
+  const castEl = pEl("procRoomCastList");
+  if (castEl) {
+    if (!Array.isArray(r.npcs)) {
+      r.npcs = r.npc && r.npc.name ? [{ ...r.npc, role: r.npc.role || "quest_giver" }] : [];
+    }
+    castEl.innerHTML = "";
+    r.npcs.forEach((n, idx) => {
+      const roleTag = n.role === "vendor" || n.storeType ? `Vendor: ${n.storeType || "sundries"}` : n.role === "waitress" ? "Walking Waitress" : n.role === "guard" ? "Patrolling Guard" : n.role === "patron" ? "Walking Patron" : "NPC";
+      const span = document.createElement("span");
+      span.className = "prop-pill";
+      span.innerHTML = `${escapeHtml(n.name)} <em style="opacity:0.8;">• ${roleTag}</em> <button type="button" class="pill-x" aria-label="Remove ${escapeHtml(n.name)}">✕</button>`;
+      span.querySelector("button").addEventListener("click", () => {
+        r.npcs.splice(idx, 1);
+        r.npc = r.npcs[0] || null;
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      });
+      castEl.appendChild(span);
+    });
+  }
+
   // NPC & Dialogue preview
   pEl("procNpcName").value = r.npc?.name || "";
   pEl("procNpcPersonality").value = r.npc?.personality || "";
@@ -1056,6 +1078,67 @@ function bindProceduralEvents() {
     r.props.push(pEl("procAddPlaceableSel").value);
     renderSelectedRoomInspector();
     syncPlanJsonView();
+  });
+
+  // Incremental Room Cast Quick-Add presets & AI Populate button
+  const CAST_PRESETS = {
+    waitress: { name: "Brynna the Barmaid", role: "waitress", gender: "female", storeType: "", personality: "Cheerful tavern waitress weaving between tables.", dialogue: { greeting: "Ale or spiced mead, traveler? Fresh from the cask!", branches: [{ player: "Heard any rumors tonight?", npc: "Plenty, if your coin is good. Folks whisper about trouble down by the docks.", end: false }, { player: "Nothing for now, thanks.", npc: "", end: true }] } },
+    tavern_vendor: { name: "Garrick the Innkeep", role: "vendor", gender: "male", storeType: "sundries", personality: "Warm-hearted tavernkeeper selling provisions, ale, and supplies.", dialogue: { greeting: "Welcome to my hearth! Need rations, torches, or a stiff drink?", branches: [{ player: "Tell me about this district.", npc: "Rough streets outside, warm fire inside. Stay sharp.", end: false }, { player: "Farewell.", npc: "", end: true }] } },
+    armory_vendor: { name: "Torin Ironhand", role: "vendor", gender: "male", storeType: "weapons", personality: "Master smith dealing in finely tempered steel.", dialogue: { greeting: "Looking for honest steel? My blades never chip.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    magic_vendor: { name: "Lyra Starweaver", role: "vendor", gender: "female", storeType: "magic", personality: "Arcane curio merchant with enchanted trinkets and potions.", dialogue: { greeting: "Step closer, seeker. Rare reagents and wards await.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    patron: { name: "Alden the Regular", role: "patron", gender: "male", storeType: "", personality: "Local patron wandering the room with a mug in hand.", dialogue: { greeting: "Cheers, friend! Best fire in the whole quarter.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    guard: { name: "Watchman Corvus", role: "guard", gender: "male", storeType: "", personality: "Vigilant guard patrolling the floor.", dialogue: { greeting: "Keep your weapons sheathed and we'll get along fine.", branches: [{ player: "Understood.", npc: "", end: true }] } },
+  };
+  document.querySelectorAll("[data-add-cast]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const r = getSelectedRoom();
+      if (!r) return;
+      if (!Array.isArray(r.npcs)) r.npcs = r.npc && r.npc.name ? [r.npc] : [];
+      const base = CAST_PRESETS[btn.dataset.addCast];
+      if (!base) return;
+      const copyNpc = JSON.parse(JSON.stringify(base));
+      const existingNames = new Set(r.npcs.map((x) => x.name));
+      if (existingNames.has(copyNpc.name)) {
+        const alts = ["Talia Quickstep", "Sera Hearthborn", "Maren Fairwind", "Joren Stone", "Kaelen Vance", "Orin Bright"];
+        copyNpc.name = alts.find((a) => !existingNames.has(a)) || `${copyNpc.name} the Younger`;
+      }
+      r.npcs.push(copyNpc);
+      if (!r.npc) r.npc = copyNpc;
+      renderSelectedRoomInspector();
+      syncPlanJsonView();
+      showToast(`Added ${copyNpc.name} to ${r.name}!`);
+    });
+  });
+
+  pEl("procPopulateCastBtn")?.addEventListener("click", async () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    const promptTxt = pEl("procPopulatePrompt").value.trim() || "Add 2 walking waitresses and a tavern vendor";
+    const btn = pEl("procPopulateCastBtn");
+    btn.disabled = true;
+    btn.textContent = "✦ Populating...";
+    try {
+      const res = await apiPost("/api/procedural/populate-room", {
+        room: r,
+        prompt: promptTxt,
+        theme: procState.plan?.theme || "",
+        aiConfig: collectAiConfig(),
+      });
+      if (!Array.isArray(r.npcs)) r.npcs = r.npc && r.npc.name ? [r.npc] : [];
+      for (const n of res.npcs || []) r.npcs.push(n);
+      if (!r.npc && r.npcs.length) r.npc = r.npcs[0];
+      pEl("procPopulatePrompt").value = "";
+      renderSelectedRoomInspector();
+      syncPlanJsonView();
+      await refreshAiConsole();
+      showToast(`Added ${(res.npcs || []).length} NPC(s) to ${r.name} (${res.source === "lm_studio" ? "LM Studio" : "Preset"})!`);
+    } catch (err) {
+      logClientAiError("Populate Cast", err);
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✦ AI Add to Cast";
+    }
   });
 
   pEl("procAddEncBtn")?.addEventListener("click", () => {
