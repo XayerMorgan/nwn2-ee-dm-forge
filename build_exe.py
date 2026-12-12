@@ -28,8 +28,10 @@ def ensure_icon() -> None:
 
 def main() -> None:
     ensure_icon()
+    import shutil
     import tempfile
     workpath = Path(tempfile.gettempdir()) / "nwn2_forge_build"
+    distpath = Path(tempfile.gettempdir()) / "nwn2_forge_dist"
     cmd = [
         sys.executable,
         "-m",
@@ -40,6 +42,8 @@ def main() -> None:
         "--windowed",
         "--workpath",
         str(workpath),
+        "--distpath",
+        str(distpath),
         "--name",
         "NWN2_EE_DM_Forge",
         "--icon",
@@ -50,11 +54,19 @@ def main() -> None:
     ]
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, cwd=str(TOOL_DIR), check=True)
-    exe = TOOL_DIR / "dist" / "NWN2_EE_DM_Forge.exe"
-    if exe.is_file():
-        print(f"\nSUCCESS! Built: {exe} ({exe.stat().st_size / (1024*1024):.1f} MB)")
-    else:
+    built_exe = distpath / "NWN2_EE_DM_Forge.exe"
+    if not built_exe.is_file():
         raise RuntimeError("Build finished but executable was not found.")
+
+    local_dist = TOOL_DIR / "dist"
+    local_dist.mkdir(parents=True, exist_ok=True)
+    final_exe = local_dist / "NWN2_EE_DM_Forge.exe"
+    try:
+        shutil.copy2(built_exe, final_exe)
+        print(f"\nSUCCESS! Built: {final_exe} ({final_exe.stat().st_size / (1024*1024):.1f} MB)")
+    except PermissionError:
+        print(f"\nSUCCESS! Built: {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
+        print(f"NOTE: Could not overwrite {final_exe} because it is currently open/locked. Close it to replace.")
 
 
 if __name__ == "__main__":
