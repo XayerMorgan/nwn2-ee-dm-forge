@@ -307,6 +307,15 @@ def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _safe_int(val: Any, default: int = 0) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        return int(float(val))
+    except Exception:
+        return default
+
+
 def _strip_room_number_suffix(name: str) -> str:
     """Remove distracting parenthetical numbers like '(2)' or '(Q4,5)' from narrative room names."""
     s = str(name or "").strip()
@@ -613,9 +622,9 @@ def generate_plan_with_lm_studio(
                     {
                         "name": str(e["name"])[:48],
                         "template": str(e.get("template") or (pool[-1] if aid == "boss_chamber" else pool[0])),
-                        "cr": max(1, min(25, int(e.get("cr", params.get("difficulty", 5))))),
-                        "count": max(1, min(6, int(e.get("count", 1)))),
-                        "role": str(e.get("role", "Enemy")),
+                        "cr": max(1, min(25, _safe_int(e.get("cr"), _safe_int(params.get("difficulty"), 5)))),
+                        "count": max(1, min(6, _safe_int(e.get("count"), 1))),
+                        "role": str(e.get("role") or "Enemy"),
                     }
                 )
 
@@ -625,9 +634,9 @@ def generate_plan_with_lm_studio(
                 loots.append(
                     {
                         "name": str(l["name"])[:48],
-                        "baseKey": str(l.get("baseKey", "longsword")),
-                        "enhancement": max(1, min(8, int(l.get("enhancement", 2)))),
-                        "value": max(100, int(l.get("value", 2500))),
+                        "baseKey": str(l.get("baseKey") or "longsword"),
+                        "enhancement": max(1, min(8, _safe_int(l.get("enhancement"), 2))),
+                        "value": max(100, _safe_int(l.get("value"), 2500)),
                     }
                 )
 
