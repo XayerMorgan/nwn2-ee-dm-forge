@@ -1367,7 +1367,26 @@ def delete_nwn2_module(nwn2_root: Path, backup_dir: Path, folder_name: str) -> D
             if fp.is_file():
                 zf.write(fp, fp.relative_to(target))
 
-    shutil.rmtree(target)
+    # Retry rmtree briefly to handle transient Windows/OneDrive folder sync locks
+    last_err: Optional[Exception] = None
+    for attempt in range(6):
+        try:
+            def _clear_ro(func, path, exc_info):
+                try:
+                    os.chmod(path, 0o777)
+                    func(path)
+                except Exception:
+                    pass
+            shutil.rmtree(target, onerror=_clear_ro)
+            if not target.exists():
+                last_err = None
+                break
+        except Exception as exc:
+            last_err = exc
+        time.sleep(0.4)
+    if target.exists():
+        raise OSError(f"Could not finish removing '{folder_name}' (Windows/OneDrive lock): {last_err}")
+
     return {
         "ok": True,
         "deleted": folder_name,
