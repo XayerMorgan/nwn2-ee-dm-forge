@@ -205,6 +205,39 @@ def parse_gff(data: bytes) -> GffFile:
     return GffFile(file_type=file_type, file_version=file_version, root=root)
 
 
+_NWN2_TEXT_MAP = str.maketrans({
+    "\u2018": "'",   # left single quotation mark
+    "\u2019": "'",   # right single quotation mark / curly apostrophe
+    "\u201a": "'",   # single low-9 quotation mark
+    "\u201b": "'",   # single high-reversed-9 quotation mark
+    "\u02bc": "'",   # modifier letter apostrophe
+    "\u2032": "'",   # prime
+    "\u0060": "'",   # backtick
+    "\u201c": '"',   # left double quotation mark
+    "\u201d": '"',   # right double quotation mark
+    "\u201e": '"',   # double low-9 quotation mark
+    "\u2033": '"',   # double prime
+    "\u00ab": '"',   # left guillemet
+    "\u00bb": '"',   # right guillemet
+    "\u2013": "-",   # en dash
+    "\u2014": " -- ", # em dash
+    "\u2015": " -- ", # horizontal bar
+    "\u2212": "-",   # minus sign
+    "\u2026": "...", # horizontal ellipsis
+    "\u2022": "*",   # bullet
+    "\u00a0": " ",   # non-breaking space
+    "\u2009": " ",   # thin space
+    "\u200b": "",    # zero-width space
+    "\ufeff": "",    # BOM
+})
+
+
+def sanitize_nwn2_text(text: Any) -> str:
+    """Convert Unicode smart punctuation (curly apostrophes/quotes, em-dashes, ellipses)
+    into clean NWN2-compatible ASCII so in-game dialogue & descriptions never render '?'."""
+    return str(text).translate(_NWN2_TEXT_MAP)
+
+
 def serialize_gff(gff: GffFile) -> bytes:
     structs_out: List[Tuple[int, int, int]] = []
     fields_out: List[Tuple[int, int, int]] = []
@@ -276,12 +309,12 @@ def serialize_gff(gff: GffFile) -> bytes:
             fdata_buf.extend(struct.pack("<d", float(val)))
         elif ft == GFF_CEXOS_STRING:
             doi = len(fdata_buf)
-            raw = str(val).encode("latin1", errors="replace")
+            raw = sanitize_nwn2_text(val).encode("latin1", errors="replace")
             fdata_buf.extend(struct.pack("<I", len(raw)))
             fdata_buf.extend(raw)
         elif ft == GFF_CRESREF:
             doi = len(fdata_buf)
-            raw = str(val).encode("latin1", errors="replace")[:32]
+            raw = sanitize_nwn2_text(val).encode("latin1", errors="replace")[:32]
             fdata_buf.append(len(raw))
             fdata_buf.extend(raw)
         elif ft == GFF_CEXOLOC_STRING:
@@ -289,7 +322,7 @@ def serialize_gff(gff: GffFile) -> bytes:
             loc: GffLocString = val
             sub_buf = bytearray()
             for lang_id, text in loc.substrings:
-                raw = text.encode("latin1", errors="replace")
+                raw = sanitize_nwn2_text(text).encode("latin1", errors="replace")
                 sub_buf.extend(struct.pack("<II", int(lang_id), len(raw)))
                 sub_buf.extend(raw)
             total_size = 8 + len(sub_buf)
