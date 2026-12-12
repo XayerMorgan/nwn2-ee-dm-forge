@@ -61,12 +61,15 @@ def main() -> None:
     local_dist = TOOL_DIR / "dist"
     local_dist.mkdir(parents=True, exist_ok=True)
     final_exe = local_dist / "NWN2_EE_DM_Forge.exe"
-    try:
-        shutil.copy2(built_exe, final_exe)
-        print(f"\nSUCCESS! Built: {final_exe} ({final_exe.stat().st_size / (1024*1024):.1f} MB)")
-    except PermissionError:
-        print(f"\nSUCCESS! Built: {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
-        print(f"NOTE: Could not overwrite {final_exe} because it is currently open/locked. Close it to replace.")
+
+    # Ensure no running instance locks dist\NWN2_EE_DM_Forge.exe
+    subprocess.run(["taskkill", "/F", "/IM", "NWN2_EE_DM_Forge.exe"], capture_output=True)
+
+    shutil.copy2(built_exe, final_exe)
+    # Clean up temporary staging folders so only ONE canonical .exe exists
+    shutil.rmtree(distpath, ignore_errors=True)
+    shutil.rmtree(workpath, ignore_errors=True)
+    print(f"\nSUCCESS! Canonical EXE ready at: {final_exe} ({final_exe.stat().st_size / (1024*1024):.1f} MB)")
 
 
 if __name__ == "__main__":
