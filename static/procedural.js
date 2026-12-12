@@ -611,19 +611,48 @@ let _aiConnected = false;
 
 function updateAiCapabilityNotice() {
   const box = pEl("procAiCapabilityNotice");
-  if (!box) return;
   const useAi = Boolean(pEl("procUseAi")?.checked);
   const model = pEl("procLmModel")?.value || "loaded model";
+
+  // Sync compact telemetry pills across Header, Home Launcher, and Procedural Studio
+  const dot = pEl("headerAiDot");
+  const homeAi = pEl("homeAiStatusVal");
+  const studioAi = pEl("procStudioAiSummary");
+  if (_aiConnected && useAi) {
+    if (dot) { dot.className = "status-dot online"; dot.title = `LM Studio Online (${model})`; }
+    if (homeAi) { homeAi.textContent = `Online (${model})`; homeAi.className = "tel-val ok"; }
+    if (studioAi) { studioAi.textContent = `AI: Online (${model})`; studioAi.className = "tag-safe"; }
+  } else if (!useAi) {
+    if (dot) { dot.className = "status-dot offline"; dot.title = "Offline Deterministic Mode"; }
+    if (homeAi) { homeAi.textContent = "Offline Mode"; homeAi.className = "tel-val"; }
+    if (studioAi) { studioAi.textContent = "AI: Offline Deterministic"; studioAi.className = "tag-gold"; }
+  } else {
+    if (dot) { dot.className = "status-dot offline"; dot.title = "LM Studio Not Connected"; }
+    if (homeAi) { homeAi.textContent = "Not Connected"; homeAi.className = "tel-val warn"; }
+    if (studioAi) { studioAi.textContent = "AI: Not Connected"; studioAi.className = "tag-warn"; }
+  }
+
+  if (!box) return;
   if (_aiConnected && useAi) {
     box.classList.add("connected");
     box.innerHTML = `<span><strong>✓ AI Connected (${escapeHtml(model)}):</strong> Full AI Story Writing, Story-to-Factions Parsing, AI Room Cast Prompting, and AI Dialogue Generation are active.</span>`;
   } else if (!useAi) {
     box.classList.remove("connected");
-    box.innerHTML = `<span><strong>⚙ Offline Deterministic Mode (No AI):</strong> Character Forge, Item Crafter, Creature Tuner, 2D Dungeon Map Painter, Progressive Dungeon Generator, Real Indoor Shells, Vendors &amp; Factions all work 100% offline. Enable <strong>Use AI</strong> + connect <strong>LM Studio</strong> (or any OpenAI-compatible API + Key) to unlock custom AI Story Writing &amp; Dialogue.</span>`;
+    box.innerHTML = `<span><strong>⚙ Offline Deterministic Mode (No AI):</strong> Character Forge, Item Crafter, Creature Tuner, 2D Dungeon Map Painter, Progressive Dungeon Generator, Real Indoor Shells, Vendors &amp; Factions all work 100% offline. Enable <strong>AI Generation</strong> + connect <strong>LM Studio</strong> (or any OpenAI-compatible API + Key) to unlock custom AI Story Writing &amp; Dialogue.</span>`;
   } else {
     box.classList.remove("connected");
-    box.innerHTML = `<span><strong>⚡ AI Backend Not Connected Yet:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require a running <strong>LM Studio</strong> server (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Use AI</strong> for 100% offline Deterministic Dungeon Generation.</span>`;
+    box.innerHTML = `<span><strong>⚡ AI Backend Not Connected Yet:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require a running <strong>LM Studio</strong> server (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Enable AI Generation</strong> for 100% offline Deterministic Dungeon Generation.</span>`;
   }
+}
+
+function updateMicSummaryDisplays() {
+  const sel = pEl("procMicDeviceSel");
+  const name = sel?.selectedOptions?.[0]?.textContent || "Default Mic";
+  const shortName = name.length > 26 ? `${name.slice(0, 24)}…` : name;
+  const homeMic = pEl("homeMicStatusVal");
+  const studioMic = pEl("procStudioMicSummary");
+  if (homeMic) homeMic.textContent = shortName;
+  if (studioMic) studioMic.textContent = `🎙 Mic: ${shortName}`;
 }
 
 let _activeMicBtn = null;
@@ -649,8 +678,10 @@ async function loadVoiceMicrophones() {
     if (saved !== null && [...sel.options].some((o) => o.value === saved)) {
       sel.value = saved;
     }
+    updateMicSummaryDisplays();
   } catch (_) {}
 }
+window.loadVoiceMicrophones = loadVoiceMicrophones;
 
 async function stopVoiceDictation() {
   if (_voicePollTimer) {
@@ -1469,7 +1500,13 @@ function bindProceduralEvents() {
   });
   pEl("procMicDeviceSel")?.addEventListener("change", (e) => {
     try { localStorage.setItem("dmForgeMicDeviceId", e.target.value); } catch (_) {}
+    updateMicSummaryDisplays();
   });
+  pEl("refreshMicsBtn")?.addEventListener("click", async () => {
+    await loadVoiceMicrophones();
+    showToast("🎙 Refreshed Windows microphone list.");
+  });
+  loadVoiceMicrophones();
   pEl("procUseAi")?.addEventListener("change", updateAiCapabilityNotice);
   pEl("procLmModel")?.addEventListener("change", updateAiCapabilityNotice);
   updateAiCapabilityNotice();

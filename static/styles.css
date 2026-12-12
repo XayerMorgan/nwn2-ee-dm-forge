@@ -76,7 +76,7 @@ code {
 /* Header Banner */
 .forge-header {
   position: relative;
-  min-height: 92px;
+  min-height: 74px;
   background-image: url("assets/header-bg.jpg");
   background-size: cover;
   background-position: center 40%;
@@ -90,9 +90,9 @@ code {
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(13, 12, 17, 0.92) 0%,
-    rgba(13, 12, 17, 0.72) 55%,
-    rgba(13, 12, 17, 0.88) 100%
+    rgba(13, 12, 17, 0.94) 0%,
+    rgba(13, 12, 17, 0.78) 55%,
+    rgba(13, 12, 17, 0.92) 100%
   );
 }
 
@@ -101,28 +101,32 @@ code {
   max-width: 1640px;
   margin: 0 auto;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 14px;
-  padding: 14px 24px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(217, 174, 95, 0.22);
+  gap: 14px;
+  cursor: pointer;
+}
+
+.brand:hover .crest-frame {
+  box-shadow: 0 0 22px rgba(242, 207, 132, 0.52);
 }
 
 .crest-frame {
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   padding: 2px;
   background: linear-gradient(135deg, var(--gold-bright), var(--gold-dim));
   box-shadow: 0 0 18px rgba(217, 174, 95, 0.3);
   flex-shrink: 0;
+  transition: box-shadow 0.2s ease;
 }
 
 .crest-img {
@@ -172,7 +176,385 @@ code {
   color: var(--text-muted);
 }
 
-/* Suite Navigation — Spacious D&D Medallion Command Bar */
+/* Compact Context Header Controls */
+.header-context-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lcars-home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(135deg, rgba(217, 174, 95, 0.26), rgba(143, 29, 36, 0.24));
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 0 14px rgba(217, 174, 95, 0.2);
+}
+
+.lcars-home-btn:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(242, 207, 132, 0.36), rgba(143, 29, 36, 0.34));
+  box-shadow: 0 0 20px rgba(242, 207, 132, 0.35);
+}
+
+.active-module-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 174, 95, 0.38);
+  background: rgba(20, 18, 28, 0.9);
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+.active-module-pill img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--gold);
+}
+
+.header-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 6px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 174, 95, 0.28);
+  background: rgba(21, 19, 28, 0.86);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.header-util-btn:hover {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: rgba(34, 28, 44, 0.94);
+}
+
+.util-mini-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(217, 174, 95, 0.55);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.status-dot.online { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.status-dot.offline { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.6); }
+
+/* LCARS × Game of Thrones 3D Tile Starting Page */
+.got-lcars-home {
+  height: 100%;
+  overflow-y: auto;
+  padding: 26px 32px 44px;
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(217, 174, 95, 0.13) 0%, transparent 52%),
+    radial-gradient(ellipse at 85% 12%, rgba(45, 212, 191, 0.08) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 100%, rgba(143, 29, 36, 0.12) 0%, transparent 55%),
+    linear-gradient(180deg, #0d0c12 0%, #12101a 100%);
+}
+
+.got-lcars-hero {
+  max-width: 1460px;
+  margin: 0 auto 26px;
+  border-radius: 18px;
+  border: 1px solid rgba(217, 174, 95, 0.34);
+  background: linear-gradient(155deg, rgba(24, 21, 34, 0.94), rgba(14, 12, 20, 0.96));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 236, 190, 0.14);
+  overflow: hidden;
+}
+
+.got-lcars-elbow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, rgba(217, 174, 95, 0.22), rgba(143, 29, 36, 0.18) 45%, rgba(45, 212, 191, 0.16));
+  border-bottom: 1px solid rgba(217, 174, 95, 0.25);
+}
+
+.elbow-cap {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #131018;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+
+.elbow-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold), rgba(217, 174, 95, 0.15) 60%, rgba(45, 212, 191, 0.55));
+}
+
+.elbow-chip {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #99f6e4;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(15, 36, 38, 0.7);
+}
+
+.got-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 24px 22px;
+  flex-wrap: wrap;
+}
+
+.got-hero-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+
+.got-hero-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.75);
+}
+
+.got-hero-sub {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  max-width: 760px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.got-telemetry-stack {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.got-telemetry-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 14px;
+  min-width: 128px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 174, 95, 0.24);
+  background: rgba(12, 11, 18, 0.75);
+}
+
+.tel-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+}
+
+.tel-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}
+.tel-val.ok { color: #86efac; }
+.tel-val.warn { color: #fcd34d; }
+
+/* 3D-Esque Valyrian Obsidian × LCARS Tile Grid */
+.got-tile-grid {
+  max-width: 1460px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 20px;
+  perspective: 1200px;
+}
+
+.got-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 22px 34px 26px;
+  min-height: 158px;
+  border-radius: 16px;
+  border: 1px solid rgba(217, 174, 95, 0.34);
+  background:
+    radial-gradient(circle at 18% 20%, rgba(217, 174, 95, 0.12), transparent 55%),
+    linear-gradient(155deg, #1d1928 0%, #13111c 58%, #0e0c14 100%);
+  text-align: left;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 238, 198, 0.18),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.got-tile:hover,
+.got-tile:focus-visible {
+  transform: translateY(-6px) rotateX(2.5deg) rotateY(-1.5deg) scale(1.015);
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 24px 44px rgba(0, 0, 0, 0.78),
+    0 0 28px rgba(217, 174, 95, 0.28),
+    inset 0 1px 0 rgba(255, 245, 214, 0.32);
+}
+
+.got-tile-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
+}
+
+.got-tile.accent-amber .got-tile-rail { background: linear-gradient(180deg, #fbbf24, #b45309); }
+.got-tile.accent-crimson .got-tile-rail { background: linear-gradient(180deg, #f87171, #991b1b); }
+.got-tile.accent-teal .got-tile-rail { background: linear-gradient(180deg, #2dd4bf, #0f766e); }
+.got-tile.accent-steel .got-tile-rail { background: linear-gradient(180deg, #94a3b8, #475569); }
+.got-tile.accent-sapphire .got-tile-rail { background: linear-gradient(180deg, #60a5fa, #1d4ed8); }
+.got-tile.accent-emerald .got-tile-rail { background: linear-gradient(180deg, #4ade80, #15803d); }
+
+.got-tile-num {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: rgba(217, 174, 95, 0.14);
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+.got-tile-medallion {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold-dim) 55%, #5b431c);
+  box-shadow: 0 0 22px rgba(217, 174, 95, 0.34), 0 8px 20px rgba(0, 0, 0, 0.72);
+  flex-shrink: 0;
+  transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.got-tile:hover .got-tile-medallion {
+  transform: scale(1.07);
+  box-shadow: 0 0 30px rgba(242, 207, 132, 0.56), 0 10px 24px rgba(0, 0, 0, 0.8);
+}
+
+.got-tile-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.got-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.got-tile-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--gold);
+}
+
+.got-tile-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+
+.got-tile-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.got-tile-enter {
+  position: absolute;
+  right: 18px;
+  bottom: 12px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(242, 207, 132, 0.75);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.got-tile:hover .got-tile-enter {
+  color: var(--gold-bright);
+  transform: translateX(4px);
+}
+
+.settings-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(217, 174, 95, 0.34);
+  background: linear-gradient(155deg, rgba(24, 21, 34, 0.94), rgba(14, 12, 20, 0.96));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+/* Legacy Suite Nav (kept safe if referenced) */
 .suite-nav {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

@@ -233,30 +233,91 @@ async function initItemCrafter() {
   }
 }
 
+const MODULE_META = {
+  "home-launcher": { label: "Main Menu", icon: "assets/crest.jpg" },
+  "character-forge": { label: "Character Forge", icon: "assets/nav_character_forge.jpg" },
+  "item-crafter": { label: "Item Crafter", icon: "assets/nav_item_crafter.jpg" },
+  "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
+  "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
+  "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
+};
+
+function switchForgeModule(mod) {
+  const target = MODULE_META[mod] ? mod : "home-launcher";
+  const stages = {
+    "home-launcher": cEl("homeLauncherStage"),
+    "character-forge": cEl("characterForgeStage"),
+    "item-crafter": cEl("itemCrafterStage"),
+    "creature-tuner": cEl("creatureTunerStage"),
+    "procedural-studio": cEl("proceduralStudioStage"),
+    "settings": cEl("settingsStage"),
+  };
+  for (const [key, node] of Object.entries(stages)) {
+    if (node) node.classList.toggle("hidden", key !== target);
+  }
+
+  // Context-appropriate sidebar: Character Vault ONLY appears inside Character Forge!
+  const vaultSidebar = cEl("vaultSidebar");
+  if (vaultSidebar) {
+    vaultSidebar.classList.toggle("hidden", target !== "character-forge");
+  }
+
+  // Compact header context controls (hide Back button & Active pill on Home Launcher)
+  const isHome = target === "home-launcher";
+  cEl("backToHomeBtn")?.classList.toggle("hidden", isHome);
+  const badge = cEl("activeModuleBadge");
+  if (badge) {
+    badge.classList.toggle("hidden", isHome);
+    const meta = MODULE_META[target];
+    if (meta) {
+      const lbl = cEl("activeModuleLabel");
+      const ico = cEl("activeModuleIcon");
+      if (lbl) lbl.textContent = meta.label;
+      if (ico) ico.src = meta.icon;
+    }
+  }
+
+  if (target === "item-crafter") initItemCrafter();
+  if (target === "creature-tuner" && typeof window.initCreatureTuner === "function") {
+    window.initCreatureTuner();
+  }
+  if (target === "procedural-studio" && typeof window.initProceduralStudio === "function") {
+    window.initProceduralStudio();
+  }
+  if (target === "settings" && typeof window.loadVoiceMicrophones === "function") {
+    window.loadVoiceMicrophones();
+  }
+}
+window.switchForgeModule = switchForgeModule;
+
 function bindCrafterEvents() {
-  // Module switching (Character Forge <-> Item Crafter <-> Creature Tuner <-> Procedural Studio)
-  document.querySelectorAll(".suite-pill[data-module]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const mod = btn.dataset.module;
-      document.querySelectorAll(".suite-pill[data-module]").forEach((b) => {
-      const isAct = b === btn;
-      b.classList.toggle("active", isAct);
-      if (isAct) b.setAttribute("aria-current", "page");
-      else b.removeAttribute("aria-current");
-    });
-      cEl("characterForgeStage").classList.toggle("hidden", mod !== "character-forge");
-      cEl("itemCrafterStage").classList.toggle("hidden", mod !== "item-crafter");
-      cEl("creatureTunerStage").classList.toggle("hidden", mod !== "creature-tuner");
-      cEl("proceduralStudioStage").classList.toggle("hidden", mod !== "procedural-studio");
-      if (mod === "item-crafter") initItemCrafter();
-      if (mod === "creature-tuner" && typeof window.initCreatureTuner === "function") {
-        window.initCreatureTuner();
-      }
-      if (mod === "procedural-studio" && typeof window.initProceduralStudio === "function") {
-        window.initProceduralStudio();
-      }
-    });
+  // Delegated navigation for Home Launcher 3D tiles, Back to Main Menu, Settings & shortcuts
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-module]");
+    if (trigger) {
+      switchForgeModule(trigger.dataset.module);
+    }
   });
+
+  // Brand crest click / Enter returns to Main Menu
+  const brandHome = cEl("brandHomeTrigger");
+  if (brandHome) {
+    brandHome.addEventListener("click", () => switchForgeModule("home-launcher"));
+    brandHome.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        switchForgeModule("home-launcher");
+      }
+    });
+  }
+
+  // Help tile on Home Launcher opens Mode Help manual
+  cEl("openHelpTileBtn")?.addEventListener("click", () => {
+    window.open("/help.html", "NWN2ModeHelp", "width=1100,height=860,resizable=yes,scrollbars=yes");
+  });
+
+  // Start on the LCARS × Game of Thrones Home Launcher
+  switchForgeModule("home-launcher");
 
   cEl("crafterBaseSelect")?.addEventListener("change", (e) => {
     crafterState.spec.baseKey = e.target.value;

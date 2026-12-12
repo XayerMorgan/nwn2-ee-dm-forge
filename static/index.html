@@ -11,75 +11,37 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="app-shell">
-    <!-- Top Forge Header -->
+    <!-- Top Forge Header (Sleek, Uncluttered Context Bar) -->
     <header class="forge-header">
       <div class="header-overlay"></div>
       <div class="header-content">
-        <div class="brand">
+        <div class="brand" id="brandHomeTrigger" role="button" tabindex="0" title="Return to Main Menu">
           <div class="crest-frame">
-            <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
+            <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.2.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.3.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
         </div>
 
-        <nav class="suite-nav" aria-label="DM Forge Modules">
-          <button type="button" class="suite-pill active" data-module="character-forge" aria-current="page">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_character_forge.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Character Forge</span>
-              <span class="suite-pill-sub">Heroes, Respec &amp; 3D</span>
-            </span>
+        <nav class="header-context-nav" aria-label="Header Navigation">
+          <button type="button" id="backToHomeBtn" class="lcars-home-btn hidden" data-module="home-launcher" title="Return to Main Command Deck">
+            <span aria-hidden="true">◂</span> Main Menu
           </button>
-          <button type="button" class="suite-pill" data-module="item-crafter">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_item_crafter.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Item Crafter</span>
-              <span class="suite-pill-sub">Enchanted Arms &amp; Loot</span>
-            </span>
+          <div id="activeModuleBadge" class="active-module-pill hidden" aria-live="polite">
+            <img id="activeModuleIcon" src="assets/nav_character_forge.jpg" alt="" width="24" height="24" />
+            <span id="activeModuleLabel">Character Forge</span>
+          </div>
+          <button type="button" id="headerSettingsBtn" class="header-util-btn" data-module="settings" title="AI Backend (LM Studio) & Microphone Settings">
+            <img src="assets/nav_settings.jpg" alt="" class="util-mini-icon" width="22" height="22" />
+            <span>AI &amp; Mic Settings</span>
+            <span id="headerAiDot" class="status-dot offline" title="LM Studio status"></span>
           </button>
-          <button type="button" class="suite-pill" data-module="creature-tuner">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_creature_tuner.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Creature Tuner</span>
-              <span class="suite-pill-sub">Bestiary &amp; NPC Tuning</span>
-            </span>
-          </button>
-          <button type="button" class="suite-pill" data-module="procedural-studio">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_procedural_studio.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Procedural Studio</span>
-              <span class="suite-pill-sub">AI Dungeon &amp; 2D Map</span>
-            </span>
-          </button>
-          <button type="button" id="openGuideHeaderBtn" class="suite-pill guide-pill" aria-label="Visual Race Guide (opens in new window)" title="Pop out Visual Race, Hair, Wings & Tint Compendium">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_race_guide.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Race Guide <span class="suite-ext" aria-hidden="true">↗</span></span>
-              <span class="suite-pill-sub">Faces, Hair &amp; Tints</span>
-            </span>
-          </button>
-          <button type="button" id="openHelpHeaderBtn" class="suite-pill guide-pill" aria-label="Mode Help (opens in new window)" title="Open Mode Help (Local, DM, Server, Saves, AI & Offline)">
-            <span class="suite-medallion" aria-hidden="true">
-              <img src="assets/nav_mode_help.jpg" alt="" width="48" height="48" />
-            </span>
-            <span class="suite-pill-copy">
-              <span class="suite-pill-title">Mode Help <span class="suite-ext" aria-hidden="true">↗</span></span>
-              <span class="suite-pill-sub">Grimoire Field Guide</span>
-            </span>
+          <button type="button" id="openHelpHeaderBtn" class="header-util-btn" aria-label="Mode Help (opens in new window)" title="Open Mode Help & Field Guide">
+            <img src="assets/nav_mode_help.jpg" alt="" class="util-mini-icon" width="22" height="22" />
+            <span>Help ↗</span>
           </button>
         </nav>
       </div>
@@ -87,8 +49,8 @@
 
     <!-- Main Workspace -->
     <div class="workspace">
-      <!-- Left Sidebar: Vault Browser -->
-      <aside class="vault-sidebar">
+      <!-- Left Sidebar: Vault Browser (Context-Aware: ONLY visible in Character Forge!) -->
+      <aside id="vaultSidebar" class="vault-sidebar hidden">
         <div class="sidebar-top">
           <h2 class="section-heading">Character Vaults</h2>
           <div style="display:flex; gap:5px;">
@@ -116,8 +78,133 @@
 
       <!-- Right Editor Area -->
       <main id="main-content" class="editor-stage" tabindex="-1">
+        <!-- HOME LAUNCHER: LCARS × GAME OF THRONES 3D TILE COMMAND DECK -->
+        <div id="homeLauncherStage" class="module-stage">
+          <div class="got-lcars-home">
+            <div class="got-lcars-hero">
+              <div class="got-lcars-elbow" aria-hidden="true">
+                <span class="elbow-cap">LCARS // FORGE</span>
+                <span class="elbow-bar"></span>
+                <span class="elbow-chip">SWORD COAST</span>
+              </div>
+              <div class="got-hero-row">
+                <div>
+                  <div class="got-hero-kicker">DUNGEON MASTER COMMAND DECK • SELECT YOUR DOMAIN</div>
+                  <h2 class="got-hero-title">Forge Heroes, Artifacts &amp; Living Realms</h2>
+                  <p class="got-hero-sub">100% local execution for Neverwinter Nights 2: Enhanced Edition. Every workspace adapts to your task — Character Vaults appear only when forging heroes, and AI &amp; Audio hardware live cleanly in Settings.</p>
+                </div>
+                <div class="got-telemetry-stack">
+                  <div class="got-telemetry-chip"><span class="tel-lbl">CORE ENGINE</span><span class="tel-val ok">100% OFFLINE</span></div>
+                  <div class="got-telemetry-chip"><span class="tel-lbl">AI BACKEND</span><span id="homeAiStatusVal" class="tel-val warn">Not Tested</span></div>
+                  <div class="got-telemetry-chip"><span class="tel-lbl">VOICE MIC</span><span id="homeMicStatusVal" class="tel-val">Default Mic</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="got-tile-grid" role="navigation" aria-label="DM Forge Main Capabilities">
+              <button type="button" class="got-tile accent-gold" data-module="character-forge">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">01</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_character_forge.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">VAULT GRIMOIRE</div>
+                  <h3 class="got-tile-title">Character Forge</h3>
+                  <p class="got-tile-desc">Edit Local, DM, Server &amp; Saved Game heroes. Levels, Gold, Attributes, Full Class Respec, Voices, Inventory &amp; Live 3D Model.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">ENTER FORGE →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-amber" data-module="item-crafter">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">02</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_item_crafter.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">ARCANE ANVIL</div>
+                  <h3 class="got-tile-title">Item Crafter</h3>
+                  <p class="got-tile-desc">Craft custom enchanted weapons, armor, rings &amp; wondrous gear with live 3D inspection and 1-click injection into any hero's inventory.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN ANVIL →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-crimson" data-module="creature-tuner">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">03</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_creature_tuner.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">MONSTER BESTIARY</div>
+                  <h3 class="got-tile-title">Creature Tuner</h3>
+                  <p class="got-tile-desc">Tune boss hit points, Challenge Rating, abilities, factions, and custom <code>.utc</code> blueprints with live 3D creature preview.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN BESTIARY →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-teal" data-module="procedural-studio">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">04</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_procedural_studio.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">4-STAGE LCARS STUDIO</div>
+                  <h3 class="got-tile-title">Procedural Studio</h3>
+                  <p class="got-tile-desc">Generate playable multi-area NWN2:EE dungeons with LM Studio or offline templates, 2D quadrant painter, real interiors, vendors &amp; factions.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">FORGE REALMS →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-steel" data-module="settings">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">05</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_settings.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">SYSTEM &amp; HARDWARE</div>
+                  <h3 class="got-tile-title">AI &amp; Audio Settings</h3>
+                  <p class="got-tile-desc">Configure your LM Studio endpoint, loaded open-weights models, API keys, transaction logs, and Windows Push-to-Talk microphone.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">CONFIGURE →</span>
+              </button>
+
+              <button type="button" id="openGuideHeaderBtn" class="got-tile accent-sapphire">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">06</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_race_guide.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">VISUAL COMPENDIUM ↗</div>
+                  <h3 class="got-tile-title">Visual Race Guide</h3>
+                  <p class="got-tile-desc">Pop-out illustrated reference plates for Forgotten Realms races, head models, hairstyles, facial hair, wings, tails &amp; skin tints.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">POP OUT GUIDE ↗</span>
+              </button>
+
+              <button type="button" id="openHelpTileBtn" class="got-tile accent-emerald">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">07</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_mode_help.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">GRIMOIRE MANUAL ↗</div>
+                  <h3 class="got-tile-title">Mode Help &amp; Field Guide</h3>
+                  <p class="got-tile-desc">Complete walkthrough of Local, DM, Server &amp; Save modes, Image-to-Map prompts, Push-to-Talk dictation, and Offline vs. AI features.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN MANUAL ↗</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- MODULE 1: CHARACTER FORGE -->
-        <div id="characterForgeStage" class="module-stage">
+        <div id="characterForgeStage" class="module-stage hidden">
         <!-- Empty State -->
         <div id="noSelectionPanel" class="empty-stage">
           <div class="empty-card">
@@ -945,51 +1032,27 @@
           <div class="crafter-scroll">
             <div class="lcars-shell">
 
-              <!-- TOP UNIFIED AI COMMAND DECK (LM Studio + Live Progress + Collapsible Log Drawer) -->
-              <section class="lcars-ai-deck" aria-label="AI Command Deck">
+              <!-- COMPACT PROCEDURAL TELEMETRY & LIVE PROGRESS STRIP (Full AI & Mic Config lives in Settings!) -->
+              <section class="lcars-ai-deck" aria-label="Dungeon Forge Status">
                 <div class="lcars-deck-head">
                   <div class="lcars-deck-title">
-                    <span>◈ AI COMMAND DECK • LM STUDIO</span>
-                    <span id="procLmStatus" class="tag-gold">Not Tested</span>
+                    <span>◈ DUNGEON FORGE TELEMETRY</span>
+                    <span id="procStudioAiSummary" class="tag-gold">AI: Not Tested</span>
+                    <span id="procStudioMicSummary" class="tag-gold" style="border-color:rgba(217,174,95,0.35);">🎙 Mic: Default</span>
                   </div>
                   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="procUseAi" checked /> Use AI</label>
-                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--text-dim);">
-                      <span title="Select Microphone for Push-to-Talk">🎙 Mic:</span>
-                      <select id="procMicDeviceSel" class="forge-input" aria-label="Push-to-Talk Microphone Device" style="padding:4px 8px; font-size:12px; max-width:210px;">
-                        <option value="-1">Windows Default Microphone</option>
-                      </select>
-                    </label>
+                    <button type="button" class="pill-btn" data-module="settings" style="border-color:var(--lcars-teal); color:#b2f5ea;">⚙ AI &amp; Mic Settings</button>
                     <button id="procNewBlankBtn" class="btn-secondary" type="button" style="padding:5px 12px; font-size:12px;">✦ New Blank</button>
                     <button id="procLoadSampleBtn" class="pill-btn" type="button" style="font-size:12px;">Load Sample</button>
                   </div>
                 </div>
 
-                <div class="proc-lm-bar">
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" aria-label="LM Studio OpenAI-compatible API Base URL" />
-                    <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">LAN .152</button>
-                    <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
-                    <button type="button" id="procTestLmBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">Test &amp; Models</button>
-                  </div>
-                  <select id="procLmModel" class="forge-input" aria-label="LM Studio Model Selection"><option value="">Auto / Loaded Model</option></select>
-                  <div style="display:flex; gap:8px;">
-                    <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" aria-label="AI Temperature" title="Temperature" style="width:78px;" />
-                    <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="4096" class="forge-input" aria-label="AI Max Tokens" title="Max Tokens" style="width:92px;" />
-                  </div>
-                </div>
-
-                <!-- AI Requirement & Offline Capability Guardrail -->
-                <div id="procAiCapabilityNotice" class="ai-guard-banner">
-                  <span><strong>⚡ AI Backend Notice:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require <strong>LM Studio</strong> (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Use AI</strong> to use the 100% offline Deterministic Dungeon &amp; 2D Map Forge.</span>
-                </div>
-
                 <!-- Live Step Progress Bar -->
-                <div id="procAiProgressBanner" class="ai-progress-banner" role="status" aria-live="polite" style="margin:10px 0 0 0;">
+                <div id="procAiProgressBanner" class="ai-progress-banner" role="status" aria-live="polite" style="margin:6px 0 0 0;">
                   <div class="ai-progress-top">
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                       <span id="procAiStepBadge" class="tag-gold">Idle</span>
-                      <strong id="procAiStepText" style="color:var(--text-main); font-size:13px;">Step 1: Connect LM Studio above, then write or paste your dungeon story below.</strong>
+                      <strong id="procAiStepText" style="color:var(--text-main); font-size:13px;">Step 1: Write or dictate your dungeon story below — or click AI &amp; Mic Settings to connect LM Studio.</strong>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
                       <span id="procAiElapsed" style="font-family:Consolas,monospace; font-size:12px; color:var(--gold-bright);">0.0s</span>
@@ -1000,31 +1063,6 @@
                     <div id="procAiProgressFill" class="ai-progress-fill" style="width:0%;"></div>
                   </div>
                 </div>
-
-                <!-- Collapsible AI Transaction & Diagnostics Log RIGHT AT THE TOP -->
-                <details id="procAiLogDrawer" class="lcars-log-drawer">
-                  <summary>
-                    <span>▸ AI Transaction Log &amp; Advanced Controls (Click to expand)</span>
-                    <span style="display:inline-flex; gap:8px; align-items:center;">
-                      <span id="procLastTpsBadge" class="tag-gold">— tok/s</span>
-                    </span>
-                  </summary>
-                  <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <span style="font-size:12px; color:var(--text-dim);">Live LM Studio requests, token speeds, and full error traces:</span>
-                      <div style="display:flex; gap:6px;">
-                        <button type="button" id="procCopyLogBtn" class="pill-btn">📋 Copy Log / Error</button>
-                        <button type="button" id="procClearLogBtn" class="pill-btn">Clear</button>
-                      </div>
-                    </div>
-                    <div id="procAiConsole" class="insp-desc" style="font-family:Consolas,monospace; font-size:11.5px; max-height:190px; line-height:1.5;">No AI transactions recorded yet. Click Test &amp; Models, Write Story, or Generate Dungeon.</div>
-                    <div class="mini-grid">
-                      <div class="field-row" style="margin-bottom:0;"><label for="procLmKey">API Key / Token</label><input type="password" id="procLmKey" value="lm-studio" autocomplete="off" class="forge-input" /></div>
-                      <div class="field-row" style="margin-bottom:0;"><label for="procStopSeq">Stop Sequences</label><input type="text" id="procStopSeq" placeholder="e.g. ```, END_JSON" class="forge-input" /></div>
-                    </div>
-                    <div class="field-row" style="margin-bottom:0;"><label for="procSystemPrompt">System Prompt</label><textarea id="procSystemPrompt" rows="2" class="forge-input"></textarea></div>
-                  </div>
-                </details>
               </section>
 
               <!-- 4-STAGE FANTASY LCARS WIZARD RAIL -->
@@ -1404,6 +1442,102 @@
                 </article>
               </section>
 
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 5: DEDICATED AI & AUDIO SETTINGS STAGE -->
+        <div id="settingsStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="lcars-shell" style="max-width:1180px;">
+              <div class="settings-hero-card">
+                <div class="got-tile-medallion" style="width:68px; height:68px;">
+                  <img src="assets/nav_settings.jpg" alt="" width="68" height="68" />
+                </div>
+                <div>
+                  <div class="got-hero-kicker">SYSTEM CONFIGURATION • LOCAL-FIRST HARDWARE &amp; LLM</div>
+                  <h2 style="font-family:var(--font-display); color:var(--gold-bright); font-size:22px; margin:2px 0 4px;">AI Backend &amp; Microphone Settings</h2>
+                  <p style="font-size:13px; color:var(--text-muted); margin:0;">Configure your local/LAN LM Studio server (or any OpenAI-compatible endpoint) and select your Windows microphone for offline Push-to-Talk dictation.</p>
+                </div>
+              </div>
+
+              <!-- SECTION 1: AI BACKEND (LM STUDIO / OPENAI-COMPATIBLE) -->
+              <section class="lcars-ai-deck" aria-label="AI Backend Configuration">
+                <div class="lcars-deck-head">
+                  <div class="lcars-deck-title">
+                    <span>◈ AI BACKEND • LM STUDIO / OPENAI-COMPATIBLE ENDPOINT</span>
+                    <span id="procLmStatus" class="tag-gold">Not Tested</span>
+                  </div>
+                  <label class="checkbox-inline" style="font-size:13px; color:var(--gold-bright);"><input type="checkbox" id="procUseAi" checked /> Enable AI Generation</label>
+                </div>
+
+                <div class="proc-lm-bar">
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" aria-label="LM Studio OpenAI-compatible API Base URL" />
+                    <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">LAN .152</button>
+                    <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
+                    <button type="button" id="procTestLmBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">Test &amp; Models</button>
+                  </div>
+                  <select id="procLmModel" class="forge-input" aria-label="LM Studio Model Selection"><option value="">Auto / Loaded Model</option></select>
+                  <div style="display:flex; gap:8px;">
+                    <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" aria-label="AI Temperature" title="Temperature" style="width:78px;" />
+                    <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="4096" class="forge-input" aria-label="AI Max Tokens" title="Max Tokens" style="width:92px;" />
+                  </div>
+                </div>
+
+                <!-- AI Requirement & Offline Capability Guardrail -->
+                <div id="procAiCapabilityNotice" class="ai-guard-banner">
+                  <span><strong>⚡ AI Backend Notice:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require <strong>LM Studio</strong> (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Enable AI Generation</strong> to use the 100% offline Deterministic Dungeon &amp; 2D Map Forge.</span>
+                </div>
+
+                <div class="mini-grid" style="margin-top:12px;">
+                  <div class="field-row" style="margin-bottom:0;"><label for="procLmKey">API Key / Token</label><input type="password" id="procLmKey" value="lm-studio" autocomplete="off" class="forge-input" /></div>
+                  <div class="field-row" style="margin-bottom:0;"><label for="procStopSeq">Stop Sequences</label><input type="text" id="procStopSeq" placeholder="e.g. ```, END_JSON" class="forge-input" /></div>
+                </div>
+                <div class="field-row" style="margin-top:10px; margin-bottom:0;"><label for="procSystemPrompt">Custom Dungeon Master System Prompt</label><textarea id="procSystemPrompt" rows="2" class="forge-input"></textarea></div>
+              </section>
+
+              <!-- SECTION 2: MICROPHONE & OFFLINE PUSH-TO-TALK -->
+              <section class="lcars-ai-deck" aria-label="Microphone & Voice Dictation Settings" style="border-left-color:var(--gold);">
+                <div class="lcars-deck-head">
+                  <div class="lcars-deck-title">
+                    <span>🎙 VOICE DICTATION • 100% LOCAL OFFLINE WINDOWS SPEECH</span>
+                    <span class="tag-safe">Zero Cloud</span>
+                  </div>
+                  <button type="button" id="refreshMicsBtn" class="pill-btn">↻ Refresh Microphones</button>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 10px;">Select which Windows audio input device powers the <strong>🎙 Talk</strong> buttons across DM Forge. Your selection is saved automatically.</p>
+                <div style="display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center;">
+                  <select id="procMicDeviceSel" class="forge-input" aria-label="Push-to-Talk Microphone Device">
+                    <option value="-1">Windows Default Microphone</option>
+                  </select>
+                  <button type="button" id="settingsMicTestBtn" class="pill-btn mic-btn" data-mic-target="settingsMicTestBox" title="Test your selected microphone right here">🎙 Test Mic</button>
+                </div>
+                <div class="field-row" style="margin-top:10px; margin-bottom:0;">
+                  <label for="settingsMicTestBox">Live Microphone Test Output</label>
+                  <input type="text" id="settingsMicTestBox" class="forge-input" placeholder="Click '🎙 Test Mic' and speak a sentence to verify your microphone..." />
+                </div>
+              </section>
+
+              <!-- SECTION 3: AI TRANSACTION & DIAGNOSTICS LOG -->
+              <section class="lcars-ai-deck" aria-label="AI Transaction Log">
+                <div class="lcars-deck-head">
+                  <div class="lcars-deck-title">
+                    <span>◈ AI TRANSACTION LOG &amp; DIAGNOSTICS</span>
+                    <span id="procLastTpsBadge" class="tag-gold">— tok/s</span>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="procCopyLogBtn" class="pill-btn">📋 Copy Log / Error</button>
+                    <button type="button" id="procClearLogBtn" class="pill-btn">Clear</button>
+                  </div>
+                </div>
+                <div id="procAiConsole" class="insp-desc" style="font-family:Consolas,monospace; font-size:11.5px; max-height:240px; line-height:1.5;">No AI transactions recorded yet. Click Test &amp; Models above or generate a dungeon in Procedural Studio.</div>
+              </section>
+
+              <div class="lcars-action-bar">
+                <button type="button" class="btn-secondary" data-module="home-launcher">◂ Back to Main Menu</button>
+                <button type="button" class="btn-gold" data-module="procedural-studio">Open Procedural Studio →</button>
+              </div>
             </div>
           </div>
         </div>
