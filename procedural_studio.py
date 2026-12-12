@@ -52,7 +52,7 @@ from gff import (
     serialize_gff,
 )
 from item_crafter import build_forged_item_struct
-from nwn2_interior_shells import extract_interior_shell, rich_transition_copy
+from nwn2_interior_shells import extract_flat_exterior_shell, extract_interior_shell, rich_transition_copy
 from procedural_tools import (
     ARCHETYPE_PLACEABLES,
     BEHAVIORS,
@@ -953,19 +953,35 @@ def export_procedural_nwn2_module(
                 area_plcs.append(chest)
 
         else:
-            # === EXTERIOR CITY SQUARE / COURTYARD PATH (Real hooked NWN2 buildings around open plaza!) ===
+            # === EXTERIOR CITY SQUARE / COURTYARD PATH (Level obstacle-free terrain + hooked NWN2 buildings!) ===
+            flat_ext = extract_flat_exterior_shell()
+            if flat_ext is not None:
+                ext_cx, ext_cy, ext_z = flat_ext["cx"], flat_ext["cy"], flat_ext["baseZ"]
+                if flat_ext["gicBytes"]:
+                    (mod_dir / f"{ares}.GIC").write_bytes(flat_ext["gicBytes"])
+                if flat_ext["trnBytes"]:
+                    (mod_dir / f"{ares}.TRN").write_bytes(flat_ext["trnBytes"])
+                if flat_ext["trxBytes"]:
+                    (mod_dir / f"{ares}.trx").write_bytes(flat_ext["trxBytes"])
+                are = flat_ext["are"]
+                git = flat_ext["git"]
+                ext_shell_lbl = flat_ext["shellLabel"]
+            else:
+                ext_cx, ext_cy, ext_z = 200.0, 136.0, 0.0
+                if shell_gic_path:
+                    shutil.copy2(shell_gic_path, mod_dir / f"{ares}.GIC")
+                if shell_trn_path:
+                    shutil.copy2(shell_trn_path, mod_dir / f"{ares}.TRN")
+                if shell_trx_path:
+                    shutil.copy2(shell_trx_path, mod_dir / f"{ares}.trx")
+                are = parse_gff(shell_are_bytes)
+                git = parse_gff(shell_git_bytes)
+                ext_shell_lbl = "Outdoor District Square (Fallback)"
+
             if idx == 0:
-                first_area_entry = (CX, CY)
-            area_shells_summary.append({"area": ares, "room": rname, "kind": "exterior", "shell": "Outdoor District Square"})
+                first_area_entry = (ext_cx, ext_cy)
+            area_shells_summary.append({"area": ares, "room": rname, "kind": "exterior", "shell": ext_shell_lbl})
 
-            if shell_gic_path:
-                shutil.copy2(shell_gic_path, mod_dir / f"{ares}.GIC")
-            if shell_trn_path:
-                shutil.copy2(shell_trn_path, mod_dir / f"{ares}.TRN")
-            if shell_trx_path:
-                shutil.copy2(shell_trx_path, mod_dir / f"{ares}.trx")
-
-            are = parse_gff(shell_are_bytes)
             are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
             are.root.set_value("Tag", ares.upper(), GFF_CEXOS_STRING)
             are.root.set_value("ResRef", ares, GFF_CRESREF)
@@ -973,7 +989,6 @@ def export_procedural_nwn2_module(
                 are.root.set_value("OnEnter", "", GFF_CRESREF)
             (mod_dir / f"{ares}.ARE").write_bytes(serialize_gff(are))
 
-            git = parse_gff(shell_git_bytes)
             ap = git.root.get("AreaProperties")
             if isinstance(ap, GffStruct):
                 audio = room.get("audio") or {}
@@ -982,15 +997,21 @@ def export_procedural_nwn2_module(
                 ap.set_value("AmbientSndDay", int(audio.get("ambient", 15)), GFF_INT)
                 ap.set_value("AmbientSndNight", int(audio.get("ambient", 14)), GFF_INT)
 
-            reserved_zones: List[Tuple[float, float, float]] = [(CX, CY, 5.5)]
+            reserved_zones: List[Tuple[float, float, float]] = [(ext_cx, ext_cy, 5.5)]
             building_obstacles: List[Tuple[float, float, float]] = []
             arrival_points: List[Tuple[float, float]] = []
+            floor_spots = [
+                (round(ext_cx + 3.0, 2), round(ext_cy + 2.0, 2)),
+                (round(ext_cx - 4.0, 2), round(ext_cy + 3.0, 2)),
+                (round(ext_cx + 4.0, 2), round(ext_cy - 3.5, 2)),
+                (round(ext_cx - 3.5, 2), round(ext_cy - 4.0, 2)),
+            ]
 
             if proto_wp is not None:
                 wp = copy.deepcopy(proto_wp)
-                wp.set_value("XPosition", CX, GFF_FLOAT)
-                wp.set_value("YPosition", CY, GFF_FLOAT)
-                wp.set_value("ZPosition", 0.0, GFF_FLOAT)
+                wp.set_value("XPosition", ext_cx, GFF_FLOAT)
+                wp.set_value("YPosition", ext_cy, GFF_FLOAT)
+                wp.set_value("ZPosition", ext_z, GFF_FLOAT)
                 wp.set_value("Tag", rtag, GFF_CEXOS_STRING)
                 wp.set_value("HasMapNote", 1, GFF_BYTE)
                 wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
@@ -1000,9 +1021,9 @@ def export_procedural_nwn2_module(
 
             if proto_light is not None:
                 lt = copy.deepcopy(proto_light)
-                lt.set_value("XPosition", CX, GFF_FLOAT)
-                lt.set_value("YPosition", CY, GFF_FLOAT)
-                lt.set_value("ZPosition", 3.5, GFF_FLOAT)
+                lt.set_value("XPosition", ext_cx, GFF_FLOAT)
+                lt.set_value("YPosition", ext_cy, GFF_FLOAT)
+                lt.set_value("ZPosition", round(ext_z + 3.5, 2), GFF_FLOAT)
                 lt.set_value("Flicker", 1 if (room.get("lighting") or {}).get("flicker") else 0, GFF_BYTE)
                 lt.set_value("IsOn", 1, GFF_BYTE)
                 area_lights.append(lt)
@@ -1010,7 +1031,7 @@ def export_procedural_nwn2_module(
             # Arrange Exterior Buildings along a spacious Town Square courtyard facing inward
             neighbors = adj.get(rid, [])
             n_nb = len(neighbors)
-            ring_r = max(30.0, (n_nb * 28.0) / (2.0 * math.pi))
+            ring_r = max(28.0, (n_nb * 26.0) / (2.0 * math.pi))
 
             for n_idx, (nb_id, etype) in enumerate(neighbors):
                 nb_room = room_by_id[nb_id]
@@ -1020,15 +1041,15 @@ def export_procedural_nwn2_module(
                 door_label, door_desc = rich_transition_copy(True, nb_name, nb_arch, etype)
 
                 theta = (math.pi / 2.0) - (2.0 * math.pi * n_idx) / max(1, n_nb)
-                bx = round(CX + math.cos(theta) * ring_r, 2)
-                by = round(CY + math.sin(theta) * ring_r, 2)
+                bx = round(ext_cx + math.cos(theta) * ring_r, 2)
+                by = round(ext_cy + math.sin(theta) * ring_r, 2)
                 b_bearing = round(theta + facade["bldg_offset"], 4)
                 d_bearing = round(b_bearing + facade["door_offset"], 4)
 
                 hx, hy, hz = facade["hx"], facade["hy"], facade["hz"]
                 door_x = round(bx + hx * math.cos(b_bearing) - hy * math.sin(b_bearing), 2)
                 door_y = round(by + hx * math.sin(b_bearing) + hy * math.cos(b_bearing), 2)
-                door_z = round(hz, 2)
+                door_z = round(ext_z + hz, 2)
 
                 nx = -math.cos(theta)
                 ny = -math.sin(theta)
@@ -1042,7 +1063,7 @@ def export_procedural_nwn2_module(
                     bldg.struct_id = 9
                     bldg.set_value("X", bx, GFF_FLOAT)
                     bldg.set_value("Y", by, GFF_FLOAT)
-                    bldg.set_value("Z", 0.0, GFF_FLOAT)
+                    bldg.set_value("Z", ext_z, GFF_FLOAT)
                     bldg.set_value("Bearing", b_bearing, GFF_FLOAT)
                     bldg.set_value("TemplateResRef", facade["resref"][:16], GFF_CRESREF)
                     bldg.set_value("Appearance", int(facade["appearance"]), GFF_DWORD)
@@ -1062,7 +1083,7 @@ def export_procedural_nwn2_module(
                     brz.struct_id = 9
                     brz.set_value("X", br_x, GFF_FLOAT)
                     brz.set_value("Y", br_y, GFF_FLOAT)
-                    brz.set_value("Z", 0.0, GFF_FLOAT)
+                    brz.set_value("Z", ext_z, GFF_FLOAT)
                     brz.set_value("Bearing", 0.0, GFF_FLOAT)
                     brz.set_value("TemplateResRef", "plc_mc_brazier01", GFF_CRESREF)
                     brz.set_value("Appearance", 1575, GFF_DWORD)
@@ -1083,7 +1104,7 @@ def export_procedural_nwn2_module(
                     awp = copy.deepcopy(proto_wp)
                     awp.set_value("XPosition", arr_x, GFF_FLOAT)
                     awp.set_value("YPosition", arr_y, GFF_FLOAT)
-                    awp.set_value("ZPosition", 0.0, GFF_FLOAT)
+                    awp.set_value("ZPosition", ext_z, GFF_FLOAT)
                     awp.set_value("Tag", arr_wp_tag, GFF_CEXOS_STRING)
                     awp.set_value("HasMapNote", 1, GFF_BYTE)
                     awp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, door_label)]), GFF_CEXOLOC_STRING)
@@ -1120,15 +1141,15 @@ def export_procedural_nwn2_module(
                 for p_idx, prop_key in enumerate(raw_props[:6]):
                     pdef = PLACEABLE_BY_ID.get(str(prop_key).lower()) or PLACEABLE_BY_ID["crates"]
                     angle = (2.0 * math.pi * p_idx) / max(1, min(6, len(raw_props))) + 0.45
-                    px, py = _find_clear_spot(CX + math.cos(angle) * 9.5, CY + math.sin(angle) * 9.5, 2.0, reserved_zones, ring_min=6.8, ring_max=12.5)
+                    px, py = _find_clear_spot(ext_cx + math.cos(angle) * 9.5, ext_cy + math.sin(angle) * 9.5, 2.0, reserved_zones, ring_min=6.8, ring_max=12.5)
                     reserved_zones.append((px, py, 2.2))
 
                     plc = copy.deepcopy(proto_plc)
                     plc.struct_id = 9
                     plc.set_value("X", px, GFF_FLOAT)
                     plc.set_value("Y", py, GFF_FLOAT)
-                    plc.set_value("Z", 0.0, GFF_FLOAT)
-                    plc.set_value("Bearing", round(math.atan2(CY - py, CX - px), 3), GFF_FLOAT)
+                    plc.set_value("Z", ext_z, GFF_FLOAT)
+                    plc.set_value("Bearing", round(math.atan2(ext_cy - py, ext_cx - px), 3), GFF_FLOAT)
                     plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
                     plc.set_value("Appearance", int(pdef["appearance"]), GFF_DWORD)
                     plc.set_value("Tag", f"PR_PLC_{idx + 1}_{p_idx + 1}", GFF_CEXOS_STRING)

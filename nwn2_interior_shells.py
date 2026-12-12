@@ -240,6 +240,56 @@ def extract_interior_shell(archetype: str) -> Optional[Dict[str, Any]]:
     }
 
 
+def extract_flat_exterior_shell() -> Optional[Dict[str, Any]]:
+    """
+    Extract a 100% obstacle-free, level exterior terrain shell (g_x2.mod :: g56_random_road_01,
+    0 baked placeables -> ZERO invisible coliseum ledges!) centered at (120.0, 120.0).
+    Clears trees within 48m of the central town square so buildings and streets are wide open
+    while keeping the distant treeline horizon.
+    """
+    mods_dir = _nwn2_modules_dir()
+    if not mods_dir:
+        return None
+    for mfn, ares, cx, cy, base_z in (
+        ("g_x2.mod", "g56_random_road_01", 120.0, 120.0, -0.7),
+        ("g_x2.mod", "g52_random_plains_01", 120.0, 120.0, -0.7),
+    ):
+        mp = mods_dir / mfn
+        if not mp.is_file():
+            continue
+        raw_files = _read_erf_area_files(mp, ares)
+        if not raw_files:
+            continue
+        are = parse_gff(raw_files[RES_ARE])
+        git = parse_gff(raw_files[RES_GIT])
+        for sf in _AREA_SCRIPT_FIELDS:
+            if sf in are.root.fields:
+                are.root.set_value(sf, "", GFF_CRESREF)
+        # Clear campaign objects; keep only outer horizon trees (> 48m from town square center)
+        for clear_key in ("Creature List", "Encounter List", "TriggerList", "StoreList", "WaypointList", "Placeable List", "Door List"):
+            if clear_key in git.root.fields:
+                git.root.set_value(clear_key, [], GFF_LIST)
+        if "TreeList" in git.root.fields:
+            outer_trees = [
+                t for t in (git.root.get("TreeList") or [])
+                if isinstance(t, GffStruct)
+                and math.hypot(float(t.get("X", 0.0)) - cx, float(t.get("Y", 0.0)) - cy) > 48.0
+            ]
+            git.root.set_value("TreeList", outer_trees, GFF_LIST)
+        return {
+            "shellLabel": f"Level Exterior Square ({ares})",
+            "are": are,
+            "git": git,
+            "gicBytes": raw_files.get(RES_GIC, b""),
+            "trnBytes": raw_files.get(RES_TRN, b""),
+            "trxBytes": raw_files.get(RES_TRX, b""),
+            "cx": cx,
+            "cy": cy,
+            "baseZ": base_z,
+        }
+    return None
+
+
 def rich_transition_copy(
     is_entering_interior: bool,
     target_name: str,
