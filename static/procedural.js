@@ -352,6 +352,129 @@ function applyGridToolAt(col, row) {
   drawProcMap();
 }
 
+let _aiTimerId = null;
+let _aiStartTs = 0;
+
+function setAiProgress(step, total, message, status = "working") {
+  const banner = pEl("procAiProgressBanner");
+  const badge = pEl("procAiStepBadge");
+  const text = pEl("procAiStepText");
+  const fill = pEl("procAiProgressFill");
+  const elapsed = pEl("procAiElapsed");
+  if (!banner) return;
+
+  banner.classList.toggle("working", status === "working");
+  banner.classList.toggle("error", status === "error");
+
+  if (status === "working") {
+    badge.textContent = `Step ${step} / ${total}`;
+    badge.className = "tag-gold";
+    if (!_aiTimerId) {
+      _aiStartTs = Date.now();
+      _aiTimerId = setInterval(() => {
+        if (elapsed) elapsed.textContent = `${((Date.now() - _aiStartTs) / 1000).toFixed(1)}s`;
+      }, 150);
+    }
+  } else {
+    if (_aiTimerId) {
+      clearInterval(_aiTimerId);
+      _aiTimerId = null;
+    }
+    if (status === "done") {
+      badge.textContent = `✓ Complete (${total}/${total})`;
+      badge.className = "tag-safe";
+    } else if (status === "error") {
+      badge.textContent = "✕ AI Error";
+      badge.className = "tag-gold";
+    } else {
+      badge.textContent = "Idle";
+      badge.className = "tag-gold";
+      if (elapsed) elapsed.textContent = "0.0s";
+    }
+  }
+  if (text) text.textContent = message;
+  if (fill) {
+    const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((step / total) * 100))) : 0;
+    fill.style.width = `${pct}%`;
+  }
+}
+
+function startNewBlankModule(silent = false) {
+  const N = parseInt(pEl("procGridSizeSel")?.value || "12", 10) || 12;
+  procState.underlayImg = null;
+  procState.connectFromId = null;
+  pEl("procModuleFolder").value = "";
+  pEl("procTheme").value = "";
+  pEl("procFaction").value = "";
+  pEl("procHooks").value = "";
+  pEl("procFeedback").value = "";
+  procState.plan = {
+    schemaVersion: "1.0",
+    generator: "blank_canvas",
+    mode: procState.mode || "city",
+    moduleName: "Untitled Adventure",
+    moduleFolder: "",
+    theme: "",
+    difficulty: parseInt(pEl("procDifficulty")?.value || "5", 10) || 5,
+    levels: 1,
+    faction: "",
+    treasure: "Standard",
+    storyHooks: "",
+    factions: {
+      playerAllegiance: pEl("procPlayerAllegiance")?.value || "allied",
+      goodFactionName: pEl("procFacGoodName")?.value || "City Watch & Allies",
+      guildFactionName: pEl("procFacGuildName")?.value || "Free Guild & Mercenaries",
+      evilFactionName: pEl("procFacEvilName")?.value || "Shadow Syndicate",
+      goodRepToPlayer: parseInt(pEl("procFacGoodRep")?.value || "100", 10),
+      guildRepToPlayer: parseInt(pEl("procFacGuildRep")?.value || "50", 10),
+      evilRepToPlayer: parseInt(pEl("procFacEvilRep")?.value || "0", 10),
+    },
+    rooms: [
+      {
+        id: "room_1",
+        name: "Main Square",
+        archetype: "entrance",
+        level: 1,
+        locked: false,
+        x: 200,
+        y: 145,
+        description: "Open starting area. Stamp buildings onto the Spatial Grid or generate with LM Studio.",
+        lighting: { color: "#ffd8a8", intensity: 1.0, flicker: false },
+        audio: { musicDay: 103, musicBattle: 40, ambient: 15 },
+        props: [],
+        encounters: [],
+        loot: [],
+        npcs: [],
+        npc: null,
+      },
+    ],
+    edges: [],
+    spatialGrid: { size: N, cellMeters: 10.0, tiles: {}, buildings: [], props: [] },
+  };
+  procState.selectedRoomId = "room_1";
+  pEl("procAiNote").textContent = "Blank Canvas Ready";
+  setAiProgress(0, 5, "Blank module ready — paint streets, stamp buildings, or enter a Theme and click Generate.", "idle");
+  renderSelectedRoomInspector();
+  syncPlanJsonView();
+  drawProcMap();
+  if (!silent) showToast("Cleared workspace — started a fresh blank module!");
+}
+
+function clearSpatialGridOnly() {
+  if (!procState.plan) return;
+  const N = parseInt(pEl("procGridSizeSel")?.value || "12", 10) || 12;
+  procState.plan.spatialGrid = { size: N, cellMeters: 10.0, tiles: {}, buildings: [], props: [] };
+  if (procState.plan.rooms && procState.plan.rooms.length > 1) {
+    procState.plan.rooms = [procState.plan.rooms[0]];
+    procState.plan.edges = [];
+    procState.selectedRoomId = procState.plan.rooms[0].id;
+  }
+  renderSelectedRoomInspector();
+  syncPlanJsonView();
+  drawProcMap();
+  showToast("Cleared all painted tiles, buildings, and props from the grid!");
+}
+
 async function refreshAiConsole() {
   try {
     const data = await apiGet("/api/procedural/logs");
@@ -361,10 +484,13 @@ async function refreshAiConsole() {
     if (!logs.length) {
       box.textContent = "No AI transactions recorded yet. Click Test & Models, Generate Plan, or AI Generate Dialogue.";
       pEl("procLastTpsBadge").textContent = "— tok/s";
+      if (pEl("procAiBannerTps")) pEl("procAiBannerTps").textContent = "— tok/s";
       return;
     }
     const latestOk = logs.find((l) => l.status === "OK" && l.tokensPerSec > 0);
-    pEl("procLastTpsBadge").textContent = latestOk ? `${latestOk.tokensPerSec} tok/s (${latestOk.durationSec}s)` : "— tok/s";
+    const tpsText = latestOk ? `${latestOk.tokensPerSec} tok/s (${latestOk.durationSec}s)` : "— tok/s";
+    pEl("procLastTpsBadge").textContent = tpsText;
+    if (pEl("procAiBannerTps")) pEl("procAiBannerTps").textContent = tpsText;
 
     const lines = logs.map((l) => {
       const head = `[${l.timestamp}] [${l.status}] ${l.action} | ${l.model || "auto"} @ ${l.endpoint} | ${l.durationSec}s | in:${l.promptTokens} out:${l.completionTokens} | ${l.tokensPerSec} tok/s`;
@@ -430,7 +556,8 @@ async function initProceduralStudio() {
     fillSel(pEl("procEncSpawnRule"), procState.spawnRules);
     pEl("procSingleArch").value = "tavern";
 
-    await generateProceduralPlan(false, false);
+    // Start on a clean blank workspace (no unwanted Dwarf Ruins detritus on open!)
+    startNewBlankModule(true);
     await loadProceduralModulesList();
   } catch (err) {
     showToast(`Procedural Studio error: ${err.message}`, true);
@@ -510,29 +637,72 @@ function syncPlanJsonView() {
 async function generateProceduralPlan(keepLocked = false, useAiOverride) {
   const btn = keepLocked ? pEl("procRegenUnlockedBtn") : pEl("procGenerateBtn");
   const origTxt = btn.textContent;
+  const aiCfg = collectAiConfig(useAiOverride);
+  const usingAi = aiCfg.useAi;
+  const modelLbl = aiCfg.model || "loaded model";
+
+  // Ensure a sensible theme if user left it blank
+  if (!pEl("procTheme").value.trim()) {
+    pEl("procTheme").value = procState.mode === "city" ? "Shadowport Harbor District" : "Forgotten Stone Crypt";
+  }
+
   btn.disabled = true;
   btn.textContent = "Generating...";
+  setAiProgress(
+    1,
+    5,
+    usingAi ? `Connecting to LM Studio (${aiCfg.baseUrl})...` : "Preparing deterministic seeded layout...",
+    "working"
+  );
+
+  // Advance visual step indicator while waiting for LLM generation so user sees live progress
+  let step2Timer = setTimeout(() => {
+    setAiProgress(
+      2,
+      5,
+      usingAi ? `LM Studio (${modelLbl}) is generating room graph & story plan...` : "Building room archetypes & encounters...",
+      "working"
+    );
+  }, 450);
+
   try {
     const lockedRooms = keepLocked && procState.plan ? procState.plan.rooms.filter((r) => r.locked) : [];
     const feedback = keepLocked ? pEl("procFeedback").value.trim() : "";
     const res = await apiPost("/api/procedural/generate", {
       params: collectProcParams(),
-      aiConfig: collectAiConfig(useAiOverride),
+      aiConfig: aiCfg,
       lockedRooms,
       feedback,
     });
+    clearTimeout(step2Timer);
+
+    setAiProgress(3, 5, "Validating room graph JSON & narrative names...", "working");
     procState.plan = res.plan;
     procState.underlayImg = null;
-    pEl("procModuleFolder").value = res.plan.moduleFolder || "Proc_Adventure";
+    pEl("procModuleFolder").value = res.plan.moduleFolder || res.plan.moduleName || "Forged Adventure";
     pEl("procAiNote").textContent = res.plan.aiNote || `Generated via ${res.plan.generator}`;
+
+    setAiProgress(4, 5, "Arranging Spatial Quadrant Grid & doorway clearances...", "working");
+    ensureSpatialGrid(procState.plan, true);
     syncPlanJsonView();
     if (res.plan.rooms && res.plan.rooms.length) {
       procState.selectedRoomId = res.plan.rooms[0].id;
     }
     renderSelectedRoomInspector();
     drawProcMap();
+
+    await refreshAiConsole();
+    const tpsStr = pEl("procAiBannerTps")?.textContent || "";
+    setAiProgress(
+      5,
+      5,
+      `Generated "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} areas) • ${res.plan.generator === "lm_studio" ? "LM Studio" : "Deterministic"} ${tpsStr !== "— tok/s" ? "• " + tpsStr : ""}`,
+      "done"
+    );
   } catch (err) {
+    clearTimeout(step2Timer);
     logClientAiError("Generate Plan", err);
+    setAiProgress(2, 5, `Error: ${err.message} — click ▼ AI Log to inspect.`, "error");
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
@@ -1012,6 +1182,17 @@ function bindProceduralEvents() {
     ensureSpatialGrid(procState.plan, true);
     syncPlanJsonView();
     drawProcMap();
+  });
+
+  pEl("procNewBlankBtn")?.addEventListener("click", () => startNewBlankModule(false));
+  pEl("procClearGridBtn")?.addEventListener("click", clearSpatialGridOnly);
+  pEl("procLoadSampleBtn")?.addEventListener("click", () => {
+    pEl("procTheme").value = "Ruined Dwarven Fortress";
+    pEl("procFaction").value = "Ironfang Raiders";
+    generateProceduralPlan(false, false);
+  });
+  pEl("procJumpLogBtn")?.addEventListener("click", () => {
+    pEl("procAiConsole")?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   pEl("procAutoGridBtn")?.addEventListener("click", () => {

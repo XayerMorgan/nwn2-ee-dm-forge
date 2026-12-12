@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.7.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.8.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -912,9 +912,29 @@
                 <h2>AI Procedural Module Studio (NWN2:EE)</h2>
                 <p class="brand-sub">Generate Dungeons, Cities &amp; Modular Rooms via <strong>LM Studio</strong> (OpenAI-compatible) + Deterministic NWN2 Geometry, edit &amp; lock rooms on the 2D Map Maker, and export playable <code>modules/</code>.</p>
               </div>
-              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <input type="text" id="procModuleFolder" class="forge-input" style="width:210px;" value="Ruined Dwarven Fortress" aria-label="Target NWN2 Module title and folder name" title="Target folder under modules/" />
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button id="procNewBlankBtn" class="btn-secondary" type="button" title="Clear all rooms, grid tiles, and settings to start a fresh module">✦ New Blank Module</button>
+                <button id="procLoadSampleBtn" class="pill-btn" type="button" title="Load a sample City / Dungeon layout">Load Sample</button>
+                <input type="text" id="procModuleFolder" class="forge-input" style="width:210px;" value="" placeholder="New Module Title..." aria-label="Target NWN2 Module title and folder name" title="Target folder under modules/" />
                 <button id="procExportBtn" class="btn-gold" type="button">⚔ Export Playable NWN2 Module</button>
+              </div>
+            </div>
+
+            <!-- Live AI Generation Step Progress & Status Banner -->
+            <div id="procAiProgressBanner" class="ai-progress-banner" role="status" aria-live="polite">
+              <div class="ai-progress-top">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <span id="procAiStepBadge" class="tag-gold">Idle</span>
+                  <strong id="procAiStepText" style="color:var(--text-main); font-size:13px;">Ready — start a blank canvas, stamp buildings, or click Generate to plan with LM Studio.</strong>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+                  <span id="procAiElapsed" style="font-family:Consolas,monospace; font-size:12px; color:var(--gold-bright);">0.0s</span>
+                  <span id="procAiBannerTps" class="tag-safe">— tok/s</span>
+                  <button type="button" id="procJumpLogBtn" class="pill-btn" style="padding:3px 9px; font-size:11.5px;">▼ AI Log</button>
+                </div>
+              </div>
+              <div class="ai-progress-track">
+                <div id="procAiProgressFill" class="ai-progress-fill" style="width:0%;"></div>
               </div>
             </div>
 
@@ -962,7 +982,7 @@
                       <button type="button" class="pill-btn" data-proc-mode="room">Single Room</button>
                     </div>
                   </div>
-                  <div class="field-row"><label for="procTheme">Theme / Setting</label><input type="text" id="procTheme" class="forge-input" value="Ruined Dwarven Fortress" /></div>
+                  <div class="field-row"><label for="procTheme">Theme / Setting</label><input type="text" id="procTheme" class="forge-input" value="" placeholder="e.g. Flea Bottom Slums, Sunken Crypt, Shadowport Harbor..." /></div>
                   <div class="field-row hidden" id="procSingleArchRow"><label for="procSingleArch">Room Archetype</label><select id="procSingleArch" class="forge-input"></select></div>
                   <div class="mini-grid three-col">
                     <div class="field-row"><label for="procRoomCount">Rooms</label><input type="number" id="procRoomCount" min="1" max="18" value="7" class="forge-input" /></div>
@@ -970,7 +990,7 @@
                     <div class="field-row"><label for="procDifficulty">CR</label><input type="number" id="procDifficulty" min="1" max="20" value="5" class="forge-input" /></div>
                   </div>
                   <div class="mini-grid">
-                    <div class="field-row"><label for="procFaction">Primary Faction</label><input type="text" id="procFaction" class="forge-input" value="Ironfang Raiders" /></div>
+                    <div class="field-row"><label for="procFaction">Primary Faction</label><input type="text" id="procFaction" class="forge-input" value="" placeholder="e.g. Gold Cloaks, Thieves Guild, Ironfang Raiders..." /></div>
                     <div class="field-row">
                       <label for="procTreasure">Treasure Tier</label>
                       <select id="procTreasure" class="forge-input">
@@ -1052,34 +1072,52 @@
                     <span class="tag-safe" id="procAiNote">Ready</span>
                   </div>
 
-                  <!-- Spatial Grid Painter Toolbar -->
-                  <div id="procGridToolbar" class="quick-pills" style="margin: 0 0 10px 0; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="pill-btn active" data-grid-tool="stamp_building">🏛 Stamp Building</button>
-                    <select id="procStampBldgSel" class="forge-input" style="width:155px; padding:4px 8px; font-size:12px;" aria-label="Building stamp archetype">
-                      <option value="tavern">Tavern (Real Inn)</option>
-                      <option value="armory">Armory / Blacksmith</option>
-                      <option value="library">Arcane Library</option>
-                      <option value="shrine">Temple / Shrine</option>
-                      <option value="rest_sanctuary">House / Tenement</option>
-                      <option value="throne_room">Keep / Great Hall</option>
-                      <option value="treasure_vault">Warehouse / Vault</option>
-                      <option value="gate">Stone Gatehouse</option>
-                    </select>
-                    <button type="button" id="procRotateFacingBtn" class="pill-btn" title="Rotate doorway facing (Hotkey: R)">↻ Facing: <strong id="procFacingLbl">S</strong></button>
-                    <button type="button" class="pill-btn" data-grid-tool="paint_road">🛣 Road</button>
-                    <button type="button" class="pill-btn" data-grid-tool="paint_plaza">⬜ Plaza</button>
-                    <button type="button" class="pill-btn" data-grid-tool="paint_trees">🌲 Trees</button>
-                    <button type="button" class="pill-btn" data-grid-tool="paint_water">💧 Water</button>
-                    <button type="button" class="pill-btn" data-grid-tool="stamp_prop">⛲ Prop</button>
-                    <select id="procStampPropSel" class="forge-input" style="width:125px; padding:4px 8px; font-size:12px;" aria-label="Courtyard prop stamp">
-                      <option value="fountain">Fountain</option>
-                      <option value="stall">Market Stall</option>
-                      <option value="brazier">Brazier</option>
-                      <option value="chest">Loot Chest</option>
-                      <option value="statue">Hero Statue</option>
-                    </select>
-                    <button type="button" class="pill-btn" data-grid-tool="erase">🧹 Erase</button>
-                    <button type="button" id="procAutoGridBtn" class="pill-btn" title="Auto-layout buildings neatly along a painted Main Street &amp; Town Square">✦ Auto-Street</button>
+                  <!-- Rationalized 3-Group Spatial Grid Painter Palette -->
+                  <div id="procGridToolbar" class="palette-groups">
+                    <div class="palette-group">
+                      <span class="palette-group-lbl">1. Paint Surfaces</span>
+                      <div class="palette-group-row">
+                        <button type="button" class="pill-btn" data-grid-tool="paint_road">🛣 Road</button>
+                        <button type="button" class="pill-btn" data-grid-tool="paint_plaza">⬜ Plaza</button>
+                        <button type="button" class="pill-btn" data-grid-tool="paint_trees">🌲 Trees</button>
+                        <button type="button" class="pill-btn" data-grid-tool="paint_water">💧 Water</button>
+                        <button type="button" class="pill-btn" data-grid-tool="erase">🧹 Erase</button>
+                      </div>
+                    </div>
+
+                    <div class="palette-group">
+                      <span class="palette-group-lbl">2. Stamp Buildings &amp; Props</span>
+                      <div class="palette-group-row">
+                        <button type="button" class="pill-btn active" data-grid-tool="stamp_building">🏛 Building</button>
+                        <select id="procStampBldgSel" class="forge-input" style="width:150px; padding:4px 8px; font-size:12px;" aria-label="Building stamp archetype">
+                          <option value="tavern">Tavern (Real Inn)</option>
+                          <option value="armory">Armory / Blacksmith</option>
+                          <option value="library">Arcane Library</option>
+                          <option value="shrine">Temple / Shrine</option>
+                          <option value="rest_sanctuary">House / Tenement</option>
+                          <option value="throne_room">Keep / Great Hall</option>
+                          <option value="treasure_vault">Warehouse / Vault</option>
+                          <option value="gate">Stone Gatehouse</option>
+                        </select>
+                        <button type="button" id="procRotateFacingBtn" class="pill-btn" title="Rotate doorway facing (Hotkey: R)">↻ Facing: <strong id="procFacingLbl">S</strong></button>
+                        <button type="button" class="pill-btn" data-grid-tool="stamp_prop">⛲ Prop</button>
+                        <select id="procStampPropSel" class="forge-input" style="width:118px; padding:4px 8px; font-size:12px;" aria-label="Courtyard prop stamp">
+                          <option value="fountain">Fountain</option>
+                          <option value="stall">Market Stall</option>
+                          <option value="brazier">Brazier</option>
+                          <option value="chest">Loot Chest</option>
+                          <option value="statue">Hero Statue</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="palette-group">
+                      <span class="palette-group-lbl">3. Layout</span>
+                      <div class="palette-group-row">
+                        <button type="button" id="procAutoGridBtn" class="pill-btn" title="Auto-layout buildings neatly along a painted Main Street &amp; Town Square">✦ Auto-Street</button>
+                        <button type="button" id="procClearGridBtn" class="pill-btn" style="border-color:var(--crimson-bright); color:#ffb3b8;" title="Clear all painted tiles, buildings, and props from the grid">✕ Clear Grid</button>
+                      </div>
+                    </div>
                   </div>
 
                   <!-- Story Graph Toolbar (shown in Story Graph view) -->
