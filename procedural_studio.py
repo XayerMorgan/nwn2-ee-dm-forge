@@ -1029,16 +1029,36 @@ def export_procedural_nwn2_module(
                 )
                 created_utcs.append(dest_utc.name)
 
+                r_disp = str(room.get("dispersion") or "spread").lower()
                 for c_i in range(count):
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
-                    sp_idx = (zone_combat_anchor + c_i + (c_cursor % 3)) % len(combat_spots)
+                    if r_disp == "back_wall":
+                        sp_idx = min(len(combat_spots) - 1, zone_combat_anchor + max(1, len(combat_spots) // 8) + (c_i % 2))
+                    elif r_disp == "flanks":
+                        sp_idx = (zone_combat_anchor + (c_i * 2)) % len(combat_spots)
+                    else:
+                        sp_idx = (zone_combat_anchor + c_i + (c_cursor % 3)) % len(combat_spots)
                     c_cursor += 1
                     bx, by = combat_spots[sp_idx]
                     ang = (2.0 * math.pi * c_i) / max(1, count)
-                    # Slight spread around the verified walkable spot so squad members don't stack
-                    ex = round(bx + math.cos(ang) * (1.2 if count > 1 else 0.0), 2)
-                    ey = round(by + math.sin(ang) * (1.2 if count > 1 else 0.0), 2)
+                    # Honor per-room dispersion pattern so squad members spread naturally without stacking
+                    if r_disp == "back_wall":
+                        ex = round(bx + (c_i - (count - 1) / 2.0) * 1.6, 2)
+                        ey = round(by + (0.6 if c_i % 2 == 0 else -0.6), 2)
+                    elif r_disp == "flanks":
+                        side = -1.0 if (c_i % 2 == 0) else 1.0
+                        ex = round(bx + side * 2.4, 2)
+                        ey = round(by + (c_i // 2) * 1.5, 2)
+                    elif r_disp == "patrol":
+                        rad = 2.8 if count > 1 else 0.0
+                        ex = round(bx + math.cos(ang) * rad, 2)
+                        ey = round(by + math.sin(ang) * rad, 2)
+                    else:
+                        # spread across zone
+                        rad = 2.1 if count > 1 else 0.0
+                        ex = round(bx + math.cos(ang) * rad, 2)
+                        ey = round(by + math.sin(ang) * rad, 2)
                     c_struct.set_value("XPosition", ex, GFF_FLOAT)
                     c_struct.set_value("YPosition", ey, GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
