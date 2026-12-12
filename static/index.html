@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NWN2 EE DM Forge — Character Grimoire</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <meta name="description" content="100% local offline Dungeon Master utility for Neverwinter Nights 2: Enhanced Edition — Character Editor, Item Crafter, Creature Tuner, and AI Procedural Module Studio." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315131c'/%3E%3Cpath d='M16 4l10 6v12l-10 6-10-6V10z' fill='none' stroke='%23d9ae5f' stroke-width='2.2'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23f2cf84' font-family='Georgia,serif' font-size='14' font-weight='bold'%3E2%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="app-shell">
     <!-- Top Forge Header -->
     <header class="forge-header">
@@ -17,7 +17,7 @@
       <div class="header-content">
         <div class="brand">
           <div class="crest-frame">
-            <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" />
+            <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
             <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION</div>
@@ -27,23 +27,23 @@
         </div>
 
         <nav class="suite-nav" aria-label="DM Forge Modules">
-          <button class="suite-pill active" data-module="character-forge">
-            <span class="pill-dot"></span>Character Forge
+          <button type="button" class="suite-pill active" data-module="character-forge" aria-current="page">
+            <span class="pill-dot" aria-hidden="true"></span>Character Forge
           </button>
-          <button class="suite-pill" data-module="item-crafter">
-            <span class="pill-dot"></span>Item Crafter
+          <button type="button" class="suite-pill" data-module="item-crafter">
+            <span class="pill-dot" aria-hidden="true"></span>Item Crafter
           </button>
-          <button id="openGuideHeaderBtn" class="suite-pill guide-pill" title="Pop out Visual Race, Hair, Wings & Tint Compendium">
-            ✦ Visual Race Guide ↗
+          <button type="button" id="openGuideHeaderBtn" class="suite-pill guide-pill" aria-label="Visual Race Guide (opens in new window)" title="Pop out Visual Race, Hair, Wings & Tint Compendium">
+            <span aria-hidden="true">✦</span> Visual Race Guide <span aria-hidden="true">↗</span>
           </button>
-          <button id="openHelpHeaderBtn" class="suite-pill guide-pill" title="Open Mode Help (Local, DM, Server, Saves)">
-            ? Mode Help ↗
+          <button type="button" id="openHelpHeaderBtn" class="suite-pill guide-pill" aria-label="Mode Help (opens in new window)" title="Open Mode Help (Local, DM, Server, Saves)">
+            <span aria-hidden="true">?</span> Mode Help <span aria-hidden="true">↗</span>
           </button>
-          <button class="suite-pill" data-module="creature-tuner">
-            <span class="pill-dot"></span>Creature Tuner
+          <button type="button" class="suite-pill" data-module="creature-tuner">
+            <span class="pill-dot" aria-hidden="true"></span>Creature Tuner
           </button>
-          <button class="suite-pill" data-module="procedural-studio">
-            <span class="pill-dot"></span>Procedural Studio
+          <button type="button" class="suite-pill" data-module="procedural-studio">
+            <span class="pill-dot" aria-hidden="true"></span>Procedural Studio
           </button>
         </nav>
       </div>
@@ -61,11 +61,11 @@
           </div>
         </div>
 
-        <div class="vault-tabs" role="tablist">
-          <button class="vault-tab active" data-vault="localvault">Local</button>
-          <button class="vault-tab" data-vault="dmvault">DM</button>
-          <button class="vault-tab" data-vault="servervault">Server</button>
-          <button class="vault-tab" data-vault="saves">Saves</button>
+        <div class="vault-tabs" role="tablist" aria-label="Character Vault Sources">
+          <button type="button" class="vault-tab active" role="tab" aria-selected="true" data-vault="localvault">Local</button>
+          <button type="button" class="vault-tab" role="tab" aria-selected="false" data-vault="dmvault">DM</button>
+          <button type="button" class="vault-tab" role="tab" aria-selected="false" data-vault="servervault">Server</button>
+          <button type="button" class="vault-tab" role="tab" aria-selected="false" data-vault="saves">Saves</button>
         </div>
 
         <div id="saveSelectorBox" class="save-selector-box hidden">
@@ -79,13 +79,13 @@
       </aside>
 
       <!-- Right Editor Area -->
-      <main class="editor-stage">
+      <main id="main-content" class="editor-stage" tabindex="-1">
         <!-- MODULE 1: CHARACTER FORGE -->
         <div id="characterForgeStage" class="module-stage">
         <!-- Empty State -->
         <div id="noSelectionPanel" class="empty-stage">
           <div class="empty-card">
-            <img src="assets/crest.jpg" alt="" class="empty-crest" />
+            <img src="assets/crest.jpg" alt="" class="empty-crest" width="96" height="96" />
             <h2>Select a Hero from the Vault</h2>
             <p>Choose any <code>.bic</code> character on the left to inspect and forge their level, gold, attributes, race, appearance, and tints. Every save automatically writes a timestamped backup first.</p>
           </div>
@@ -104,7 +104,7 @@
               <p id="heroSubtitle" class="hero-subtitle">Human • Fighter 5</p>
             </div>
             <div class="hero-quick-stats">
-              <button id="heroDuplicateBtn" class="pill-btn" title="Duplicate this character into Local Vault (with optional Gender Flip)">⧉ Duplicate / Flip</button>
+              <button type="button" id="heroDuplicateBtn" class="pill-btn" title="Duplicate this character into Local Vault (with optional Gender Flip)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>Duplicate / Flip</button>
               <div class="quick-stat">
                 <span class="qs-label">Current Lvl</span>
                 <span class="qs-value" id="heroCurrentLevel">1</span>
@@ -121,13 +121,13 @@
           </section>
 
           <!-- Grimoire Section Tabs -->
-          <div class="grimoire-tabs" role="tablist">
-            <button class="grimoire-tab active" data-tab="progression">Level &amp; Gold</button>
-            <button class="grimoire-tab" data-tab="attributes">Attributes &amp; Alignment</button>
-            <button class="grimoire-tab" data-tab="appearance">Race &amp; Appearance</button>
-            <button class="grimoire-tab" data-tab="inventory">Inventory &amp; Armory <span id="invCountBadge" class="count-pill">0</span></button>
-            <button class="grimoire-tab" data-tab="identity">Identity &amp; Lore</button>
-            <button class="grimoire-tab" data-tab="backups">Backups <span id="backupCountBadge" class="count-pill">0</span></button>
+          <div class="grimoire-tabs" role="tablist" aria-label="Character Sheet Sections">
+            <button type="button" class="grimoire-tab active" role="tab" aria-selected="true" aria-controls="tab-progression" data-tab="progression">Level &amp; Gold</button>
+            <button type="button" class="grimoire-tab" role="tab" aria-selected="false" aria-controls="tab-attributes" data-tab="attributes">Attributes &amp; Alignment</button>
+            <button type="button" class="grimoire-tab" role="tab" aria-selected="false" aria-controls="tab-appearance" data-tab="appearance">Race &amp; Appearance</button>
+            <button type="button" class="grimoire-tab" role="tab" aria-selected="false" aria-controls="tab-inventory" data-tab="inventory">Inventory &amp; Armory <span id="invCountBadge" class="count-pill">0</span></button>
+            <button type="button" class="grimoire-tab" role="tab" aria-selected="false" aria-controls="tab-identity" data-tab="identity">Identity &amp; Lore</button>
+            <button type="button" class="grimoire-tab" role="tab" aria-selected="false" aria-controls="tab-backups" data-tab="backups">Backups <span id="backupCountBadge" class="count-pill">0</span></button>
           </div>
 
           <!-- Tab Content Scroll Area -->
@@ -147,10 +147,10 @@
 
                   <div class="level-slider-box">
                     <div class="level-slider-head">
-                      <span>Target Level (via XP)</span>
+                      <label for="targetLevelSlider">Target Level (via XP)</label>
                       <strong class="gold-number" id="targetLevelReadout">Level 1</strong>
                     </div>
-                    <input type="range" id="targetLevelSlider" min="1" max="30" value="1" class="fantasy-slider" />
+                    <input type="range" id="targetLevelSlider" min="1" max="30" value="1" class="fantasy-slider" aria-label="Target Level (via XP)" />
                     <div class="quick-pills">
                       <button class="pill-btn" data-set-level="1">Lvl 1</button>
                       <button class="pill-btn" data-set-level="5">Lvl 5</button>
@@ -531,12 +531,12 @@
                   <span class="tag-gold" id="catalogTotalTag">Loading catalog...</span>
                 </div>
                 <div class="armory-toolbar">
-                  <input type="text" id="itemSearchInput" class="forge-input" placeholder="Multi-word search (e.g. longsword +5, full plate, ring regeneration)..." />
-                  <select id="itemCategorySelect" class="forge-input armory-select"></select>
-                  <select id="itemSubtypeSelect" class="forge-input armory-select">
+                  <input type="text" id="itemSearchInput" class="forge-input" aria-label="Search Armory items" placeholder="Multi-word search (e.g. longsword +5, full plate, ring regeneration)..." />
+                  <select id="itemCategorySelect" class="forge-input armory-select" aria-label="Filter items by category"></select>
+                  <select id="itemSubtypeSelect" class="forge-input armory-select" aria-label="Filter items by subtype">
                     <option value="All">All Item Types</option>
                   </select>
-                  <select id="itemSortSelect" class="forge-input armory-select">
+                  <select id="itemSortSelect" class="forge-input armory-select" aria-label="Sort Armory items">
                     <option value="magic">Sort: Most Magical</option>
                     <option value="name">Sort: Name (A–Z)</option>
                     <option value="cost_desc">Sort: Highest Value (gp)</option>
@@ -769,7 +769,7 @@
                 <p class="brand-sub">Clone &amp; tune any of 493 NWN2 EE monsters or edit module NPCs — then save directly into <code>modules/</code> for instant Toolset &amp; NWScript spawning.</p>
               </div>
               <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <select id="crTargetModule" class="forge-input" style="width:185px;" title="Target NWN2 Module folder"></select>
+                <select id="crTargetModule" class="forge-input" style="width:185px;" aria-label="Target NWN2 Module folder" title="Target NWN2 Module folder"></select>
                 <button id="crSaveCustomBtn" class="btn-secondary" type="button">Save to My Bestiary</button>
                 <button id="crSaveModuleBtn" class="btn-gold" type="button">⚔ Save .utc to Module</button>
               </div>
@@ -800,8 +800,8 @@
                     </div>
                   </div>
                   <div style="display:flex; gap:8px; margin-bottom:10px;">
-                    <input type="text" id="crSearchInput" class="forge-input" placeholder="Search Dragon, Balor, Orc, Lich, Skeleton..." />
-                    <select id="crSortSelect" class="forge-input" style="width:125px;">
+                    <input type="text" id="crSearchInput" class="forge-input" aria-label="Search creatures and NPCs" placeholder="Search Dragon, Balor, Orc, Lich, Skeleton..." />
+                    <select id="crSortSelect" class="forge-input" style="width:125px;" aria-label="Sort creatures">
                       <option value="cr_asc">CR Low→High</option>
                       <option value="cr_desc">CR High→Low</option>
                       <option value="name">Name A–Z</option>
@@ -913,7 +913,7 @@
                 <p class="brand-sub">Generate Dungeons, Cities &amp; Modular Rooms via <strong>LM Studio</strong> (OpenAI-compatible) + Deterministic NWN2 Geometry, edit &amp; lock rooms on the 2D Map Maker, and export playable <code>modules/</code>.</p>
               </div>
               <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <input type="text" id="procModuleFolder" class="forge-input" style="width:210px;" value="Proc_ruined_dwarven_fortress" title="Target folder under modules/" />
+                <input type="text" id="procModuleFolder" class="forge-input" style="width:210px;" value="Ruined Dwarven Fortress" aria-label="Target NWN2 Module title and folder name" title="Target folder under modules/" />
                 <button id="procExportBtn" class="btn-gold" type="button">⚔ Export Playable NWN2 Module</button>
               </div>
             </div>
@@ -921,7 +921,7 @@
             <!-- LM Studio Backend Bar -->
             <article class="forge-card" style="border-color: var(--border-gold); margin-bottom: 16px;">
               <div class="card-header">
-                <h3>LM Studio / Ollama OpenAI-Compatible Backend</h3>
+                <h3>LM Studio OpenAI-Compatible Backend</h3>
                 <div style="display:flex; gap:8px; align-items:center;">
                   <span id="procLmStatus" class="tag-gold">Not Tested</span>
                   <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="procUseAi" checked /> Use AI Planner</label>
@@ -929,22 +929,21 @@
               </div>
               <div class="proc-lm-bar">
                 <div style="display:flex; gap:6px; align-items:center;">
-                  <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" />
+                  <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" aria-label="LM Studio OpenAI-compatible API Base URL" />
                   <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">LAN .152</button>
-                  <button type="button" id="procPresetOllama" class="pill-btn" title="Ollama on Spark / LAN (:11434)">Ollama :11434</button>
                   <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
                   <button type="button" id="procTestLmBtn" class="pill-btn">Test &amp; Models</button>
                 </div>
-                <select id="procLmModel" class="forge-input"><option value="">Auto / Loaded Model</option></select>
+                <select id="procLmModel" class="forge-input" aria-label="LM Studio Model Selection"><option value="">Auto / Loaded Model</option></select>
                 <div style="display:flex; gap:8px;">
-                  <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" title="Temperature" style="width:82px;" />
-                  <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="4096" class="forge-input" title="Max Tokens" style="width:96px;" />
+                  <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" aria-label="AI Temperature" title="Temperature" style="width:82px;" />
+                  <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="4096" class="forge-input" aria-label="AI Max Tokens" title="Max Tokens" style="width:96px;" />
                 </div>
               </div>
               <details style="margin-top:8px;">
                 <summary style="font-size:12px; color:var(--gold); cursor:pointer;">Advanced AI Controls (System Prompt, API Key, Stop Sequences)</summary>
                 <div class="mini-grid" style="margin-top:8px;">
-                  <div class="field-row"><label for="procLmKey">API Key / Token</label><input type="text" id="procLmKey" value="lm-studio" class="forge-input" /></div>
+                  <div class="field-row"><label for="procLmKey">API Key / Token</label><input type="password" id="procLmKey" value="lm-studio" autocomplete="off" class="forge-input" /></div>
                   <div class="field-row"><label for="procStopSeq">Stop Sequences (comma-separated)</label><input type="text" id="procStopSeq" placeholder="e.g. ```, END_JSON" class="forge-input" /></div>
                 </div>
                 <div class="field-row" style="margin-bottom:0;"><label for="procSystemPrompt">System Prompt</label><textarea id="procSystemPrompt" rows="2" class="forge-input"></textarea></div>
@@ -1040,7 +1039,7 @@
                   <div class="field-row">
                     <label>Room Placeables (Materialized into <code>area1.GIT</code>)</label>
                     <div style="display:flex; gap:6px;">
-                      <select id="procAddPlaceableSel" class="forge-input" style="flex:1;"></select>
+                      <select id="procAddPlaceableSel" class="forge-input" aria-label="Select room placeable prop" style="flex:1;"></select>
                       <button type="button" id="procAddPlaceableBtn" class="pill-btn">+ Add Prop</button>
                     </div>
                     <div id="procRoomPropsPills" class="insp-props" style="margin-top:6px;"></div>
@@ -1051,13 +1050,13 @@
                   <div class="field-row">
                     <label>Creature Encounters, Factions, Behavior &amp; Spawning Rules</label>
                     <div class="mini-grid three-col">
-                      <input type="text" id="procEncName" class="forge-input" placeholder="Creature Name (e.g. Crypt Guard)" />
-                      <select id="procEncFaction" class="forge-input"></select>
-                      <select id="procEncBehavior" class="forge-input"></select>
+                      <input type="text" id="procEncName" class="forge-input" aria-label="Encounter creature name" placeholder="Creature Name (e.g. Crypt Guard)" />
+                      <select id="procEncFaction" class="forge-input" aria-label="Encounter faction"></select>
+                      <select id="procEncBehavior" class="forge-input" aria-label="Encounter behavior"></select>
                     </div>
                     <div class="mini-grid three-col" style="margin-top:6px;">
-                      <select id="procEncSpawnRule" class="forge-input"></select>
-                      <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" title="CR" placeholder="CR" />
+                      <select id="procEncSpawnRule" class="forge-input" aria-label="Encounter spawn rule"></select>
+                      <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" aria-label="Encounter Challenge Rating" title="CR" placeholder="CR" />
                       <button type="button" id="procAddEncBtn" class="pill-btn">+ Add Encounter</button>
                     </div>
                     <div id="procRoomEncList" class="insp-props" style="margin-top:6px;"></div>
@@ -1071,10 +1070,10 @@
                       <button type="button" id="procGenDlgBtn" class="pill-btn">✦ AI Generate Dialogue</button>
                     </label>
                     <div class="mini-grid" style="margin-bottom:6px;">
-                      <input type="text" id="procNpcName" class="forge-input" placeholder="NPC Name (leave blank for none)" />
-                      <input type="text" id="procNpcPersonality" class="forge-input" placeholder="Personality / Role" />
+                      <input type="text" id="procNpcName" class="forge-input" aria-label="Room NPC Name" placeholder="NPC Name (leave blank for none)" />
+                      <input type="text" id="procNpcPersonality" class="forge-input" aria-label="Room NPC Personality or Role" placeholder="Personality / Role" />
                     </div>
-                    <div id="procDlgPreview" class="insp-desc" style="max-height:160px; font-size:13px;">No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.</div>
+                    <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:160px; font-size:13px;">No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.</div>
                   </div>
                 </article>
 
@@ -1156,7 +1155,7 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script src="app.js"></script>
   <script type="module" src="preview3d.js"></script>

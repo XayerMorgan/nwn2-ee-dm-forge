@@ -28,13 +28,83 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+const DUP_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>`;
+
+let _activeModal = null;
+let _modalOpener = null;
+
+function openAccessibleModal(modalEl, initialFocusEl, closeFn) {
+  _modalOpener = document.activeElement;
+  _activeModal = { el: modalEl, closeFn };
+  modalEl.classList.remove("hidden");
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.inert = true;
+  setTimeout(() => {
+    const target = initialFocusEl || modalEl.querySelector("button, input, select, [tabindex='0']");
+    if (target) target.focus();
+  }, 0);
+}
+
+function closeAccessibleModal(modalEl) {
+  modalEl.classList.add("hidden");
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.inert = false;
+  _activeModal = null;
+  if (_modalOpener && typeof _modalOpener.focus === "function") {
+    _modalOpener.focus();
+  }
+  _modalOpener = null;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!_activeModal) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    _activeModal.closeFn();
+    return;
+  }
+  if (e.key === "Tab") {
+    const focusables = Array.from(
+      _activeModal.el.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+});
+
+function hasUnsavedChanges() {
+  if (!state.originalChar || !state.draftChar) return false;
+  return JSON.stringify(state.originalChar) !== JSON.stringify(state.draftChar);
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (hasUnsavedChanges()) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
 function showToast(msg, isError = false) {
   const el = $("toast");
-  el.textContent = msg;
+  el.setAttribute("role", isError ? "alert" : "status");
+  el.setAttribute("aria-live", isError ? "assertive" : "polite");
+  el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss notification">✕</button>`;
+  el.querySelector(".toast-close").addEventListener("click", () => el.classList.add("hidden"));
   el.classList.toggle("error", isError);
   el.classList.remove("hidden");
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => el.classList.add("hidden"), 4200);
+  // Keep errors visible until dismissed so save failures are never missed
+  if (!isError) {
+    showToast._timer = setTimeout(() => el.classList.add("hidden"), 4500);
+  }
 }
 
 function xpForLevel(lvl) {
@@ -168,8 +238,6 @@ function renderVaultList() {
   for (const c of chars) {
     const card = document.createElement("div");
     card.className = "char-card";
-    card.setAttribute("role", "button");
-    card.tabIndex = 0;
 
     const isSel =
       state.originalChar &&
@@ -190,24 +258,28 @@ function renderVaultList() {
 
     const deleteBtnHtml =
       c.sourceType !== "save"
-        ? `<button class="char-delete-btn" title="Delete ${escapeHtml(c.file)} from vault" aria-label="Delete ${escapeHtml(c.name || c.file)}">✕</button>`
+        ? `<button type="button" class="char-delete-btn" title="Delete ${escapeHtml(c.file)} from vault" aria-label="Delete ${escapeHtml(c.name || c.file)}">✕</button>`
         : "";
-    const dupBtnHtml = `<button class="char-action-btn char-dup-btn" title="Duplicate (and optionally flip gender) to Local Vault" aria-label="Duplicate ${escapeHtml(c.name || c.file)}">⧉</button>`;
+    const dupBtnHtml = `<button type="button" class="char-action-btn char-dup-btn" title="Duplicate (and optionally flip gender) to Local Vault" aria-label="Duplicate ${escapeHtml(c.name || c.file)}">${DUP_SVG}</button>`;
 
     card.innerHTML = `
-      <div class="char-card-top">
-        <div class="char-card-name">${escapeHtml(c.name || c.file)}${rolePill}</div>
+      <div class="char-card-row">
+        <button type="button" class="char-card-select" aria-pressed="${isSel ? "true" : "false"}">
+          <div class="char-card-name">${escapeHtml(c.name || c.file)}${rolePill}</div>
+          <div class="char-card-meta">${escapeHtml(c.subraceName || c.raceName || "")} • ${escapeHtml(classText)}</div>
+          <div class="char-card-footer">
+            <span>${escapeHtml(c.file)}</span>
+            <span class="char-card-gold">${Number(c.gold || 0).toLocaleString()} gp</span>
+          </div>
+        </button>
         <div class="char-card-actions">${dupBtnHtml}${deleteBtnHtml}</div>
-      </div>
-      <div class="char-card-meta">${escapeHtml(c.subraceName || c.raceName || "")} • ${escapeHtml(classText)}</div>
-      <div class="char-card-footer">
-        <span>${escapeHtml(c.file)}</span>
-        <span class="char-card-gold">${Number(c.gold || 0).toLocaleString()} gp</span>
       </div>
     `;
 
-    card.addEventListener("click", (e) => {
-      if (e.target.closest(".char-delete-btn") || e.target.closest(".char-dup-btn")) return;
+    card.querySelector(".char-card-select").addEventListener("click", () => {
+      if (hasUnsavedChanges() && !window.confirm("You have unsaved edits to the current character. Discard them and switch?")) {
+        return;
+      }
       if (c.sourceType === "save") {
         loadSaveCharacter(c.saveFolder, c.file);
       } else {
@@ -245,12 +317,12 @@ function openDuplicateModal(charObj) {
   $("dupFirstName").value = `${first} Copy`;
   $("dupLastName").value = last;
   $("dupFlipGender").checked = false;
-  $("duplicateModal").classList.remove("hidden");
+  openAccessibleModal($("duplicateModal"), $("cancelDuplicateBtn"), closeDuplicateModal);
 }
 
 function closeDuplicateModal() {
   state.pendingDuplicate = null;
-  $("duplicateModal").classList.add("hidden");
+  closeAccessibleModal($("duplicateModal"));
 }
 
 async function confirmDuplicateCharacter() {
@@ -293,7 +365,11 @@ function openVisualGuide(section = "races") {
     "NWN2ForgeVisualGuide",
     `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
   );
-  if (win) win.focus();
+  if (win) {
+    win.focus();
+  } else {
+    showToast("Popup blocked — allow popups for 127.0.0.1 or open reference.html in a new tab.", true);
+  }
 }
 
 function openModeHelp(mode) {
@@ -308,7 +384,11 @@ function openModeHelp(mode) {
     "NWN2ForgeModeHelp",
     `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
   );
-  if (win) win.focus();
+  if (win) {
+    win.focus();
+  } else {
+    showToast("Popup blocked — allow popups for 127.0.0.1 or open help.html in a new tab.", true);
+  }
 }
 
 function updateRespecInfo() {
@@ -332,11 +412,11 @@ function openRespecModal() {
   )}</strong> from <strong>${escapeHtml(curClasses)}</strong> to <strong>Level 1 ${escapeHtml(bc.name)}</strong>?<br/><br/>` +
     `${keepXp ? `XP (<strong>${Number(c.experience).toLocaleString()}</strong> — Level ${levelForXp(c.experience)} eligible) will be preserved.` : "XP will be reset to 0."}` +
     `${autoAlign && bc.autoAlign ? `<br/>Alignment will be adjusted to satisfy <strong>${escapeHtml(bc.alignNote)}</strong>.` : ""}`;
-  $("respecModal").classList.remove("hidden");
+  openAccessibleModal($("respecModal"), $("cancelRespecBtn"), closeRespecModal);
 }
 
 function closeRespecModal() {
-  $("respecModal").classList.add("hidden");
+  closeAccessibleModal($("respecModal"));
 }
 
 async function confirmRespecCharacter() {
@@ -379,12 +459,12 @@ function openDeleteModal(charSummary) {
     charSummary.name || charSummary.file
   )}</strong> (<code>${escapeHtml(charSummary.file)}</code>) from <code>${escapeHtml(charSummary.vault)}</code>?`;
   $("confirmDeleteBtn").textContent = "Yes, Delete Character";
-  $("deleteModal").classList.remove("hidden");
+  openAccessibleModal($("deleteModal"), $("cancelDeleteBtn"), closeDeleteModal);
 }
 
 function closeDeleteModal() {
   state.pendingDelete = null;
-  $("deleteModal").classList.add("hidden");
+  closeAccessibleModal($("deleteModal"));
 }
 
 async function confirmDeleteCharacter() {
@@ -439,11 +519,11 @@ function renderAbilityGrid() {
     card.className = "ability-card";
     card.innerHTML = `
       <div class="ability-abbr">${ab.key.toUpperCase()}</div>
-      <div class="ability-name">${ab.name}</div>
+      <label class="ability-name" for="stat-${ab.key}">${ab.name}</label>
       <div class="ability-controls">
-        <button class="stat-step" data-stat="${ab.key}" data-delta="-1">−</button>
-        <input type="number" class="forge-input ability-input" id="stat-${ab.key}" min="1" max="255" value="${val}" />
-        <button class="stat-step" data-stat="${ab.key}" data-delta="1">+</button>
+        <button type="button" class="stat-step" data-stat="${ab.key}" data-delta="-1" aria-label="Decrease ${ab.name}">−</button>
+        <input type="number" class="forge-input ability-input" id="stat-${ab.key}" aria-label="${ab.name} score" min="1" max="255" value="${val}" />
+        <button type="button" class="stat-step" data-stat="${ab.key}" data-delta="1" aria-label="Increase ${ab.name}">+</button>
       </div>
       <div class="ability-mod" id="mod-${ab.key}">${abilityMod(val)}</div>
     `;
@@ -1163,16 +1243,29 @@ async function restoreBackup(backupFile) {
 }
 
 function bindEvents() {
-  // Vault tabs
-  document.querySelectorAll(".vault-tab").forEach((btn) => {
+  // Vault tabs (with full ARIA tab + arrow-key support)
+  const vaultTabs = Array.from(document.querySelectorAll(".vault-tab"));
+  vaultTabs.forEach((btn, idx) => {
     btn.addEventListener("click", async () => {
-      document.querySelectorAll(".vault-tab").forEach((b) => b.classList.remove("active"));
+      vaultTabs.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
       state.activeVault = btn.dataset.vault;
       if (state.activeVault === "saves") {
         await loadSavesList();
       } else {
         renderVaultList();
+      }
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        const next = vaultTabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + vaultTabs.length) % vaultTabs.length];
+        next.focus();
+        next.click();
       }
     });
   });
@@ -1285,12 +1378,17 @@ function bindEvents() {
     }
   });
 
-  // Grimoire tabs
-  document.querySelectorAll(".grimoire-tab").forEach((btn) => {
+  // Grimoire tabs (with full ARIA tab + arrow-key support)
+  const grimoireTabs = Array.from(document.querySelectorAll(".grimoire-tab"));
+  grimoireTabs.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".grimoire-tab").forEach((b) => b.classList.remove("active"));
+      grimoireTabs.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
       document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
       $(`tab-${btn.dataset.tab}`).classList.add("active");
       if (btn.dataset.tab === "appearance") {
         setTimeout(() => {
@@ -1299,6 +1397,14 @@ function bindEvents() {
         }, 40);
       } else if (btn.dataset.tab === "inventory" && !state.armory.loaded) {
         loadArmoryCatalog(true);
+      }
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        const next = grimoireTabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + grimoireTabs.length) % grimoireTabs.length];
+        next.focus();
+        next.click();
       }
     });
   });
@@ -1601,7 +1707,8 @@ async function init() {
   bindEvents();
   try {
     state.lookups = await apiGet("/api/lookups");
-    $("rootPathDisplay").textContent = `Local Vault Grimoire • ${state.lookups.nwn2Root}`;
+    $("rootPathDisplay").textContent = "Local Vault Grimoire • 100% Offline Execution";
+    $("rootPathDisplay").title = `NWN2 Root: ${state.lookups.nwn2Root}`;
     await loadVaults();
     // Auto-select first character in localvault if available
     const lv = state.vaults.find((v) => v.vault === "localvault");

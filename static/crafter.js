@@ -238,7 +238,12 @@ function bindCrafterEvents() {
   document.querySelectorAll(".suite-pill[data-module]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mod = btn.dataset.module;
-      document.querySelectorAll(".suite-pill[data-module]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".suite-pill[data-module]").forEach((b) => {
+      const isAct = b === btn;
+      b.classList.toggle("active", isAct);
+      if (isAct) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
       cEl("characterForgeStage").classList.toggle("hidden", mod !== "character-forge");
       cEl("itemCrafterStage").classList.toggle("hidden", mod !== "item-crafter");
       cEl("creatureTunerStage").classList.toggle("hidden", mod !== "creature-tuner");
