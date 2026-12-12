@@ -1219,25 +1219,33 @@ async function loadProceduralModulesList() {
 
 function goToLcarsStage(stageNum) {
   const n = Number(stageNum) || 1;
+  let activeSec = null;
   document.querySelectorAll(".lcars-stage").forEach((sec) => {
-    sec.classList.toggle("active", sec.id === `lcarsStage${n}`);
+    const isAct = sec.id === `lcarsStage${n}`;
+    sec.classList.toggle("active", isAct);
+    if (isAct) activeSec = sec;
   });
   document.querySelectorAll(".lcars-step-pill[data-lcars-stage]").forEach((pill) => {
     const sn = Number(pill.dataset.lcarsStage);
     pill.classList.toggle("active", sn === n);
     pill.classList.toggle("done", sn < n);
+    if (sn === n) pill.setAttribute("aria-current", "step");
+    else pill.removeAttribute("aria-current");
   });
+  if (activeSec) {
+    activeSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
   if (n === 3) {
     setTimeout(() => drawProcMap(), 40);
   }
 }
 
 async function runStoryExtraction(advanceToStage2 = false) {
+  // Immediately move to Stage 02 so the user sees the Parse & Tune tab live while AI extracts!
+  if (advanceToStage2) goToLcarsStage(2);
   const story = pEl("procHooks")?.value.trim() || "";
   if (!story) {
-    if (advanceToStage2) {
-      goToLcarsStage(2);
-    } else {
+    if (!advanceToStage2) {
       showToast("Write or paste your dungeon storyline in Stage 01 first!", true);
     }
     return;
@@ -1290,12 +1298,17 @@ async function runStoryExtraction(advanceToStage2 = false) {
 }
 
 function bindProceduralEvents() {
-  // 4-Stage Fantasy LCARS Stepper Rail & Next/Back buttons
-  document.querySelectorAll(".lcars-step-pill[data-lcars-stage]").forEach((pill) => {
-    pill.addEventListener("click", () => goToLcarsStage(pill.dataset.lcarsStage));
-  });
-  document.querySelectorAll("[data-lcars-goto]").forEach((btn) => {
-    btn.addEventListener("click", () => goToLcarsStage(btn.dataset.lcarsGoto));
+  // Delegated 4-Stage Fantasy LCARS Stepper Rail & Next/Back navigation (works on any child click!)
+  document.getElementById("proceduralStudioStage")?.addEventListener("click", (e) => {
+    const pill = e.target.closest(".lcars-step-pill[data-lcars-stage]");
+    if (pill) {
+      goToLcarsStage(pill.dataset.lcarsStage);
+      return;
+    }
+    const gotoBtn = e.target.closest("[data-lcars-goto]");
+    if (gotoBtn) {
+      goToLcarsStage(gotoBtn.dataset.lcarsGoto);
+    }
   });
 
   // Stage 01: AI Story Writer from 1-Sentence Seed
@@ -1337,7 +1350,7 @@ function bindProceduralEvents() {
       document.querySelectorAll("[data-proc-mode]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       procState.mode = btn.dataset.procMode;
-      pEl("procSingleArchRow").classList.toggle("hidden", procState.mode !== "room");
+      pEl("procSingleArchRow")?.classList.toggle("hidden", procState.mode !== "room");
     });
   });
 
