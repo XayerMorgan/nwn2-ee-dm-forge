@@ -1403,24 +1403,6 @@ async function exportProceduralModule() {
 
 async function loadProceduralModulesList() {
   const box = pEl("procModuleList");
-  // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
-  const bottomBar = pEl("procBottomAiBar");
-  const bottomDesc = pEl("procBottomAiDesc");
-  const aiBtn = pEl("procModeAiBtn");
-  const offBtn = pEl("procModeOfflineBtn");
-  if (bottomBar) bottomBar.classList.toggle("offline-mode", !useAi);
-  if (aiBtn) aiBtn.classList.toggle("active", useAi);
-  if (offBtn) offBtn.classList.toggle("active", !useAi);
-  if (bottomDesc) {
-    if (_aiConnected && useAi) {
-      bottomDesc.innerHTML = `<strong>✓ AI Connected (${escapeHtml(model)}):</strong> AI Story Writing, Story-to-Factions, Room Cast &amp; Dialogue are ready.`;
-    } else if (!useAi) {
-      bottomDesc.innerHTML = `<strong>⚙ Offline Mode (No AI):</strong> Deterministic Progressive Dungeons, 2D Map Painter, Real Interiors, Vendors &amp; Factions work 100% offline.`;
-    } else {
-      bottomDesc.innerHTML = `<strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.`;
-    }
-  }
-
   if (!box) return;
   try {
     const data = await apiGet("/api/procedural/modules");
