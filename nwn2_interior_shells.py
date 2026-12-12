@@ -19,6 +19,7 @@ authentic indoor walls, ceilings, floors, furniture, lights, and baked walkmeshe
 
 from __future__ import annotations
 
+import copy
 import math
 import struct
 from pathlib import Path
@@ -128,6 +129,129 @@ INTERIOR_SHELL_POOLS: Dict[str, List[Tuple[str, str, str]]] = {
 INTERIOR_SHELL_MAP: Dict[str, Tuple[str, str, str]] = {
     k: v[0] for k, v in INTERIOR_SHELL_POOLS.items()
 }
+
+# Massive multi-room contiguous NWN2:EE dungeon complexes (65m-122m span) for Single-Map Mode!
+CONTIGUOUS_MEGA_DUNGEONS: List[Tuple[str, str, str]] = [
+    ("2000_neverwinter.mod", "2060brycetomb", "Grand Mausoleum & Catacomb Complex (110m×100m)"),
+    ("1200_highcliff.mod", "1212_crypt", "Ancient Stone Crypt Labyrinth (102m×104m)"),
+    ("1600_githyanki_caves.mod", "1623_complex_in", "Subterranean Cult Stronghold (87m×112m)"),
+    ("1300_old_owl_well.mod", "1319_eyegougerl2", "Deep Cavern Fortress (110m×122m)"),
+    ("2100_crossroad_keep_a2.mod", "2110_ck_inter", "Fortress Great Hall & Wings (65m×47m)"),
+    ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Underkeep Dungeon Complex (70m×19m)"),
+    ("1200_highcliff.mod", "1207_liz1_int", "Sunken Subterranean Ruins (47m×70m)"),
+]
+
+
+def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str, Any]]:
+    """
+    Extract ONE massive multi-room contiguous NWN2:EE interior dungeon complex
+    rotated by `seed_variant` so the entire adventure plays seamlessly on ONE map
+    with zero loading screens between rooms!
+    """
+    mods_dir = _nwn2_modules_dir()
+    if not mods_dir:
+        return None
+    pool = list(CONTIGUOUS_MEGA_DUNGEONS)
+    rot = abs(int(seed_variant)) % len(pool)
+    pool = pool[rot:] + pool[:rot]
+
+    chosen = None
+    for cand in pool:
+        if (mods_dir / cand[0]).is_file():
+            chosen = cand
+            break
+    if chosen is None:
+        return None
+
+    mfn, ares, label = chosen
+    raw_files = _read_erf_area_files(mods_dir / mfn, ares)
+    if not raw_files:
+        return None
+
+    # Reuse extract_interior_shell's sanitization by temporarily calling a shared helper
+    are = parse_gff(raw_files[RES_ARE])
+    git = parse_gff(raw_files[RES_GIT])
+    for sf in _AREA_SCRIPT_FIELDS:
+        if sf in are.root.fields:
+            are.root.set_value(sf, "", GFF_CRESREF)
+
+    orig_wps = git.root.get("WaypointList") or []
+    orig_crs = git.root.get("Creature List") or []
+    orig_doors = git.root.get("Door List") or []
+    orig_plcs = git.root.get("Placeable List") or []
+
+    wp_coords = [(float(w.get("XPosition", 0.0)), float(w.get("YPosition", 0.0))) for w in orig_wps if isinstance(w, GffStruct)]
+    cr_coords = [(float(c.get("XPosition", 0.0)), float(c.get("YPosition", 0.0))) for c in orig_crs if isinstance(c, GffStruct)]
+
+    # Sanitize placeables & doors (strip campaign scripts, keep physical geometry)
+    clean_plcs: List[GffStruct] = []
+    for p in orig_plcs:
+        if not isinstance(p, GffStruct):
+            continue
+        p_copy = copy.deepcopy(p)
+        for sf in _OBJ_SCRIPT_FIELDS:
+            if sf in p_copy.fields:
+                p_copy.set_value(sf, "", GFF_CRESREF)
+        if "TrapFlag" in p_copy.fields:
+            p_copy.set_value("TrapFlag", 0, GFF_BYTE)
+        clean_plcs.append(p_copy)
+
+    clean_doors: List[GffStruct] = []
+    for d in orig_doors:
+        if not isinstance(d, GffStruct):
+            continue
+        d_copy = copy.deepcopy(d)
+        for sf in _OBJ_SCRIPT_FIELDS:
+            if sf in d_copy.fields:
+                d_copy.set_value(sf, "", GFF_CRESREF)
+        d_copy.set_value("LinkedTo", "", GFF_CEXOS_STRING)
+        d_copy.set_value("LinkedToFlags", 0, GFF_BYTE)
+        d_copy.set_value("Locked", 0, GFF_BYTE)
+        d_copy.set_value("Plot", 0, GFF_BYTE)
+        if "TrapFlag" in d_copy.fields:
+            d_copy.set_value("TrapFlag", 0, GFF_BYTE)
+        clean_doors.append(d_copy)
+
+    git.root.set_value("Creature List", [], GFF_LIST)
+    git.root.set_value("Encounter List", [], GFF_LIST)
+    git.root.set_value("TriggerList", [], GFF_LIST)
+    git.root.set_value("StoreList", [], GFF_LIST)
+    git.root.set_value("WaypointList", [], GFF_LIST)
+    git.root.set_value("Placeable List", clean_plcs, GFF_LIST)
+    git.root.set_value("Door List", clean_doors, GFF_LIST)
+
+    all_walkable = wp_coords + cr_coords
+    if clean_doors and all_walkable:
+        d0x, d0y = float(clean_doors[0].get("X", 0.0)), float(clean_doors[0].get("Y", 0.0))
+        near_front = sorted(all_walkable, key=lambda pt: math.hypot(pt[0] - d0x, pt[1] - d0y))
+        entry_spot = (round(near_front[0][0], 2), round(near_front[0][1], 2))
+    elif all_walkable:
+        entry_spot = (round(all_walkable[0][0], 2), round(all_walkable[0][1], 2))
+    else:
+        entry_spot = (20.0, 20.0)
+
+    # Sort all distinct walkable spots by distance from entry_spot (0m -> 110m+)
+    distinct_spots: List[Tuple[float, float]] = []
+    for pt in sorted(all_walkable, key=lambda p: math.hypot(p[0] - entry_spot[0], p[1] - entry_spot[1])):
+        rx, ry = round(pt[0], 2), round(pt[1], 2)
+        if all(math.hypot(rx - fx, ry - fy) >= 2.2 for fx, fy in distinct_spots):
+            distinct_spots.append((rx, ry))
+    if not distinct_spots:
+        distinct_spots = [entry_spot]
+
+    return {
+        "shellLabel": label,
+        "shellResRef": ares,
+        "are": are,
+        "git": git,
+        "gicBytes": raw_files.get(RES_GIC, b""),
+        "trnBytes": raw_files.get(RES_TRN, b""),
+        "trxBytes": raw_files.get(RES_TRX, b""),
+        "doors": clean_doors,
+        "entrySpot": entry_spot,
+        "floorSpots": distinct_spots,
+        "allWalkable": distinct_spots,
+    }
 
 # Script fields stripped from campaign ARE / Placeables / Doors so no campaign scripts fire
 _AREA_SCRIPT_FIELDS = ("OnEnter", "OnExit", "OnHeartbeat", "OnUserDefined")

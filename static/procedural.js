@@ -1727,7 +1727,7 @@ function goToLcarsStage(stageNum) {
   }
   if (window.ForgeAudio) {
     window.ForgeAudio.playSfx("parchment");
-    window.ForgeAudio.playVoice(`stage${n}`);
+    window.ForgeAudio.playVoice(`stage${n}`, { once: true });
   }
 }
 
@@ -1997,7 +1997,8 @@ function bindProceduralEvents() {
         params: {
           targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
           roomCount: Math.max(3, Math.min(20, parseInt(pEl("wizScope")?.value || "8", 10) || 8)),
-          npcCount: Math.max(0, Math.min(20, parseInt(pEl("wizNpcCount")?.value || "6", 10) || 6)),
+          enemyCount: Math.max(5, Math.min(40, parseInt(pEl("wizNpcCount")?.value || "20", 10) || 20)),
+          contiguousMap: (pEl("wizMapMode")?.value || "contiguous") === "contiguous",
           escalationCurve: pEl("wizCurve")?.value || "progressive",
           combatDensity: pEl("wizCombatDensity")?.value || "rich",
           stockSupplyChest: Boolean(pEl("wizSupplyChest")?.checked),

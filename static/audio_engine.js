@@ -39,6 +39,7 @@
   let activeVoice = null;
   let bgmAudio = null;
   let welcomePlayed = false;
+  const playedStageCues = new Set();
 
   function savePrefs() {
     try {
@@ -89,8 +90,12 @@
     }
   }
 
-  function playVoice(key) {
+  function playVoice(key, opts = {}) {
     if (prefs.muted || !prefs.voiceEnabled) return;
+    if (opts && opts.once) {
+      if (playedStageCues.has(key)) return;
+      playedStageCues.add(key);
+    }
     const src = VOICE_FILES[key];
     if (!src) return;
     if (activeVoice) {

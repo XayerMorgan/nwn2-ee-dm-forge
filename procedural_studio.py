@@ -53,6 +53,7 @@ from gff import (
 )
 from item_crafter import build_forged_item_struct
 from nwn2_interior_shells import (
+    extract_contiguous_dungeon_shell,
     extract_flat_exterior_shell,
     extract_interior_shell,
     load_utm_store_struct,
@@ -884,7 +885,302 @@ def export_procedural_nwn2_module(
     used_shell_resrefs: set = set()
     plan_seed_int = _safe_int(plan.get("seed"), random.SystemRandom().randint(100000, 999999))
 
-    for idx, room in enumerate(rooms):
+    # === CONTIGUOUS SINGLE-MAP DUNGEON PATH (Default: ONE massive seamless NWN2:EE dungeon, zero loading screens!) ===
+    use_contiguous = bool(plan.get("contiguousMap", True)) and plan_mode == "dungeon"
+    contiguous_shell = extract_contiguous_dungeon_shell(plan_seed_int) if use_contiguous else None
+    if contiguous_shell is not None:
+        mod_display_name = str(plan.get("moduleName") or mod_folder).strip() or "Forged Dungeon"
+        ares = "pr_area_1"
+        area_list_structs.append(GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, ares)}))
+        total_real_interiors = 1
+        if contiguous_shell["gicBytes"]:
+            (mod_dir / f"{ares}.GIC").write_bytes(contiguous_shell["gicBytes"])
+        if contiguous_shell["trnBytes"]:
+            (mod_dir / f"{ares}.TRN").write_bytes(contiguous_shell["trnBytes"])
+        if contiguous_shell["trxBytes"]:
+            (mod_dir / f"{ares}.trx").write_bytes(contiguous_shell["trxBytes"])
+
+        are = contiguous_shell["are"]
+        are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, mod_display_name)]), GFF_CEXOLOC_STRING)
+        are.root.set_value("Tag", ares.upper(), GFF_CEXOS_STRING)
+        are.root.set_value("ResRef", ares, GFF_CRESREF)
+        (mod_dir / f"{ares}.ARE").write_bytes(serialize_gff(are))
+
+        git = contiguous_shell["git"]
+        ap = git.root.get("AreaProperties")
+        if isinstance(ap, GffStruct):
+            audio = (rooms[0].get("audio") or {}) if rooms else {}
+            ap.set_value("MusicDay", int(audio.get("musicDay", 103)), GFF_INT)
+            ap.set_value("MusicBattle", int(audio.get("musicBattle", 40)), GFF_INT)
+            ap.set_value("AmbientSndDay", int(audio.get("ambient", 15)), GFF_INT)
+            ap.set_value("AmbientSndNight", int(audio.get("ambient", 14)), GFF_INT)
+
+        area_lights = list(git.root.get("LightList") or [])
+        area_plcs = list(git.root.get("Placeable List") or [])
+        area_doors = list(contiguous_shell["doors"])
+        area_wps: List[GffStruct] = []
+        area_creatures: List[GffStruct] = []
+        area_stores: List[GffStruct] = []
+
+        entry_x, entry_y = contiguous_shell["entrySpot"]
+        first_area_entry = (entry_x, entry_y)
+        all_spots = list(contiguous_shell["floorSpots"])  # Already sorted 0m -> 110m+ from entry_spot!
+        # Safe combat spots are ALWAYS >= 14m from player's starting point so you never get ambushed on spawn!
+        combat_spots = [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 14.0] or all_spots[max(1, len(all_spots)//4):] or all_spots
+        friendly_spots = [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 4.5] or all_spots
+
+        area_shells_summary.append({
+            "area": ares,
+            "room": f"{mod_display_name} ({len(rooms)} Zones — Contiguous Single Map)",
+            "kind": "contiguous_dungeon",
+            "shell": contiguous_shell["shellLabel"],
+        })
+
+        n_rooms = max(1, len(rooms))
+        c_cursor = 0
+        f_cursor = 0
+
+        for idx, room in enumerate(rooms):
+            rname = _strip_room_number_suffix(str(room.get("name", f"Chamber {idx + 1}")))
+            room["name"] = rname
+            frac = idx / max(1, n_rooms - 1)
+            # Pick zone anchor along the distance-sorted walkable spine (Entrance -> Mid -> Vault -> Deepest Boss!)
+            z_idx = min(len(all_spots) - 1, int(round(frac * (len(all_spots) - 1))))
+            zx, zy = all_spots[z_idx]
+
+            # Map-note waypoint for this zone so the player sees all chambers on the contiguous minimap
+            if proto_wp is not None:
+                wp = copy.deepcopy(proto_wp)
+                wp.set_value("XPosition", zx, GFF_FLOAT)
+                wp.set_value("YPosition", zy, GFF_FLOAT)
+                wp.set_value("ZPosition", 0.0, GFF_FLOAT)
+                wp.set_value("Tag", f"PROC_ZONE_{idx + 1}", GFF_CEXOS_STRING)
+                wp.set_value("HasMapNote", 1, GFF_BYTE)
+                wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+                wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
+                wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
+                area_wps.append(wp)
+
+            # Forge .UTI loot & place a stocked Strongbox in this zone
+            zone_loot: List[GffStruct] = []
+            for l_idx, lt_item in enumerate(room.get("loot") or []):
+                enh = max(1, min(10, int(lt_item.get("enhancement", 2))))
+                uti_s = build_forged_item_struct(
+                    {
+                        "baseKey": str(lt_item.get("baseKey", "longsword")),
+                        "name": str(lt_item.get("name", "Ancient Relic")),
+                        "description": f"Discovered in {rname} ({plan.get('theme', '')}).",
+                        "tag": f"PR_LOOT_{idx + 1}_{l_idx + 1}",
+                        "cost": int(lt_item.get("value", enh * 3000)),
+                        "enchantments": [{"id": "enhancement", "subtype": 0, "value": enh}],
+                    }
+                )
+                uti_name = f"pr_loot_{idx + 1}_{l_idx + 1}.uti"
+                (mod_dir / uti_name).write_bytes(serialize_gff(GffFile("UTI ", "V3.2", uti_s)))
+                created_utis.append(uti_name)
+                zone_loot.append(uti_s)
+
+            if zone_loot and proto_plc is not None:
+                chest = copy.deepcopy(proto_plc)
+                chest.struct_id = 9
+                chest.set_value("X", round(zx + 1.2, 2), GFF_FLOAT)
+                chest.set_value("Y", round(zy + 1.2, 2), GFF_FLOAT)
+                chest.set_value("Z", 0.0, GFF_FLOAT)
+                chest.set_value("Bearing", 0.0, GFF_FLOAT)
+                chest.set_value("TemplateResRef", "plc_mc_chest01", GFF_CRESREF)
+                chest.set_value("Appearance", 750, GFF_DWORD)
+                chest.set_value("Tag", f"PR_LOOT_CHEST_{idx + 1}", GFF_CEXOS_STRING)
+                chest.set_value("LocName", GffLocString(strref=-1, substrings=[(0, f"{rname} Strongbox")]), GFF_CEXOLOC_STRING)
+                chest.set_value("HasInventory", 1, GFF_BYTE)
+                chest.set_value("ItemList", [copy.deepcopy(ls) for ls in zone_loot], GFF_LIST)
+                area_plcs.append(chest)
+
+            # Place ALL Hostile Encounters in this zone (strictly >= 14m from entrance!)
+            zone_combat_anchor = min(len(combat_spots) - 1, int(round(frac * (len(combat_spots) - 1))))
+            for e_idx, enc in enumerate(room.get("encounters") or []):
+                tmpl = str(enc.get("template") or "c_goblin")
+                try:
+                    base_gff = CREATURE_CATALOG.load_template_gff(tmpl)
+                except Exception:
+                    base_gff = CREATURE_CATALOG.load_template_gff("c_goblin")
+                resref = f"pr_{idx + 1}_{e_idx + 1}"
+                cr = int(enc.get("cr", plan.get("difficulty", 5)))
+                faction_id = int(enc.get("faction", 7))
+                behavior = str(enc.get("behavior", "guard"))
+                count = max(1, min(10, int(enc.get("count", 1))))
+
+                dest_utc, _ = save_utc_file(
+                    mod_dir,
+                    backup_dir,
+                    base_gff,
+                    {
+                        "firstName": str(enc.get("name", "Dungeon Foe")),
+                        "lastName": "",
+                        "resref": resref,
+                        "tag": resref.upper(),
+                        "faction": faction_id,
+                        "cr": float(cr),
+                        "classLevel": max(1, cr),
+                        "maxHp": max(18, cr * 16),
+                        "naturalAc": max(1, cr // 2),
+                        "bab": max(1, cr),
+                        "description": f"{behavior.title()} encounter in {rname}.",
+                    },
+                )
+                created_utcs.append(dest_utc.name)
+
+                for c_i in range(count):
+                    c_struct = copy.deepcopy(base_gff.root)
+                    c_struct.struct_id = 4
+                    sp_idx = (zone_combat_anchor + c_i + (c_cursor % 3)) % len(combat_spots)
+                    c_cursor += 1
+                    bx, by = combat_spots[sp_idx]
+                    ang = (2.0 * math.pi * c_i) / max(1, count)
+                    # Slight spread around the verified walkable spot so squad members don't stack
+                    ex = round(bx + math.cos(ang) * (1.2 if count > 1 else 0.0), 2)
+                    ey = round(by + math.sin(ang) * (1.2 if count > 1 else 0.0), 2)
+                    c_struct.set_value("XPosition", ex, GFF_FLOAT)
+                    c_struct.set_value("YPosition", ey, GFF_FLOAT)
+                    c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
+                    c_struct.set_value("XOrientation", 0.0, GFF_FLOAT)
+                    c_struct.set_value("YOrientation", 1.0, GFF_FLOAT)
+                    area_creatures.append(c_struct)
+
+            # Place Friendly Story Cast NPCs (Dramatis Personae) in their assigned zones
+            cast_list = [n for n in (room.get("npcs") or []) if isinstance(n, dict) and n.get("name")]
+            if not cast_list and isinstance(room.get("npc"), dict) and room["npc"].get("name"):
+                cast_list = [room["npc"]]
+            for n_i, npc in enumerate(cast_list[:6]):
+                npc_resref = f"pr_n_{idx + 1}_{n_i + 1}"
+                npc_tag = npc_resref.upper()
+                role = str(npc.get("role", "quest_giver")).lower()
+                store_type = str(npc.get("storeType", "")).lower()
+                is_vendor = role == "vendor" or bool(store_type)
+                gender_val = 1 if (str(npc.get("gender", "")).lower() == "female" or role == "waitress") else 0
+
+                if idx == 0:
+                    nx_pos, ny_pos = friendly_spots[min(n_i, len(friendly_spots) - 1)]
+                else:
+                    nf_idx = min(len(friendly_spots) - 1, int(round(frac * (len(friendly_spots) - 1))) + n_i)
+                    nx_pos, ny_pos = friendly_spots[nf_idx]
+                f_cursor += 1
+
+                store_tag = ""
+                if is_vendor:
+                    store_tag = f"PR_ST_{idx + 1}_{n_i + 1}"
+                    st_struct = load_utm_store_struct(store_type or "sundries", store_tag, f"{npc['name']}'s Wares", nx_pos, ny_pos, 0.0)
+                    if st_struct is not None:
+                        area_stores.append(st_struct)
+                    else:
+                        store_tag = ""
+
+                dlg_tree = npc.get("dialogue") or build_default_dialogue_tree(
+                    npc["name"], rname, str(plan.get("theme", "")), str(plan.get("faction", "")), str(plan.get("storyHooks", ""))
+                )
+                dlg_name = f"{npc_resref}.dlg"
+                (mod_dir / dlg_name).write_bytes(compile_dialogue_tree_to_dlg(dlg_tree, store_tag=store_tag))
+                created_dlgs.append(dlg_name)
+
+                try:
+                    npc_base = CREATURE_CATALOG.load_template_gff("c_halforc")
+                except Exception:
+                    npc_base = CREATURE_CATALOG.load_template_gff("c_goblin")
+                default_fac = 3 if is_vendor else (4 if role == "guard" else 2)
+                npc_faction = int(npc.get("faction", default_fac))
+                dest_npc, _ = save_utc_file(
+                    mod_dir,
+                    backup_dir,
+                    npc_base,
+                    {
+                        "firstName": str(npc["name"]),
+                        "lastName": "",
+                        "resref": npc_resref,
+                        "tag": npc_tag,
+                        "faction": npc_faction,
+                        "conversation": npc_resref,
+                        "gender": gender_val,
+                        "cr": 3.0,
+                        "classLevel": 3,
+                        "maxHp": 45,
+                        "appearance": 6,
+                        "race": 6,
+                        "subrace": 17,
+                        "description": str(npc.get("personality", "")),
+                        "flags": {"plot": True, "immortal": False, "lootable": False, "disarmable": False},
+                    },
+                )
+                created_utcs.append(dest_npc.name)
+                npc_git = copy.deepcopy(npc_base.root)
+                npc_git.struct_id = 4
+                npc_git.set_value("XPosition", nx_pos, GFF_FLOAT)
+                npc_git.set_value("YPosition", ny_pos, GFF_FLOAT)
+                npc_git.set_value("ZPosition", 0.0, GFF_FLOAT)
+                npc_git.set_value("XOrientation", 0.0, GFF_FLOAT)
+                npc_git.set_value("YOrientation", 1.0, GFF_FLOAT)
+                area_creatures.append(npc_git)
+
+                ai_profiles.append({
+                    "id": npc_resref,
+                    "name": npc["name"],
+                    "role": role,
+                    "dlgFile": dlg_name,
+                    "utcFile": dest_npc.name,
+                    "areaResRef": ares,
+                    "roomName": rname,
+                    "faction": npc_faction,
+                    "dialogue": dlg_tree,
+                })
+
+        # Zero Empty Boxes Guarantee across the entire contiguous dungeon!
+        c_rng = random.Random(plan_seed_int + 77)
+        c_enh = max(1, min(5, (_safe_int(plan.get("difficulty"), 8) + 2) // 4))
+        _amb_pool = [
+            ("ring", "Signet Ring of Warding"),
+            ("amulet", "Tarnished Silver Amulet"),
+            ("dagger", "Honed Assassin's Dagger"),
+            ("longsword", "Tempered Adventurer's Blade"),
+            ("greatsword", "Runed Vanguard Greatsword"),
+            ("fullplate", "Forged Sentinel Armor"),
+        ]
+        stocked_cnt = 0
+        for p_i, plc_s in enumerate(area_plcs):
+            if not int(plc_s.get("HasInventory", 0) or 0):
+                continue
+            cur_items = plc_s.get("ItemList")
+            if isinstance(cur_items, list) and len(cur_items) > 0:
+                stocked_cnt += 1
+                continue
+            if stocked_cnt >= 10:
+                plc_s.set_value("HasInventory", 0, GFF_BYTE)
+                continue
+            bk, bn = c_rng.choice(_amb_pool)
+            ae = max(1, min(5, c_enh + c_rng.choice([0, 0, 1])))
+            plc_s.set_value("ItemList", [build_forged_item_struct({
+                "baseKey": bk, "name": f"{bn} +{ae}", "description": f"Recovered in {mod_display_name}.",
+                "tag": f"PR_AMB_1_{p_i + 1}", "cost": ae * 1400,
+                "enchantments": [{"id": "enhancement", "subtype": 0, "value": ae}],
+            })], GFF_LIST)
+            stocked_cnt += 1
+
+        git.root.set_value("WaypointList", area_wps, GFF_LIST)
+        git.root.set_value("LightList", area_lights, GFF_LIST)
+        git.root.set_value("Placeable List", area_plcs, GFF_LIST)
+        git.root.set_value("Door List", area_doors, GFF_LIST)
+        git.root.set_value("Creature List", area_creatures, GFF_LIST)
+        if area_stores:
+            git.root.set_value("StoreList", area_stores, GFF_LIST)
+        (mod_dir / f"{ares}.GIT").write_bytes(serialize_gff(git))
+
+        total_wps = len(area_wps)
+        total_lights = len(area_lights)
+        total_plcs = len(area_plcs)
+        total_doors = len(area_doors)
+        total_placed_creatures = len(area_creatures)
+        rooms_to_iterate = []  # Skip multi-area instanced loop!
+    else:
+        rooms_to_iterate = rooms
+
+    for idx, room in enumerate(rooms_to_iterate):
         rid = str(room.get("id", f"room_{idx + 1}"))
         ares = area_resrefs[rid]
         rname = _strip_room_number_suffix(str(room.get("name", f"Room {idx + 1}")))
@@ -2034,7 +2330,9 @@ def generate_progressive_dungeon_plan(
     room_count = max(3, min(20, int(params.get("roomCount", 8))))
     curve = str(params.get("escalationCurve", "progressive")).lower()
     combat_density = str(params.get("combatDensity", "rich")).lower()
-    requested_npcs = max(0, min(20, _safe_int(params.get("npcCount"), 4)))
+    # Explicit HOSTILE ENEMY COUNT (default 20 bad guys to fight — NOT 20 friendly prisoners!)
+    requested_enemies = max(4, min(40, _safe_int(params.get("enemyCount", params.get("npcCount")), 20)))
+    contiguous_map = bool(params.get("contiguousMap", True))
     theme = str(params.get("theme") or "Vault of the Ashen Ledger").strip()
     story_hooks = str(params.get("storyHooks") or "").strip()
     stock_supply = bool(params.get("stockSupplyChest", True))
@@ -2282,45 +2580,54 @@ def generate_progressive_dungeon_plan(
         if explicit_villain and rooms[-1].get("encounters"):
             rooms[-1]["encounters"][0]["name"] = explicit_villain
 
-    # 5b. Honor requested total Story NPCs (`requested_npcs` up to 20!) by seeding additional
-    #     story-tied scouts, survivors, lore-keepers & captives across chambers when requested > current count!
-    cur_npc_total = sum(len(r.get("npcs") or []) for r in rooms)
-    if requested_npcs > cur_npc_total and n >= 2:
-        story_snip = (story_hooks.splitlines()[0] if story_hooks else theme)[:80]
-        extra_roles = [
-            ("scout", "Forward Scout", 2, f"Stay low — {primary_antag} patrols are thick ahead ({story_snip}). Search the strongboxes before pressing on."),
-            ("patron", "Trapped Survivor", 2, f"Thank the gods! {primary_antag} drove us into this chamber. Watch out for their elite wardens deeper inside."),
-            ("vendor", "Clandestine Quartermaster", 3, f"Psst — I slipped past {primary_antag} with spare potions and blades if you need resupply."),
-            ("guard", f"{fac_cfg.get('goodFactionName', 'Allied')} Vanguard", 4, f"We're holding this corridor against {primary_antag}. Press on toward {explicit_villain or 'their commander'}!"),
-        ]
-        extra_i = 0
-        while cur_npc_total < requested_npcs and extra_i < 20:
-            r_target = rooms[extra_i % max(1, n - 1)]
-            erole, ename, efac, egreet = extra_roles[extra_i % len(extra_roles)]
-            npc_extra = {
-                "name": f"{ename} {extra_i + 1}",
-                "role": erole,
-                "faction": efac,
-                "gender": extra_i % 2,
-                "zonePos": "mid",
-                "triggerMode": "area_trigger" if area_trigger_dlgs else "on_click",
-                "personality": f"Story-tied {ename.lower()} encountered during the delve.",
-                "dialogue": {
-                    "greeting": egreet,
-                    "choices": [
-                        {"player": "Tell me what awaits deeper inside.", "npc": f"{explicit_villain or primary_antag} holds the innermost sanctum. Keep your guard up!"},
-                        {"player": "Stay safe — we'll clear the dungeon.", "npc": "May fortune favor your blade."},
-                    ],
-                },
-            }
-            r_target["npcs"] = list(r_target.get("npcs") or [])
-            r_target["npcs"].append(npc_extra)
-            if not r_target.get("npc"):
-                r_target["npc"] = npc_extra
-            cur_npc_total += 1
-            extra_i += 1
+    # 5b. Calibrate EXACT Total Hostile Enemies (`requested_enemies`, e.g. 20 bad guys!)
+    #     with rich, unnumbered fantasy enemy titles — NEVER spawning 20 numbered friendly NPCs!
+    plan["contiguousMap"] = contiguous_map
+    enemy_titles = [
+        "Zealot", "Shadowblade", "Warden", "Bloodsworn Marauder",
+        "Acolyte", "Inquisitor", "Ironclad Reaver", "Crypt Stalker",
+        "Hexblade", "Executioner", "Sentinel", "Dread Vanguard",
+    ]
+    combat_rooms = [r for i, r in enumerate(rooms) if i > 0 and i < n - 1 and r.get("archetype") != "treasure_vault"]
+    if not combat_rooms and n >= 2:
+        combat_rooms = rooms[1:]
+    # Clear Room 1 (Entrance) of hostile enemies so players NEVER get ambushed on spawn!
+    if rooms:
+        rooms[0]["encounters"] = []
+    cur_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
+    if combat_rooms:
+        # Scale / add enemy squads to hit requested_enemies cleanly
+        seed_off = _safe_int(plan.get("seed"), 7)
+        for ci, cr_room in enumerate(combat_rooms):
+            for ei, enc in enumerate(cr_room.get("encounters") or []):
+                title = enemy_titles[(ci * 2 + ei + seed_off) % len(enemy_titles)]
+                enc["name"] = f"{primary_antag} {title}"
+        # Adjust counts cleanly to match requested_enemies
+        guard_loop = 0
+        while cur_foes < requested_enemies and guard_loop < 60:
+            r_pick = combat_rooms[guard_loop % len(combat_rooms)]
+            encs = r_pick.get("encounters") or []
+            if encs:
+                encs[0]["count"] = min(8, int(encs[0].get("count", 1)) + 1)
+                cur_foes += 1
+            else:
+                title = enemy_titles[(guard_loop + seed_off) % len(enemy_titles)]
+                r_pick["encounters"] = [{
+                    "name": f"{primary_antag} {title}",
+                    "template": low_tmpl,
+                    "cr": max(1, target_lvl - 1),
+                    "count": 2,
+                    "role": "Guard",
+                    "faction": 7,
+                    "behavior": "guard",
+                    "spawnRule": "placed",
+                    "zonePos": "deep",
+                }]
+                cur_foes += 2
+            guard_loop += 1
 
-    plan["aiNote"] = f"{topo_kind.replace('_', ' ').title()} ({curve.replace('_', ' ').title()}) • Seed #{plan.get('seed')} • {gear_readiness['summary']}"
+    map_lbl = "Contiguous Single Map" if contiguous_map else "Multi-Area Instanced"
+    plan["aiNote"] = f"{map_lbl} • {topo_kind.replace('_', ' ').title()} • {cur_foes} Hostiles • Seed #{plan.get('seed')}"
     return plan
 
 
