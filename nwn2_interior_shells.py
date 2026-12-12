@@ -130,16 +130,50 @@ INTERIOR_SHELL_MAP: Dict[str, Tuple[str, str, str]] = {
     k: v[0] for k, v in INTERIOR_SHELL_POOLS.items()
 }
 
-# Massive multi-room contiguous NWN2:EE dungeon complexes (65m-122m span) for Single-Map Mode!
+# Massive multi-room contiguous NWN2:EE dungeon complexes (multi-wing, 6-19 doors, 65m-144m) for Single-Map Mode!
 CONTIGUOUS_MEGA_DUNGEONS: List[Tuple[str, str, str]] = [
     ("2000_neverwinter.mod", "2060brycetomb", "Grand Mausoleum & Catacomb Complex (110m×100m)"),
     ("1200_highcliff.mod", "1212_crypt", "Ancient Stone Crypt Labyrinth (102m×104m)"),
     ("1600_githyanki_caves.mod", "1623_complex_in", "Subterranean Cult Stronghold (87m×112m)"),
-    ("1300_old_owl_well.mod", "1319_eyegougerl2", "Deep Cavern Fortress (110m×122m)"),
     ("2100_crossroad_keep_a2.mod", "2110_ck_inter", "Fortress Great Hall & Wings (65m×47m)"),
-    ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Underkeep Dungeon Complex (70m×19m)"),
-    ("1200_highcliff.mod", "1207_liz1_int", "Sunken Subterranean Ruins (47m×70m)"),
 ]
+
+
+def _extract_are_floorplan(are_root: GffStruct, entry_spot: Tuple[float, float], clean_doors: List[GffStruct], ares: str, label: str) -> Dict[str, Any]:
+    """Extract the exact 1:1 NWN2:EE tile floorplan from .ARE TileList so Stage 03 renders
+    the TRUE in-game Area Map (same rooms, corridors, wings, doors, and spawn point!)."""
+    w = int(are_root.get("Width", 16) or 16)
+    h = int(are_root.get("Height", 16) or 16)
+    tiles = are_root.get("TileList") or []
+    floor_tiles: List[List[int]] = []
+    for t in tiles:
+        if not isinstance(t, GffStruct):
+            continue
+        app = int(t.get("Appearance", 39) or 39)
+        if app == 39:
+            continue  # 39 = solid black void tile in NWN2 interior tilesets
+        pos = t.get("Position")
+        if isinstance(pos, GffStruct):
+            c = int(round((float(pos.get("x", 4.5)) - 4.5) / 9.0))
+            r = int(round((float(pos.get("y", 4.5)) - 4.5) / 9.0))
+            if 0 <= c < w and 0 <= r < h:
+                floor_tiles.append([c, r])
+    door_pts: List[List[float]] = []
+    for d in clean_doors:
+        dx = round(float(d.get("X", 0.0)), 1)
+        dy = round(float(d.get("Y", 0.0)), 1)
+        door_pts.append([dx, dy])
+    return {
+        "shellResRef": ares,
+        "shellLabel": label,
+        "width": w,
+        "height": h,
+        "tileSize": 9.0,
+        "floorTiles": floor_tiles,
+        "entrySpot": [round(entry_spot[0], 1), round(entry_spot[1], 1)],
+        "doors": door_pts,
+        "safeRadiusMeters": 22.0,
+    }
 
 
 def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str, Any]]:
@@ -207,6 +241,7 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
         d_copy.set_value("LinkedTo", "", GFF_CEXOS_STRING)
         d_copy.set_value("LinkedToFlags", 0, GFF_BYTE)
         d_copy.set_value("Locked", 0, GFF_BYTE)
+        d_copy.set_value("OpenState", 0, GFF_BYTE)  # Closed by default to block enemy sightlines on spawn!
         d_copy.set_value("Plot", 0, GFF_BYTE)
         if "TrapFlag" in d_copy.fields:
             d_copy.set_value("TrapFlag", 0, GFF_BYTE)
@@ -239,6 +274,7 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
     if not distinct_spots:
         distinct_spots = [entry_spot]
 
+    floorplan = _extract_are_floorplan(are.root, entry_spot, clean_doors, ares, label)
     return {
         "shellLabel": label,
         "shellResRef": ares,
@@ -251,7 +287,18 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
         "entrySpot": entry_spot,
         "floorSpots": distinct_spots,
         "allWalkable": distinct_spots,
+        "floorplan": floorplan,
     }
+
+
+def get_contiguous_dungeon_blueprint(seed_variant: int = 0) -> Optional[Dict[str, Any]]:
+    """Lightweight metadata + exact 1:1 floorplan + walkable spots for Stage 03 planning."""
+    sh = extract_contiguous_dungeon_shell(seed_variant=seed_variant)
+    if not sh:
+        return None
+    fp = dict(sh["floorplan"])
+    fp["walkableSpots"] = [[round(p[0], 1), round(p[1], 1)] for p in sh["floorSpots"]]
+    return fp
 
 # Script fields stripped from campaign ARE / Placeables / Doors so no campaign scripts fire
 _AREA_SCRIPT_FIELDS = ("OnEnter", "OnExit", "OnHeartbeat", "OnUserDefined")

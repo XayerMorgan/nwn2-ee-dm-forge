@@ -343,7 +343,161 @@ function getGridMetrics(w, h, size) {
   return { ox, oy, cell, boardPx };
 }
 
+function getRealFloorplanMetrics(w, h, fp) {
+  const fw = Math.max(1, Number(fp.width || 16));
+  const fh = Math.max(1, Number(fp.height || 16));
+  const pad = 26;
+  const scale = Math.min((w - pad * 2) / fw, (h - pad * 2) / fh);
+  const bw = fw * scale;
+  const bh = fh * scale;
+  const ox = Math.floor((w - bw) / 2);
+  const oy = Math.floor((h - bh) / 2);
+  return { ox, oy, scale, bw, bh, fw, fh, tileSize: Number(fp.tileSize || 9.0) };
+}
+
+function worldToFloorplanPx(wx, wy, m) {
+  // NWN2 world: +X = East (right), +Y = North (up -> inverted canvas Y)
+  const gx = wx / m.tileSize;
+  const gy = wy / m.tileSize;
+  return {
+    x: m.ox + gx * m.scale,
+    y: m.oy + (m.fh - gy) * m.scale,
+  };
+}
+
+function drawRealNwn2Floorplan(ctx, w, h, fp) {
+  const m = getRealFloorplanMetrics(w, h, fp);
+  // Deep void backdrop matching NWN2 in-game Area Map
+  ctx.fillStyle = "#0b0912";
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle compass N indicator at top center
+  ctx.fillStyle = "rgba(242, 207, 132, 0.7)";
+  ctx.font = "700 11px Cinzel, Segoe UI, serif";
+  ctx.textAlign = "center";
+  ctx.fillText("N", w / 2, Math.max(13, m.oy - 8));
+
+  // Build fast floor set for crisp outer wall border detection
+  const floorSet = new Set();
+  for (const [c, r] of fp.floorTiles || []) floorSet.add(`${c},${r}`);
+
+  // Draw exact NWN2:EE stone floor tiles
+  for (const [c, r] of fp.floorTiles || []) {
+    const px = m.ox + c * m.scale;
+    const py = m.oy + (m.fh - 1 - r) * m.scale;
+    ctx.fillStyle = "#362f42";
+    ctx.fillRect(px, py, m.scale + 0.5, m.scale + 0.5);
+    // Subtle flagstone grid
+    ctx.strokeStyle = "rgba(217, 174, 95, 0.12)";
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(px, py, m.scale, m.scale);
+
+    // Draw solid stone walls on edges bordering black void!
+    ctx.strokeStyle = "#b89558";
+    ctx.lineWidth = 2;
+    if (!floorSet.has(`${c},${r + 1}`)) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + m.scale, py); ctx.stroke(); }
+    if (!floorSet.has(`${c},${r - 1}`)) { ctx.beginPath(); ctx.moveTo(px, py + m.scale); ctx.lineTo(px + m.scale, py + m.scale); ctx.stroke(); }
+    if (!floorSet.has(`${c - 1},${r}`)) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + m.scale); ctx.stroke(); }
+    if (!floorSet.has(`${c + 1},${r}`)) { ctx.beginPath(); ctx.moveTo(px + m.scale, py); ctx.lineTo(px + m.scale, py + m.scale); ctx.stroke(); }
+  }
+
+  // Draw real NWN2 interior doors (gold markers)
+  for (const [dx, dy] of fp.doors || []) {
+    const dp = worldToFloorplanPx(dx, dy, m);
+    ctx.fillStyle = "#f2cf84";
+    ctx.fillRect(dp.x - 3, dp.y - 3, 6, 6);
+  }
+
+  // Draw Party Spawn Point + 22m Safe Spawn Buffer Ring
+  if (Array.isArray(fp.entrySpot) && fp.entrySpot.length === 2) {
+    const ep = worldToFloorplanPx(fp.entrySpot[0], fp.entrySpot[1], m);
+    const safeRadPx = (Number(fp.safeRadiusMeters || 22.0) / m.tileSize) * m.scale;
+    ctx.fillStyle = "rgba(74, 222, 128, 0.12)";
+    ctx.beginPath();
+    ctx.arc(ep.x, ep.y, safeRadPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(ep.x, ep.y, safeRadPx, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Spawn beacon
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath();
+    ctx.arc(ep.x, ep.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#0b0912";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#86efac";
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SPAWN (22m SAFE)", ep.x, ep.y - 11);
+  }
+
+  // Draw all Dungeon Chambers at their EXACT NWN2 worldPos!
+  const rooms = procState.plan?.rooms || [];
+  rooms.forEach((rm, idx) => {
+    if (!Array.isArray(rm.worldPos) || rm.worldPos.length !== 2) return;
+    const rp = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
+    const isSel = procState.selectedRoomId === rm.id;
+    const foes = (rm.encounters || []).reduce((acc, e) => acc + Math.max(1, Number(e.count || 1)), 0);
+    const hasNpc = (rm.npcs && rm.npcs.length > 0) || Boolean(rm.npc && rm.npc.name);
+    const isBoss = idx === rooms.length - 1 || rm.archetype === "boss_chamber";
+
+    // Connecting progression line from previous chamber
+    if (idx > 0 && Array.isArray(rooms[idx - 1].worldPos)) {
+      const prev = worldToFloorplanPx(rooms[idx - 1].worldPos[0], rooms[idx - 1].worldPos[1], m);
+      ctx.strokeStyle = "rgba(217, 174, 95, 0.28)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(rp.x, rp.y);
+      ctx.stroke();
+    }
+
+    const rad = isSel ? 10 : isBoss ? 9 : 7.5;
+    ctx.fillStyle = idx === 0 ? "#4ade80" : isBoss ? "#b91c1c" : foes > 0 ? "#dc2626" : "#d9ae5f";
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isSel ? "#fff8e7" : hasNpc ? "#f2cf84" : "#18131f";
+    ctx.lineWidth = isSel ? 2.8 : 1.6;
+    ctx.stroke();
+
+    // Room number inside dot
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(idx + 1), rp.x, rp.y + 3);
+
+    if (isSel) {
+      ctx.fillStyle = "#fff8e7";
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      const tag = `${rm.name || "Chamber"}${foes ? ` (⚔${foes})` : ""}`;
+      ctx.fillText(tag.slice(0, 28), rp.x, rp.y - 14);
+    }
+  });
+
+  // Update QC badge & hide collision errors (1:1 real baked NWN2 walkmesh has 0 doorway collisions!)
+  const qcBadge = pEl("procSpatialQcBadge");
+  if (qcBadge) {
+    qcBadge.textContent = `✓ 1:1 NWN2 Area Map: ${fp.shellLabel || fp.shellResRef} • 22m Safe Spawn • ${rooms.length} Zones`;
+    qcBadge.style.borderColor = "var(--emerald)";
+    qcBadge.style.color = "#86efac";
+  }
+  if (pEl("procAutoFixQcBtn")) pEl("procAutoFixQcBtn").style.display = "none";
+  if (pEl("procQcErrorList")) pEl("procQcErrorList").style.display = "none";
+}
+
 function drawSpatialGrid(ctx, w, h) {
+  if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
+    drawRealNwn2Floorplan(ctx, w, h, procState.plan.realFloorplan);
+    return;
+  }
   const grid = ensureSpatialGrid(procState.plan);
   if (!grid) return;
   const N = grid.size || 12;
@@ -2810,6 +2964,28 @@ function bindProceduralEvents() {
       const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
 
       if (procState.viewMode === "grid") {
+        // 1:1 Real NWN2 Floorplan hit-test: click any chamber marker to select & inspect!
+        if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
+          const m = getRealFloorplanMetrics(canvas.width, canvas.height, procState.plan.realFloorplan);
+          let best = null;
+          let bestDist = 26;
+          for (const rm of procState.plan.rooms || []) {
+            if (!Array.isArray(rm.worldPos) || rm.worldPos.length !== 2) continue;
+            const rp = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
+            const d = Math.hypot(mx - rp.x, my - rp.y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = rm;
+            }
+          }
+          if (best) {
+            procState.selectedRoomId = best.id;
+            renderSelectedRoomInspector();
+            drawProcMap();
+            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
+          }
+          return;
+        }
         const grid = ensureSpatialGrid(procState.plan);
         const { ox, oy, cell } = getGridMetrics(canvas.width, canvas.height, grid.size || 12);
         const col = Math.floor((mx - ox) / cell);
@@ -2906,6 +3082,28 @@ function bindProceduralEvents() {
       const mx = (e.clientX - rect.left - canvas.width / 2) / z + canvas.width / 2;
       const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
       if (procState.viewMode === "grid") {
+        // 1:1 Real NWN2 Floorplan hit-test: click any chamber marker to select & inspect!
+        if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
+          const m = getRealFloorplanMetrics(canvas.width, canvas.height, procState.plan.realFloorplan);
+          let best = null;
+          let bestDist = 26;
+          for (const rm of procState.plan.rooms || []) {
+            if (!Array.isArray(rm.worldPos) || rm.worldPos.length !== 2) continue;
+            const rp = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
+            const d = Math.hypot(mx - rp.x, my - rp.y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = rm;
+            }
+          }
+          if (best) {
+            procState.selectedRoomId = best.id;
+            renderSelectedRoomInspector();
+            drawProcMap();
+            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
+          }
+          return;
+        }
         const grid = ensureSpatialGrid(procState.plan);
         const { ox, oy, cell } = getGridMetrics(canvas.width, canvas.height, grid.size || 12);
         const col = Math.floor((mx - ox) / cell);

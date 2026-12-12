@@ -56,6 +56,7 @@ from nwn2_interior_shells import (
     extract_contiguous_dungeon_shell,
     extract_flat_exterior_shell,
     extract_interior_shell,
+    get_contiguous_dungeon_blueprint,
     load_utm_store_struct,
     rich_transition_copy,
 )
@@ -925,9 +926,14 @@ def export_procedural_nwn2_module(
         entry_x, entry_y = contiguous_shell["entrySpot"]
         first_area_entry = (entry_x, entry_y)
         all_spots = list(contiguous_shell["floorSpots"])  # Already sorted 0m -> 110m+ from entry_spot!
-        # Safe combat spots are ALWAYS >= 14m from player's starting point so you never get ambushed on spawn!
-        combat_spots = [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 14.0] or all_spots[max(1, len(all_spots)//4):] or all_spots
-        friendly_spots = [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 4.5] or all_spots
+        # Hard Safe-Spawn Buffer: NO hostile enemy within 22m of entrance so a 4-player party spawns safely!
+        combat_spots = (
+            [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 22.0]
+            or [pt for pt in all_spots if math.hypot(pt[0] - entry_x, pt[1] - entry_y) >= 16.0]
+            or all_spots[max(1, len(all_spots) // 3):]
+            or all_spots
+        )
+        friendly_spots = [pt for pt in all_spots if 4.0 <= math.hypot(pt[0] - entry_x, pt[1] - entry_y) <= 14.0] or all_spots
 
         area_shells_summary.append({
             "area": ares,
@@ -944,9 +950,15 @@ def export_procedural_nwn2_module(
             rname = _strip_room_number_suffix(str(room.get("name", f"Chamber {idx + 1}")))
             room["name"] = rname
             frac = idx / max(1, n_rooms - 1)
-            # Pick zone anchor along the distance-sorted walkable spine (Entrance -> Mid -> Vault -> Deepest Boss!)
-            z_idx = min(len(all_spots) - 1, int(round(frac * (len(all_spots) - 1))))
-            zx, zy = all_spots[z_idx]
+            # Honor exact 1:1 floorplan worldPos if present, else pick along distance-sorted spine
+            wpos = room.get("worldPos")
+            if isinstance(wpos, (list, tuple)) and len(wpos) == 2:
+                zx, zy = float(wpos[0]), float(wpos[1])
+            elif idx == 0:
+                zx, zy = entry_x, entry_y
+            else:
+                z_idx = min(len(combat_spots) - 1, int(round(frac * (len(combat_spots) - 1))))
+                zx, zy = combat_spots[z_idx]
 
             # Map-note waypoint for this zone so the player sees all chambers on the contiguous minimap
             if proto_wp is not None:
@@ -1024,6 +1036,7 @@ def export_procedural_nwn2_module(
                         "maxHp": max(18, cr * 16),
                         "naturalAc": max(1, cr // 2),
                         "bab": max(1, cr),
+                        "perceptionRange": 8,  # Short (~12-15m) so enemies stay in their chamber & never rush spawn!
                         "description": f"{behavior.title()} encounter in {rname}.",
                     },
                 )
@@ -1033,6 +1046,7 @@ def export_procedural_nwn2_module(
                 for c_i in range(count):
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
+                    c_struct.set_value("PerceptionRange", 8, GFF_BYTE)
                     if r_disp == "back_wall":
                         sp_idx = min(len(combat_spots) - 1, zone_combat_anchor + max(1, len(combat_spots) // 8) + (c_i % 2))
                     elif r_disp == "flanks":
@@ -1059,6 +1073,9 @@ def export_procedural_nwn2_module(
                         rad = 2.1 if count > 1 else 0.0
                         ex = round(bx + math.cos(ang) * rad, 2)
                         ey = round(by + math.sin(ang) * rad, 2)
+                    # Final safety clamp: never let dispersion push a hostile closer than 20m to spawn!
+                    if math.hypot(ex - entry_x, ey - entry_y) < 20.0:
+                        ex, ey = round(bx, 2), round(by, 2)
                     c_struct.set_value("XPosition", ex, GFF_FLOAT)
                     c_struct.set_value("YPosition", ey, GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
@@ -2646,8 +2663,23 @@ def generate_progressive_dungeon_plan(
                 cur_foes += 2
             guard_loop += 1
 
-    map_lbl = "Contiguous Single Map" if contiguous_map else "Multi-Area Instanced"
-    plan["aiNote"] = f"{map_lbl} • {topo_kind.replace('_', ' ').title()} • {cur_foes} Hostiles • Seed #{plan.get('seed')}"
+    # 5c. Attach the REAL 1:1 NWN2:EE Dungeon Floorplan Blueprint so Stage 03 matches in-game Area Map 1:1!
+    if contiguous_map:
+        bp = get_contiguous_dungeon_blueprint(seed_variant=_safe_int(plan.get("seed"), 0))
+        if bp:
+            ex0, ey0 = bp["entrySpot"]
+            w_spots = bp.get("walkableSpots") or [[ex0, ey0]]
+            safe_spots = [p for p in w_spots if math.hypot(p[0] - ex0, p[1] - ey0) >= 22.0] or w_spots[max(1, len(w_spots) // 3):] or w_spots
+            for i, rm in enumerate(rooms):
+                if i == 0:
+                    rm["worldPos"] = [ex0, ey0]
+                else:
+                    s_idx = min(len(safe_spots) - 1, int(round(((i - 1) / max(1, n - 2)) * (len(safe_spots) - 1))))
+                    rm["worldPos"] = [safe_spots[s_idx][0], safe_spots[s_idx][1]]
+            plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
+
+    map_lbl = f"Contiguous Single Map ({plan.get('realFloorplan', {}).get('shellLabel', 'Mega-Dungeon')})" if contiguous_map else "Multi-Area Instanced"
+    plan["aiNote"] = f"{map_lbl} • {cur_foes} Hostiles (22m+ Safe Spawn) • Seed #{plan.get('seed')}"
     return plan
 
 

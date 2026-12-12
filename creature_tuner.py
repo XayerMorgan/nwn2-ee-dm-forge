@@ -376,6 +376,8 @@ def apply_utc_edits(r: GffStruct, payload: Dict[str, Any]) -> None:
     r.set_value("IsImmortal", 1 if flags.get("immortal") else 0, GFF_BYTE)
     r.set_value("Lootable", 1 if flags.get("lootable", True) else 0, GFF_BYTE)
     r.set_value("Disarmable", 1 if flags.get("disarmable", True) else 0, GFF_BYTE)
+    if "perceptionRange" in payload and payload["perceptionRange"] is not None:
+        r.set_value("PerceptionRange", max(0, min(11, int(payload["perceptionRange"]))), GFF_BYTE)
 
     scripts = payload.get("scripts") or {}
     for key, gff_key in (
