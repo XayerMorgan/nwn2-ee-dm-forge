@@ -1736,9 +1736,9 @@ def extract_story_factions_and_npcs(
     found_factions: List[str] = []
     # Match "Order of the X", "Cult of the X", "Church of X", "House X", "Clan X", "X Guard", "X Agents", "Nine Hells"
     for pat in (
-        r"\b(?:The\s+)?(Order of (?:the\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})\b",
-        r"\b(?:The\s+)?(Cult of (?:the\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})\b",
-        r"\b(?:The\s+)?([A-Z][a-z]+\s+(?:Guard|Watch|Agents|Syndicate|Guild|Legion|Cabal|Raiders|Cloaks))\b",
+        r"\b(?:The[ \t]+)?(Order of (?:the[ \t]+)?[A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){0,2})\b",
+        r"\b(?:The[ \t]+)?(Cult of (?:the[ \t]+)?[A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){0,2})\b",
+        r"\b(?:The[ \t]+)?([A-Z][a-z]+[ \t]+(?:Guard|Watch|Agents|Syndicate|Guild|Legion|Cabal|Raiders|Cloaks))\b",
         r"\b(Asmodeus|Bane|Shar|Kelemvor|Nine Hells|Zhentarim|Harpers|Luskan|Red Wizards)\b",
     ):
         for m in re.finditer(pat, txt):
@@ -1789,7 +1789,7 @@ def extract_story_factions_and_npcs(
         guild_f = f"{guild_f} (Asmodeus)" if guild_f != "Free Guild & Mercenaries" else "Asmodeus & The Ashen Ledger"
 
     # Extract a clean adventure title from headings like "### The Premise: The Order of the Ashen Ledger"
-    title_match = re.search(r"###\s*(?:The\s+Premise:\s*)?([A-Z][A-Za-z0-9'\-\s]{3,44})", txt)
+    title_match = re.search(r"###[ \t]*(?:The[ \t]+Premise:[ \t]*)?([A-Z][A-Za-z0-9'\- ]{3,44})", txt)
     suggested_title = _clean_english_module_folder(title_match.group(1)) if title_match else ""
 
     fac_cfg = {
