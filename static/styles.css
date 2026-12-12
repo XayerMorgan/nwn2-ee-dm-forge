@@ -632,6 +632,31 @@ code {
   flex-shrink: 0;
 }
 
+/* Step 02 Editable Dramatis Personae Cast Roster */
+.cast-roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cast-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.95fr 0.7fr 0.85fr 1.8fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 174, 95, 0.24);
+  background: rgba(14, 12, 22, 0.82);
+}
+
+@media (max-width: 1080px) {
+  .cast-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Legacy Suite Nav (kept safe if referenced) */
 .suite-nav {
   display: grid;

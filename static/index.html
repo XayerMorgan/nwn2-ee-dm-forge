@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.4.4</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.5.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1111,21 +1111,25 @@
                       <label for="procStorySeed">One-Sentence Dungeon Seed / Idea</label>
                       <input type="text" id="procStorySeed" class="forge-input" placeholder="e.g. An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter..." />
                     </div>
-                    <button type="button" id="procMicSeedBtn" class="pill-btn mic-btn" data-mic-target="procStorySeed" title="Click or hold to dictate your dungeon seed with your microphone">🎙 Talk</button>
-                    <button type="button" id="procWriteStoryBtn" class="btn-gold" style="padding:10px 18px; white-space:nowrap;">✦ Write Story with AI</button>
+                    <button type="button" id="procMicSeedBtn" class="pill-btn mic-btn" data-mic-target="procStorySeed" title="Dictate your dungeon seed with your microphone">🎙 Talk</button>
+                    <button type="button" id="procWriteStoryBtn" class="btn-gold" style="padding:10px 16px; white-space:nowrap;">✦ Write Story with AI</button>
+                    <button type="button" id="procOfflineStoryBtn" class="pill-btn" style="padding:10px 14px; white-space:nowrap;" title="Generate a story offline without AI">⚙ Offline Story</button>
                   </div>
 
                   <div class="field-row">
-                    <label for="procHooks" style="display:flex; justify-content:space-between; align-items:center;">
-                      <span>Dungeon Storyline (AI-Generated, Dictated, or Pasted)</span>
-                      <button type="button" id="procMicStoryBtn" class="pill-btn mic-btn" data-mic-target="procHooks" title="Dictate directly into your storyline">🎙 Push-to-Talk</button>
+                    <label for="procHooks" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                      <span>Dungeon Storyline (AI-Generated, Imported, Dictated, or Pasted)</span>
+                      <span style="display:inline-flex; gap:6px; align-items:center;">
+                        <label class="pill-btn" style="cursor:pointer;">📄 Import .txt / .md<input type="file" id="procImportStoryInput" accept=".txt,.md,text/plain,text/markdown" style="display:none;" /></label>
+                        <button type="button" id="procMicStoryBtn" class="pill-btn mic-btn" data-mic-target="procHooks" title="Dictate directly into your storyline">🎙 Push-to-Talk</button>
+                      </span>
                     </label>
-                    <textarea id="procHooks" rows="7" class="forge-input" placeholder="Paste your storyline here (like The Order of the Ashen Ledger) or click 'Write Story with AI' above..."></textarea>
+                    <textarea id="procHooks" rows="7" class="forge-input" placeholder="Paste or import your storyline here — or click 'Write Story with AI' / 'Offline Story' above..."></textarea>
                   </div>
 
                   <div class="lcars-action-bar">
-                    <span style="font-size:12.5px; color:var(--text-dim);">Next step automatically extracts Title, Factions &amp; Key NPCs from your story.</span>
-                    <button type="button" id="lcarsNextTo2Btn" class="lcars-cta-btn">NEXT: 02 PARSE FACTIONS &amp; TUNE →</button>
+                    <span style="font-size:12.5px; color:var(--text-dim);">Next step builds your editable Dramatis Personae (Villain, Factions &amp; Cast) and lets you generate all NPC dialogues.</span>
+                    <button type="button" id="lcarsNextTo2Btn" class="lcars-cta-btn">NEXT: 02 DRAMATIS PERSONAE &amp; RULES →</button>
                   </div>
                 </article>
               </section>
@@ -1203,23 +1207,30 @@
                       <span style="font-size:11.5px; color:var(--text-dim);">Harmless NPCs are always locked to Commoner (Neutral 50).</span>
                     </div>
 
-                    <!-- Card C: Parsed Key NPCs & Seed -->
+                    <!-- Card C: Main Villain, Traps, Triggers & Seed -->
                     <div class="lcars-subcard">
-                      <h4>💬 Parsed Key NPCs &amp; Seed</h4>
-                      <div id="lcarsParsedNpcsBox" class="insp-props" style="min-height:64px;">
-                        <span style="font-size:12px; color:var(--text-dim);">Click Next from Stage 01 or Re-Parse Story to extract key NPCs.</span>
+                      <h4>👹 Main Villain, Traps &amp; Seed</h4>
+                      <div class="field-row" style="margin-bottom:0;">
+                        <label for="wizVillainName">Main Villain (Final Chamber Boss)</label>
+                        <input type="text" id="wizVillainName" class="forge-input" placeholder="e.g. Grand Inquisitor Malakor" />
                       </div>
-                      <div class="field-row" style="margin-bottom:0;"><label for="procFaction">Primary Enemy Name</label><input type="text" id="procFaction" class="forge-input" value="" placeholder="Auto-filled from Antagonist" /></div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procSeed">Seed (Optional)</label><input type="text" id="procSeed" class="forge-input" placeholder="e.g. 42069" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procTreasure">Loot Tier</label><select id="procTreasure" class="forge-input"><option value="Low">Low</option><option value="Standard" selected>Standard</option><option value="High">High / Epic</option></select></div>
+                      <div class="field-row" style="margin-bottom:0;"><label for="procFaction">Enemy Faction Troops</label><input type="text" id="procFaction" class="forge-input" value="" placeholder="Auto-filled from Antagonist" /></div>
+                      <div style="display:flex; gap:6px; align-items:flex-end;">
+                        <div class="field-row" style="flex:1; margin-bottom:0;"><label for="procSeed">Random Seed</label><input type="text" id="procSeed" class="forge-input" placeholder="Auto fresh every run" /></div>
+                        <button type="button" id="procRerollSeedBtn" class="pill-btn" style="padding:8px 10px;" title="Roll a fresh random seed for a completely new dungeon layout">🎲 Re-Roll</button>
                       </div>
+                      <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
+                        <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizIncludeTraps" checked /> Include Dungeon Traps (Spikes, Wards, Darts)</label>
+                        <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizAreaTriggers" checked /> Area-Trigger / Ambush NPC Dialogues</label>
+                      </div>
+                      <div id="lcarsParsedNpcsBox" class="hidden"></div>
                       <!-- Hidden compatibility inputs for advanced/city modes -->
                       <div class="hidden">
                         <button type="button" class="pill-btn active" data-proc-mode="dungeon">Dungeon</button>
                         <button type="button" class="pill-btn" data-proc-mode="city">City</button>
                         <button type="button" class="pill-btn" data-proc-mode="room">Room</button>
                         <select id="procSingleArch"></select>
+                        <select id="procTreasure"><option value="Standard" selected>Standard</option></select>
                         <input type="number" id="procRoomCount" value="7" />
                         <input type="number" id="procLevels" value="1" />
                         <input type="number" id="procDifficulty" value="8" />
@@ -1228,9 +1239,26 @@
                     </div>
                   </div>
 
+                  <!-- EDITABLE DRAMATIS PERSONAE & DIALOGUE ROSTER -->
+                  <div class="lcars-subcard" style="margin-top:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                      <div>
+                        <h4 style="margin:0;">🎭 Dramatis Personae — Dungeon Cast &amp; Dialogues</h4>
+                        <span style="font-size:12px; color:var(--text-dim);">Control every NPC in the dungeon: who they are, which room they appear in, whether they trigger on entry, and their exact dialogue.</span>
+                      </div>
+                      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="addCastMemberBtn" class="pill-btn">+ Add NPC</button>
+                        <button type="button" id="genAllCastDlgBtn" class="btn-gold" style="padding:7px 14px; font-size:12.5px;">✦ Generate Dialogues for All Cast</button>
+                      </div>
+                    </div>
+                    <div id="castRosterList" class="cast-roster-list">
+                      <div class="empty-state" style="padding:14px;">Click <strong>+ Add NPC</strong> or advance from Stage 01 to populate your Dramatis Personae.</div>
+                    </div>
+                  </div>
+
                   <div class="lcars-action-bar" style="margin-top:16px;">
                     <button type="button" class="btn-secondary" data-lcars-goto="1">← Back to 01 Story</button>
-                    <button type="button" id="wizGenerateBtn" class="lcars-cta-btn">⚔ GENERATE DUNGEON &amp; 2D MAP →</button>
+                    <button type="button" id="wizGenerateBtn" class="lcars-cta-btn">🎲 GENERATE RANDOMIZED 2D MAP (STEP 03) →</button>
                   </div>
                 </article>
               </section>
@@ -1244,6 +1272,12 @@
                       <div class="quick-pills" style="margin:0;">
                         <button type="button" class="pill-btn active" id="procViewGridBtn" data-proc-view="grid">⊞ 2D Dungeon Grid</button>
                         <button type="button" class="pill-btn" id="procViewGraphBtn" data-proc-view="graph">◎ Story Graph</button>
+                      </div>
+                      <div class="quick-pills" style="margin:0;">
+                        <button type="button" id="procZoomInBtn" class="pill-btn" title="Zoom In">🔍+</button>
+                        <button type="button" id="procZoomOutBtn" class="pill-btn" title="Zoom Out">🔍−</button>
+                        <button type="button" id="procZoomResetBtn" class="pill-btn" title="Reset Zoom">100%</button>
+                        <button type="button" id="procRerollMapBtn" class="pill-btn" style="border-color:var(--gold);" title="Generate a brand-new randomized layout with a fresh seed">🎲 Re-Roll Map</button>
                       </div>
                       <select id="procGridSizeSel" class="forge-input" style="width:128px; padding:4px 8px; font-size:12px;" aria-label="Spatial grid size">
                         <option value="8">8×8 (80m)</option>
@@ -1383,6 +1417,25 @@
                         <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:110px; font-size:12px;">No NPC dialogue yet.</div>
                       </div>
 
+                      <div class="divider"></div>
+                      <div class="field-row" style="margin-bottom:0;">
+                        <label style="display:flex; justify-content:space-between; align-items:center;">
+                          <span>Enumerated Treasure &amp; Chest Loot</span>
+                          <button type="button" id="procAddLootBtn" class="pill-btn">+ Add Loot</button>
+                        </label>
+                        <div id="procRoomLootList" class="insp-props" style="margin-top:4px;"></div>
+                      </div>
+
+                      <div class="divider"></div>
+                      <div class="field-row" style="margin-bottom:0;">
+                        <label style="display:flex; justify-content:space-between; align-items:center;">
+                          <span>Enumerated Traps &amp; Connected Doors</span>
+                          <button type="button" id="procAddTrapBtn" class="pill-btn">+ Add Trap</button>
+                        </label>
+                        <div id="procRoomTrapsList" class="insp-props" style="margin-top:4px;"></div>
+                        <div id="procRoomDoorsList" class="insp-props" style="margin-top:4px;"></div>
+                      </div>
+
                       <div class="hidden">
                         <select id="procAddPlaceableSel"></select>
                         <button type="button" id="procAddPlaceableBtn">+</button>
@@ -1415,6 +1468,7 @@
                         <label for="procModuleFolder">Clean English Module Title (Shown in NWN2:EE)</label>
                         <input type="text" id="procModuleFolder" class="forge-input" value="" placeholder="e.g. The Order of the Ashen Ledger" aria-label="Target NWN2 Module title and folder name" />
                       </div>
+                      <div id="procExportManifest" class="insp-desc" style="font-size:12px; line-height:1.55; margin-bottom:10px;">Generate or load a dungeon to view its pre-export manifest.</div>
                       <p class="card-note">Exports connected multi-area real NWN2 indoor shells (<code>.ARE/.GIT/.GIC/.TRN/.trx</code>), custom <code>repute.FAC</code>, forged <code>.UTI</code> loot, <code>.UTC</code> monsters/cast, <code>.UTM</code> vendors, and compiled <code>.DLG</code> trees directly into <code>modules/</code>.</p>
                       <button id="procExportBtn" class="lcars-cta-btn" type="button" style="width:100%; margin-top:6px;">⚔ EXPORT PLAYABLE NWN2:EE MODULE</button>
                       <details class="advanced-box" style="margin-top:10px;">

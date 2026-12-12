@@ -20,6 +20,8 @@ const procState = {
   selectedRoomId: null,
   draggingRoomId: null,
   clientErrors: [],
+  mapZoom: 1.0,
+  dramatisPersonae: [],
 };
 
 const GRID_FACING_ORDER = ["S", "W", "N", "E"];
@@ -1104,8 +1106,17 @@ function drawProcMap() {
   ctx.fillStyle = "#100d16";
   ctx.fillRect(0, 0, w, h);
 
+  const z = procState.mapZoom || 1.0;
+  ctx.save();
+  if (z !== 1.0) {
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(z, z);
+    ctx.translate(-w / 2, -h / 2);
+  }
+
   if (procState.viewMode === "grid") {
     drawSpatialGrid(ctx, w, h);
+    ctx.restore();
     return;
   }
 
@@ -1196,6 +1207,7 @@ function drawProcMap() {
     ctx.fillStyle = isSel ? "#f2cf84" : "#ede6d6";
     ctx.fillText(shortName, p.x, p.y + 36);
   }
+  ctx.restore();
 }
 
 function autoTidyRoomLayout() {
@@ -1293,21 +1305,161 @@ function renderSelectedRoomInspector() {
     });
   }
 
-  // NPC & Dialogue preview
+  // NPC & Dialogue preview (supports both choices[] and branches[])
   pEl("procNpcName").value = r.npc?.name || "";
   pEl("procNpcPersonality").value = r.npc?.personality || "";
   const dlgBox = pEl("procDlgPreview");
   const dlg = r.npc?.dialogue;
   if (dlg && dlg.greeting) {
     const lines = [`NPC Greeting: "${dlg.greeting}"`, ""];
-    (dlg.branches || []).forEach((b, i) => {
+    (dlg.choices || dlg.branches || []).forEach((b, i) => {
       lines.push(`  [${i + 1}] Player: "${b.player}"`);
       if (b.npc) lines.push(`      → NPC: "${b.npc}"`);
     });
     dlgBox.textContent = lines.join("\n");
   } else {
-    dlgBox.innerHTML = `No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.`;
+    dlgBox.innerHTML = `No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ Gen .dlg</strong>.`;
   }
+
+  // Enumerated Treasure & Loot list with ✕ remove
+  const lootEl = pEl("procRoomLootList");
+  if (lootEl) {
+    lootEl.innerHTML = "";
+    const lootArr = r.loot || [];
+    if (!lootArr.length) {
+      lootEl.innerHTML = `<span style="font-size:11.5px; color:var(--text-dim);">Ambient treasure stocked automatically on export (or click + Add Loot).</span>`;
+    } else {
+      lootArr.forEach((lt, idx) => {
+        const sp = document.createElement("span");
+        sp.className = "prop-pill";
+        sp.innerHTML = `💎 ${escapeHtml(lt.name || "Treasure")} <button type="button" class="pill-x" aria-label="Remove loot">✕</button>`;
+        sp.querySelector("button").addEventListener("click", () => {
+          r.loot.splice(idx, 1);
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+          renderExportManifest();
+        });
+        lootEl.appendChild(sp);
+      });
+    }
+  }
+
+  // Enumerated Traps list with ✕ remove
+  const trapsEl = pEl("procRoomTrapsList");
+  if (trapsEl) {
+    trapsEl.innerHTML = "";
+    const trapsArr = r.traps || [];
+    if (!trapsArr.length) {
+      trapsEl.innerHTML = `<span style="font-size:11.5px; color:var(--text-dim);">No traps in this chamber.</span>`;
+    } else {
+      trapsArr.forEach((tr, idx) => {
+        const sp = document.createElement("span");
+        sp.className = "prop-pill";
+        sp.style.borderColor = "var(--crimson-bright)";
+        sp.innerHTML = `⚠ ${escapeHtml(String(tr))} <button type="button" class="pill-x" aria-label="Remove trap">✕</button>`;
+        sp.querySelector("button").addEventListener("click", () => {
+          r.traps.splice(idx, 1);
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+          renderExportManifest();
+        });
+        trapsEl.appendChild(sp);
+      });
+    }
+  }
+
+  // Enumerated Connected Doors list with ✕ disconnect
+  const doorsEl = pEl("procRoomDoorsList");
+  if (doorsEl && procState.plan) {
+    doorsEl.innerHTML = "";
+    const edges = (procState.plan.edges || []).filter((e) => e.from === r.id || e.to === r.id);
+    if (!edges.length) {
+      doorsEl.innerHTML = `<span style="font-size:11.5px; color:var(--text-dim);">No door connections yet.</span>`;
+    } else {
+      edges.forEach((e) => {
+        const otherId = e.from === r.id ? e.to : e.from;
+        const other = (procState.plan.rooms || []).find((x) => x.id === otherId);
+        const sp = document.createElement("span");
+        sp.className = "prop-pill";
+        sp.innerHTML = `🚪 ${e.type === "secret" ? "Secret → " : "Door → "}${escapeHtml(other?.name || otherId)} <button type="button" class="pill-x" aria-label="Disconnect door">✕</button>`;
+        sp.querySelector("button").addEventListener("click", () => {
+          procState.plan.edges = (procState.plan.edges || []).filter((ed) => ed !== e);
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+          drawProcMap();
+        });
+        doorsEl.appendChild(sp);
+      });
+    }
+  }
+  renderExportManifest();
+}
+
+function renderExportManifest() {
+  const box = pEl("procExportManifest");
+  if (!box) return;
+  const plan = procState.plan;
+  if (!plan || !(plan.rooms || []).length) {
+    box.textContent = "Generate or load a dungeon to view its pre-export manifest.";
+    return;
+  }
+  const rooms = plan.rooms || [];
+  const totalNpcs = rooms.reduce((acc, r) => acc + (r.npcs?.length || (r.npc ? 1 : 0)), 0);
+  const totalEnc = rooms.reduce((acc, r) => acc + (r.encounters?.length || 0), 0);
+  const totalLoot = rooms.reduce((acc, r) => acc + (r.loot?.length || 0), 0);
+  const totalTraps = rooms.reduce((acc, r) => acc + (r.traps?.length || 0), 0);
+  const topo = (plan.topology || "custom").replace(/_/g, " ");
+  box.innerHTML = `<strong>Pre-Export Manifest:</strong> ${rooms.length} Chambers (${escapeHtml(topo)}) • <strong>${totalNpcs}</strong> Named NPCs with .DLG • <strong>${totalEnc}</strong> Encounter Groups • <strong>${totalLoot}</strong> Named Loot Relics (+ stocked room boxes) • <strong>${totalTraps}</strong> Traps • <strong>Seed #${escapeHtml(String(plan.seed || "Auto"))}</strong>`;
+}
+
+function renderDramatisPersonae() {
+  const list = pEl("castRosterList");
+  if (!list) return;
+  const maxRooms = Math.max(3, parseInt(pEl("wizScope")?.value || "7", 10) || 7);
+  if (!procState.dramatisPersonae.length) {
+    list.innerHTML = `<div class="empty-state" style="padding:14px;">No cast members yet. Click <strong>+ Add NPC</strong> or advance from Stage 01 to auto-populate your Dramatis Personae.</div>`;
+    return;
+  }
+  list.innerHTML = "";
+  procState.dramatisPersonae.forEach((npc, idx) => {
+    const row = document.createElement("div");
+    row.className = "cast-row";
+    const roomOpts = Array.from({ length: maxRooms }, (_, i) => {
+      const n = i + 1;
+      const lbl = n === 1 ? "Room 1 (Entry)" : n === maxRooms ? `Room ${n} (Boss)` : n === maxRooms - 1 ? `Room ${n} (Vault)` : `Room ${n}`;
+      return `<option value="${n}" ${Number(npc.roomIndex) === n ? "selected" : ""}>${lbl}</option>`;
+    }).join("");
+    row.innerHTML = `
+      <input type="text" class="forge-input cast-name" value="${escapeHtml(npc.name || "")}" placeholder="NPC Name" aria-label="NPC Name" />
+      <select class="forge-input cast-role" aria-label="NPC Role">
+        <option value="quest_giver" ${npc.role === "quest_giver" ? "selected" : ""}>Guide / Ally</option>
+        <option value="scout" ${npc.role === "scout" || npc.role === "patron" ? "selected" : ""}>Scout / Informant</option>
+        <option value="captive" ${npc.role === "captive" ? "selected" : ""}>Captive (Rescue)</option>
+        <option value="vendor" ${npc.role === "vendor" ? "selected" : ""}>Merchant / Vendor</option>
+        <option value="guard" ${npc.role === "guard" ? "selected" : ""}>Allied Guard</option>
+      </select>
+      <select class="forge-input cast-room" aria-label="Assigned Room">${roomOpts}</select>
+      <select class="forge-input cast-trigger" aria-label="Dialogue Trigger">
+        <option value="on_click" ${npc.triggerMode !== "area_trigger" ? "selected" : ""}>Talk on Click</option>
+        <option value="area_trigger" ${npc.triggerMode === "area_trigger" ? "selected" : ""}>Area Trigger</option>
+      </select>
+      <input type="text" class="forge-input cast-greeting" value="${escapeHtml(npc.greeting || "")}" placeholder="Opening dialogue line (or click Generate Dialogues)..." aria-label="Opening Greeting" />
+      <button type="button" class="pill-btn cast-del" style="border-color:var(--crimson-bright); color:#ffb3b8;" title="Remove NPC">✕</button>
+    `;
+    row.querySelector(".cast-name").addEventListener("input", (e) => { npc.name = e.target.value; });
+    row.querySelector(".cast-role").addEventListener("change", (e) => { npc.role = e.target.value; });
+    row.querySelector(".cast-room").addEventListener("change", (e) => { npc.roomIndex = parseInt(e.target.value, 10) || 1; });
+    row.querySelector(".cast-trigger").addEventListener("change", (e) => { npc.triggerMode = e.target.value; });
+    row.querySelector(".cast-greeting").addEventListener("input", (e) => {
+      npc.greeting = e.target.value;
+      if (npc.dialogue) npc.dialogue.greeting = e.target.value;
+    });
+    row.querySelector(".cast-del").addEventListener("click", () => {
+      procState.dramatisPersonae.splice(idx, 1);
+      renderDramatisPersonae();
+    });
+    list.appendChild(row);
+  });
 }
 
 async function generateRoomNpcDialogue() {
@@ -1499,6 +1651,9 @@ function goToLcarsStage(stageNum) {
   if (n === 3) {
     setTimeout(() => drawProcMap(), 50);
   }
+  if (n === 4) {
+    renderExportManifest();
+  }
 }
 
 async function runStoryExtraction(advanceToStage2 = false) {
@@ -1528,23 +1683,47 @@ async function runStoryExtraction(advanceToStage2 = false) {
       if (res.factions.evilFactionName) pEl("procFaction").value = res.factions.evilFactionName;
       if (procState.plan) procState.plan.factions = res.factions;
     }
-    const npcBox = pEl("lcarsParsedNpcsBox");
-    if (npcBox) {
-      const npcs = res.keyNpcs || [];
-      npcBox.innerHTML = npcs.length
-        ? npcs.map((n) => `<span class="prop-pill">💬 ${escapeHtml(n.name)} <em style="opacity:0.75;">(${escapeHtml(n.role || "NPC")})</em></span>`).join("")
-        : `<span style="font-size:12px; color:var(--text-dim);">No named NPCs detected — Dungeon NPCs count will auto-populate cast.</span>`;
-    }
-    if (res.keyNpcs && res.keyNpcs.length && procState.plan?.rooms?.length) {
-      const r0 = procState.plan.rooms[0];
-      r0.npcs = Array.isArray(r0.npcs) ? r0.npcs : [];
-      for (const kn of res.keyNpcs) {
-        if (!r0.npcs.some((x) => x.name === kn.name)) r0.npcs.push(kn);
+    const maxRooms = Math.max(3, parseInt(pEl("wizScope")?.value || "7", 10) || 7);
+    const evilFac = res.factions?.evilFactionName || pEl("procFacEvilName")?.value || "Cult of the Dragon";
+    const goodFac = res.factions?.goodFactionName || pEl("procFacGoodName")?.value || "Neverwinter Guard";
+    const extractedNpcs = res.keyNpcs || [];
+    // Populate Step 02 Editable Dramatis Personae Roster (spread across Entry -> Mid -> Vault!)
+    const builtCast = [];
+    let villainFound = "";
+    extractedNpcs.forEach((kn, i) => {
+      const rl = String(kn.role || "").toLowerCase();
+      if (rl.includes("villain") || rl.includes("boss") || kn.faction === 7) {
+        villainFound = kn.name;
+        return;
       }
-      if (!r0.npc && r0.npcs.length) r0.npc = r0.npcs[0];
-      renderSelectedRoomInspector();
-      syncPlanJsonView();
+      const assignedRoom = i === 0 ? 1 : (i === 1 ? Math.max(2, Math.floor(maxRooms / 2)) : Math.max(2, maxRooms - 1));
+      const mappedRole = rl.includes("captive") || rl.includes("prisoner") ? "captive"
+        : rl.includes("vendor") ? "vendor"
+        : rl.includes("guard") ? "guard"
+        : (i === 0 ? "quest_giver" : "scout");
+      builtCast.push({
+        name: kn.name,
+        role: mappedRole,
+        roomIndex: assignedRoom,
+        triggerMode: pEl("wizAreaTriggers")?.checked ? "area_trigger" : "on_click",
+        greeting: "",
+        personality: kn.personality || "",
+      });
+    });
+    if (!builtCast.length) {
+      builtCast.push({ name: `Captain of the ${goodFac}`, role: "quest_giver", roomIndex: 1, triggerMode: "on_click", greeting: "" });
     }
+    if (builtCast.length < 2) {
+      builtCast.push({ name: `Wounded ${goodFac} Scout`, role: "scout", roomIndex: Math.max(2, Math.floor(maxRooms / 2)), triggerMode: "area_trigger", greeting: "" });
+    }
+    if (builtCast.length < 3 && maxRooms >= 4) {
+      builtCast.push({ name: "Bound Captive", role: "captive", roomIndex: maxRooms - 1, triggerMode: "on_click", greeting: "" });
+    }
+    procState.dramatisPersonae = builtCast;
+    if (pEl("wizVillainName") && (!pEl("wizVillainName").value.trim() || villainFound)) {
+      pEl("wizVillainName").value = villainFound || `Grand Archon of ${evilFac}`;
+    }
+    renderDramatisPersonae();
     await refreshAiConsole();
     setAiProgress(3, 3, `Parsed "${res.moduleTitle || "Dungeon"}" • Factions: ${res.factions?.goodFactionName} / ${res.factions?.guildFactionName} / ${res.factions?.evilFactionName}`, "done");
     if (advanceToStage2) goToLcarsStage(2);
@@ -1742,6 +1921,11 @@ function bindProceduralEvents() {
           roomCount: parseInt(pEl("wizScope")?.value || "7", 10) || 7,
           escalationCurve: pEl("wizCurve")?.value || "progressive",
           stockSupplyChest: Boolean(pEl("wizSupplyChest")?.checked),
+          includeTraps: Boolean(pEl("wizIncludeTraps")?.checked),
+          areaTriggerDialogues: Boolean(pEl("wizAreaTriggers")?.checked),
+          villainName: pEl("wizVillainName")?.value.trim() || "",
+          goodFactionName: pEl("procFacGoodName")?.value.trim() || "Neverwinter Guard",
+          dramatisPersonae: procState.dramatisPersonae || [],
           theme: pEl("procTheme").value.trim(),
           faction: pEl("procFaction").value.trim(),
           storyHooks: pEl("procHooks").value.trim(),
@@ -1751,7 +1935,11 @@ function bindProceduralEvents() {
       });
       clearTimeout(t2);
       setAiProgress(4, 5, "Mapping progressive chambers onto 2D Dungeon Grid...", "working");
+      if (res.plan?.seed && pEl("procSeed")) {
+        pEl("procSeed").value = String(res.plan.seed);
+      }
       applyPlanToFullStudioUi(res.plan);
+      renderExportManifest();
       await refreshAiConsole();
       setAiProgress(5, 5, `Dungeon Ready: "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} progressive chambers → Raid Boss)!`, "done");
       goToLcarsStage(3);
@@ -1764,6 +1952,137 @@ function bindProceduralEvents() {
     } finally {
       btn.disabled = false;
     }
+  });
+
+  // Stage 01: Import .txt/.md story file & Offline Story button
+  pEl("procImportStoryInput")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pEl("procHooks").value = String(reader.result || "");
+      showToast(`Imported storyline from "${file.name}"!`);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  pEl("procOfflineStoryBtn")?.addEventListener("click", async () => {
+    const seed = pEl("procStorySeed")?.value.trim() || "A forgotten crypt beneath Neverwinter hides a stolen infernal relic and a captive ally.";
+    const res = await apiPost("/api/procedural/write-story", {
+      seed,
+      theme: pEl("procTheme")?.value.trim() || "",
+      aiConfig: { useAi: false },
+    });
+    if (res.story) {
+      pEl("procHooks").value = res.story;
+      if (res.moduleTitle) {
+        pEl("procTheme").value = res.moduleTitle;
+        pEl("procModuleFolder").value = res.moduleTitle;
+      }
+      showToast("⚙ Generated offline story template (No AI required)!");
+    }
+  });
+
+  // Stage 02: Re-Roll Seed, Add NPC, Room Count sync, and Generate All Cast Dialogues
+  pEl("procRerollSeedBtn")?.addEventListener("click", () => {
+    const fresh = Math.floor(100000 + Math.random() * 899999);
+    if (pEl("procSeed")) pEl("procSeed").value = String(fresh);
+    showToast(`🎲 Rolled fresh dungeon seed #${fresh}`);
+  });
+
+  pEl("wizScope")?.addEventListener("change", () => renderDramatisPersonae());
+
+  pEl("addCastMemberBtn")?.addEventListener("click", () => {
+    const maxRooms = Math.max(3, parseInt(pEl("wizScope")?.value || "7", 10) || 7);
+    const nextIdx = procState.dramatisPersonae.length + 1;
+    procState.dramatisPersonae.push({
+      name: `Dungeon NPC ${nextIdx}`,
+      role: nextIdx === 1 ? "quest_giver" : nextIdx === 2 ? "scout" : "captive",
+      roomIndex: Math.min(maxRooms, nextIdx),
+      triggerMode: pEl("wizAreaTriggers")?.checked ? "area_trigger" : "on_click",
+      greeting: "",
+    });
+    renderDramatisPersonae();
+  });
+
+  pEl("genAllCastDlgBtn")?.addEventListener("click", async () => {
+    if (!procState.dramatisPersonae.length) {
+      showToast("Add at least one NPC to your Dramatis Personae first!", true);
+      return;
+    }
+    const btn = pEl("genAllCastDlgBtn");
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "Writing Dialogues...";
+    setAiProgress(1, 3, "Generating story-consistent dialogue trees for all cast NPCs...", "working");
+    try {
+      const res = await apiPost("/api/procedural/generate-cast-dialogues", {
+        story: pEl("procHooks")?.value.trim() || "",
+        cast: procState.dramatisPersonae,
+        villainName: pEl("wizVillainName")?.value.trim() || "",
+        goodFactionName: pEl("procFacGoodName")?.value.trim() || "Neverwinter Guard",
+        evilFactionName: pEl("procFacEvilName")?.value.trim() || "Cult of the Dragon",
+        aiConfig: collectAiConfig(),
+      });
+      if (res.ok && Array.isArray(res.cast)) {
+        procState.dramatisPersonae = res.cast;
+        renderDramatisPersonae();
+        setAiProgress(3, 3, `Generated dialogues for ${res.cast.length} cast NPCs (${res.source === "lm_studio" ? "LM Studio" : "Offline"})!`, "done");
+        showToast(`✨ Generated dialogues for all ${res.cast.length} NPCs!`);
+      }
+    } catch (err) {
+      logClientAiError("Generate Cast Dialogues", err);
+      setAiProgress(1, 3, `Error: ${err.message}`, "error");
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+      refreshAiConsole();
+    }
+  });
+
+  // Stage 03: Zoom controls, Re-Roll Map, Add Loot & Add Trap
+  const setZoom = (val) => {
+    procState.mapZoom = Math.max(0.6, Math.min(2.2, Math.round(val * 10) / 10));
+    if (pEl("procZoomResetBtn")) pEl("procZoomResetBtn").textContent = `${Math.round(procState.mapZoom * 100)}%`;
+    drawProcMap();
+  };
+  pEl("procZoomInBtn")?.addEventListener("click", () => setZoom((procState.mapZoom || 1.0) + 0.2));
+  pEl("procZoomOutBtn")?.addEventListener("click", () => setZoom((procState.mapZoom || 1.0) - 0.2));
+  pEl("procZoomResetBtn")?.addEventListener("click", () => setZoom(1.0));
+  pEl("procMapCanvas")?.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    setZoom((procState.mapZoom || 1.0) + (e.deltaY < 0 ? 0.15 : -0.15));
+  }, { passive: false });
+
+  pEl("procRerollMapBtn")?.addEventListener("click", () => {
+    if (pEl("procSeed")) pEl("procSeed").value = "";
+    pEl("wizGenerateBtn")?.click();
+  });
+
+  pEl("procAddLootBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    const itemName = window.prompt("Name of the enchanted treasure to place in this room's chest:", "Forged Relic Blade +2");
+    if (!itemName || !itemName.trim()) return;
+    r.loot = r.loot || [];
+    r.loot.push({ name: itemName.trim(), baseKey: "longsword", enhancement: 2, value: 4500 });
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+    showToast(`Added "${itemName.trim()}" to ${r.name}'s treasure chest!`);
+  });
+
+  pEl("procAddTrapBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    const trapName = window.prompt("Trap name for this chamber:", "Arcane Frost Ward");
+    if (!trapName || !trapName.trim()) return;
+    r.traps = r.traps || [];
+    r.traps.push(trapName.trim());
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+    showToast(`Added trap "${trapName.trim()}" to ${r.name}!`);
   });
 
   pEl("procNewBlankBtn")?.addEventListener("click", () => startNewBlankModule(false));
@@ -1986,8 +2305,9 @@ function bindProceduralEvents() {
     canvas.addEventListener("pointerdown", (e) => {
       if (!procState.plan) return;
       const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
+      const z = procState.mapZoom || 1.0;
+      const mx = (e.clientX - rect.left - canvas.width / 2) / z + canvas.width / 2;
+      const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
 
       if (procState.viewMode === "grid") {
         const grid = ensureSpatialGrid(procState.plan);
@@ -2082,8 +2402,9 @@ function bindProceduralEvents() {
     canvas.addEventListener("pointermove", (e) => {
       if (!procState.plan) return;
       const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
+      const z = procState.mapZoom || 1.0;
+      const mx = (e.clientX - rect.left - canvas.width / 2) / z + canvas.width / 2;
+      const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
       if (procState.viewMode === "grid") {
         const grid = ensureSpatialGrid(procState.plan);
         const { ox, oy, cell } = getGridMetrics(canvas.width, canvas.height, grid.size || 12);

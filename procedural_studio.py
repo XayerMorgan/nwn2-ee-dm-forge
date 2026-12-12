@@ -2008,6 +2008,19 @@ def generate_progressive_dungeon_plan(
         "summary": f"Recommended: Level {target_lvl}+ • +{rec_enh} Weapon & Armor • AC {rec_ac}+ • Healing Potions",
     }
 
+    # Apply explicit user Step 02 overrides (Good Faction, Villain, Traps, Area Triggers, Dramatis Personae)
+    if params.get("goodFactionName"):
+        fac_cfg["goodFactionName"] = str(params["goodFactionName"]).strip()[:32]
+    explicit_villain = str(params.get("villainName") or "").strip()
+    include_traps = bool(params.get("includeTraps", True))
+    area_trigger_dlgs = bool(params.get("areaTriggerDialogues", True))
+    explicit_cast = params.get("dramatisPersonae") if isinstance(params.get("dramatisPersonae"), list) else []
+
+    # Always mint a fresh cryptographic seed when blank so EVERY generation is truly different!
+    raw_seed = "" if seed_val is None else str(seed_val).strip()
+    if raw_seed.lower() in ("", "none", "null", "auto", "random"):
+        seed_val = str(random.SystemRandom().randint(100000, 999999))
+
     # 3. Generate base dungeon plan (with optional LM Studio story enrichment)
     gen_params = {
         "mode": "dungeon",
@@ -2110,26 +2123,195 @@ def generate_progressive_dungeon_plan(
                 ("longsword", "Runed Chapterhouse Blade"),
                 ("greatsword", "Vanguard Greatsword"),
             ]
-            ml_base, ml_name = mid_loot_opts[i % len(mid_loot_opts)]
+            ml_base, ml_name = mid_loot_opts[(i + _safe_int(plan.get("seed"), 1)) % len(mid_loot_opts)]
             r["loot"] = [
                 {"name": f"{ml_name} +{rec_enh}", "baseKey": ml_base, "enhancement": rec_enh, "value": rec_enh * 2200}
             ]
+            if include_traps and (i % 2 == 1):
+                trap_names = ["Floor Spike Trap", "Arcane Frost Ward", "Poison Dart Mechanism", "Collapsing Masonry Trap"]
+                r["traps"] = [trap_names[(i + _safe_int(plan.get("seed"), 3)) % len(trap_names)]]
+            else:
+                r["traps"] = []
 
-    # 5. Story Plot-Beat Architect: Sequence Entrance Ally, Intermediate Story NPCs,
-    #    Captive / Rescue Target (who KNOWS they are being rescued!), and Named Villain Boss!
-    _apply_story_plot_sequence(
-        plan=plan,
-        story_text=story_hooks,
-        extracted=extracted,
-        primary_antag=primary_antag,
-        good_faction=str(fac_cfg.get("goodFactionName") or fac_cfg.get("goodName") or "Neverwinter Guard"),
-        target_lvl=target_lvl,
-        rec_enh=rec_enh,
-        ai_cfg=ai_cfg,
-    )
+    # 4b. Randomize 2D Map Topology & Coordinates by Seed so every run has a genuinely different layout!
+    topo_rng = random.Random(_safe_int(plan.get("seed"), 123456))
+    topo_kind = topo_rng.choice(["branching_wings", "serpentine_gauntlet", "central_hub", "loop_catacomb"])
+    mid_archs = ["combat_arena", "trap_corridor", "library", "armory", "prison", "shrine", "wizard_lab"]
+    topo_rng.shuffle(mid_archs)
+    new_edges: List[Dict[str, Any]] = []
+    for i, r in enumerate(rooms):
+        if 0 < i < n - 2:
+            r["archetype"] = mid_archs[(i - 1) % len(mid_archs)]
+        # Assign distinct NWN2 world coordinates (10..55m) per topology
+        if topo_kind == "serpentine_gauntlet":
+            row = i // 3
+            col = (i % 3) if (row % 2 == 0) else (2 - (i % 3))
+            r["x"] = round(14.0 + col * 16.0 + topo_rng.uniform(-2.0, 2.0), 1)
+            r["y"] = round(14.0 + row * 16.0 + topo_rng.uniform(-2.0, 2.0), 1)
+        elif topo_kind == "central_hub":
+            if i == 0:
+                r["x"], r["y"] = 30.0, 30.0
+            else:
+                ang = (2.0 * math.pi * (i - 1)) / max(1, n - 1) + topo_rng.uniform(-0.2, 0.2)
+                rad = 17.0 if i < n - 1 else 21.0
+                r["x"] = round(30.0 + math.cos(ang) * rad, 1)
+                r["y"] = round(30.0 + math.sin(ang) * rad, 1)
+        elif topo_kind == "loop_catacomb":
+            ang = (2.0 * math.pi * i) / max(1, n) - math.pi / 2
+            r["x"] = round(30.0 + math.cos(ang) * 18.0 + topo_rng.uniform(-1.5, 1.5), 1)
+            r["y"] = round(30.0 + math.sin(ang) * 16.0 + topo_rng.uniform(-1.5, 1.5), 1)
+        else:  # branching_wings
+            r["x"] = round(12.0 + (i / max(1, n - 1)) * 38.0, 1)
+            wing = (-1 if i % 2 == 1 else 1) * (10.0 + topo_rng.uniform(0.0, 6.0))
+            r["y"] = round(30.0 + (0.0 if i in (0, n - 1) else wing), 1)
 
-    plan["aiNote"] = f"Progressive Dungeon ({curve.replace('_', ' ').title()}) • Seed #{plan.get('seed')} • {gear_readiness['summary']}"
+        if i > 0:
+            prev_idx = 0 if (topo_kind == "central_hub" and i < n - 1) else (i - 1)
+            new_edges.append({"from": rooms[prev_idx]["id"], "to": r["id"], "type": "corridor"})
+    if n >= 4 and topo_kind in ("loop_catacomb", "branching_wings"):
+        new_edges.append({"from": rooms[1]["id"], "to": rooms[n - 2]["id"], "type": "secret"})
+    plan["edges"] = new_edges
+    plan["topology"] = topo_kind
+    plan["includeTraps"] = include_traps
+    plan["areaTriggerDialogues"] = area_trigger_dlgs
+
+    # 5. Apply User's Explicit Step 02 Dramatis Personae OR auto-generate Story Plot-Beat Cast!
+    if explicit_cast:
+        for r in rooms:
+            r["npcs"] = []
+            r["npc"] = None
+        for idx_c, cn in enumerate(explicit_cast):
+            cname = str(cn.get("name") or f"Dungeon NPC {idx_c + 1}").strip()
+            crole = str(cn.get("role") or "quest_giver").lower()
+            r_idx = max(0, min(n - 1, _safe_int(cn.get("roomIndex"), 1) - 1))
+            trig = str(cn.get("triggerMode") or ("area_trigger" if area_trigger_dlgs else "on_click"))
+            cfac = 3 if crole == "vendor" else (4 if crole == "guard" else (5 if crole == "quest_giver" else 2))
+            greet = str(cn.get("greeting") or f"Greetings, traveler. Watch yourself in {rooms[r_idx]['name']}.").strip()
+            dlg = cn.get("dialogue") if isinstance(cn.get("dialogue"), dict) else {
+                "greeting": greet,
+                "choices": [
+                    {"player": "Tell me more about what awaits ahead.", "npc": f"Stay sharp — {primary_antag} forces guard the deeper chambers under {explicit_villain or 'their commander'}."},
+                    {"player": "I'll press onward.", "npc": "May fortune favor your blade."},
+                ],
+            }
+            npc_obj = {
+                "name": cname,
+                "role": crole,
+                "faction": cfac,
+                "gender": 1 if str(cn.get("gender", "")).lower() == "female" else 0,
+                "triggerMode": trig,
+                "personality": str(cn.get("personality") or f"{crole.replace('_', ' ').title()} in {rooms[r_idx]['name']}"),
+                "dialogue": dlg,
+            }
+            rooms[r_idx]["npcs"].append(npc_obj)
+            if not rooms[r_idx].get("npc"):
+                rooms[r_idx]["npc"] = npc_obj
+        if explicit_villain and rooms[-1].get("encounters"):
+            rooms[-1]["encounters"][0]["name"] = explicit_villain
+    else:
+        _apply_story_plot_sequence(
+            plan=plan,
+            story_text=story_hooks,
+            extracted=extracted,
+            primary_antag=primary_antag,
+            good_faction=str(fac_cfg.get("goodFactionName") or fac_cfg.get("goodName") or "Neverwinter Guard"),
+            target_lvl=target_lvl,
+            rec_enh=rec_enh,
+            ai_cfg=ai_cfg,
+        )
+        if explicit_villain and rooms[-1].get("encounters"):
+            rooms[-1]["encounters"][0]["name"] = explicit_villain
+
+    plan["aiNote"] = f"{topo_kind.replace('_', ' ').title()} ({curve.replace('_', ' ').title()}) • Seed #{plan.get('seed')} • {gear_readiness['summary']}"
     return plan
+
+
+def generate_cast_dialogues(
+    story_text: str,
+    cast: List[Dict[str, Any]],
+    villain_name: str,
+    good_faction: str,
+    evil_faction: str,
+    ai_cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Generate tailored, story-consistent dialogue trees for every NPC in Step 02 Dramatis Personae."""
+    if not cast:
+        return {"ok": True, "cast": [], "source": "empty"}
+
+    updated: List[Dict[str, Any]] = [copy.deepcopy(c) for c in cast]
+    if isinstance(ai_cfg, dict) and ai_cfg.get("useAi", True):
+        roster_lines = "\n".join(
+            f"- idx={i}: {c.get('name')} | role={c.get('role')} | room={c.get('roomIndex', 1)} | trigger={c.get('triggerMode', 'on_click')}"
+            for i, c in enumerate(updated)
+        )
+        prompt = (
+            "Write short, vivid, plot-consistent Neverwinter Nights 2 dialogue trees for EVERY NPC listed below.\n"
+            f"Storyline:\n{(story_text or 'A perilous Forgotten Realms dungeon delve.')[:1600]}\n"
+            f"Main Villain: {villain_name or 'The Dark Overlord'} | Allied Faction: {good_faction} | Enemy Faction: {evil_faction}\n\n"
+            f"NPC Roster:\n{roster_lines}\n\n"
+            "Rules:\n"
+            "- If role is captive/rescue, the NPC MUST explicitly know they are being rescued and thank the hero.\n"
+            "- If role is scout/informant, they MUST share a specific clue about the villain or chambers ahead.\n"
+            "- If role is guide/quest_giver, they brief the hero on the mission.\n"
+            "Return ONLY valid JSON: {\"dialogues\": [{\"idx\": 0, \"greeting\": \"2 sentences\", \"choices\": [{\"player\": \"...\", \"npc\": \"...\"}, {\"player\": \"...\", \"npc\": \"...\"}]}]}"
+        )
+        raw_out, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You are a Neverwinter Nights 2 dialogue writer. Return ONLY valid JSON.",
+            user_prompt=prompt,
+            temperature=0.65,
+            max_tokens=1800,
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            action_label="Generate Cast Dialogues",
+        )
+        parsed = _extract_json_block(raw_out) if (raw_out and not err) else None
+        if isinstance(parsed, dict) and isinstance(parsed.get("dialogues"), list):
+            for item in parsed["dialogues"]:
+                if not isinstance(item, dict):
+                    continue
+                idx = _safe_int(item.get("idx"), -1)
+                if 0 <= idx < len(updated):
+                    greet = str(item.get("greeting") or "").strip()
+                    choices = item.get("choices") if isinstance(item.get("choices"), list) else []
+                    clean_choices = [
+                        {"player": str(ch.get("player", "Tell me more.")), "npc": str(ch.get("npc", "Stay vigilant."))}
+                        for ch in choices[:3]
+                        if isinstance(ch, dict)
+                    ]
+                    if greet:
+                        updated[idx]["greeting"] = greet
+                        updated[idx]["dialogue"] = {"greeting": greet, "choices": clean_choices}
+            return {"ok": True, "cast": updated, "source": "lm_studio"}
+
+    # Clean offline story-grounded fallback
+    vname = villain_name or f"the leader of {evil_faction}"
+    for c in updated:
+        role = str(c.get("role", "quest_giver")).lower()
+        if "captive" in role or "rescue" in role:
+            g = f"By the gods — you came to rescue me! {vname} and {evil_faction} locked me in this chamber while preparing their rite in the final hall!"
+            ch = [
+                {"player": "You're safe now — head back to the entrance.", "npc": f"Thank you! Watch yourself in the final chamber — {vname} is waiting."},
+                {"player": "What awaits in the boss chamber?", "npc": f"{vname} guards the stolen relic beyond the vault doors."},
+            ]
+        elif "scout" in role or "informant" in role or "patron" in role:
+            g = f"Hold your blade — I'm with {good_faction}! {evil_faction} ambushed us here and dragged their prize deeper toward the vault."
+            ch = [
+                {"player": "What's ahead?", "npc": f"Watch for traps and elite {evil_faction} guards. Search the strongboxes for supplies before you face {vname}."},
+                {"player": "Stay hidden until we clear the dungeon.", "npc": "I will — strike true!"},
+            ]
+        elif "vendor" in role:
+            g = f"Keep your voice low, adventurer! I slipped past {evil_faction} with fresh potions and steel if you need resupply."
+            ch = [{"player": "Show me your wares.", "npc": "Take what you need to survive the deeper halls."}]
+        else:
+            g = f"Thank the gods you arrived. {vname} and {evil_faction} have overrun these halls — fight through their ranks and end their scheme."
+            ch = [
+                {"player": "What should I expect inside?", "npc": f"Our scouts are scattered ahead, and {vname} waits in the deepest chamber."},
+                {"player": "I'm ready.", "npc": "May fortune favor your blade."},
+            ]
+        c["greeting"] = g
+        c["dialogue"] = {"greeting": g, "choices": ch}
+    return {"ok": True, "cast": updated, "source": "deterministic"}
 
 
 def _apply_story_plot_sequence(
