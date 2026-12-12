@@ -36,6 +36,7 @@ from gff import (
     GFF_CEXOLOC_STRING,
     GFF_CEXOS_STRING,
     GFF_CRESREF,
+    GFF_DWORD,
     GFF_FLOAT,
     GFF_INT,
     GFF_LIST,
@@ -609,29 +610,42 @@ def export_procedural_nwn2_module(
         raise FileNotFoundError("Base NWN2 EE module shell (modules/Fighting Arena) not found.")
 
     mod_dir.mkdir(parents=True, exist_ok=True)
-    for base_fn in ("module.ifo", "area1.ARE", "area1.GIT", "area1.GIC", "area1.TRN", "area1.trx"):
+    for base_fn in ("module.IFO", "module.JRL", "repute.FAC", "area1.ARE", "area1.GIT", "area1.GIC", "area1.TRN", "area1.trx"):
         src = shell_dir / base_fn
+        if not src.is_file():
+            # Case-insensitive fallback
+            matches = [p for p in shell_dir.iterdir() if p.name.lower() == base_fn.lower()]
+            src = matches[0] if matches else src
         if src.is_file():
             shutil.copy2(src, mod_dir / base_fn)
 
     rooms = plan.get("rooms") or []
     first_room = rooms[0] if rooms else {"x": 200.0, "y": 136.0, "name": "Entrance", "audio": {"musicDay": 103, "musicBattle": 40, "ambient": 15}}
 
-    # 1. Update module.ifo (Mod_Name, Mod_Description, Mod_Entry_X/Y/Z)
-    ifo_path = mod_dir / "module.ifo"
+    # 1. Update module.IFO (Mod_Name, Mod_Description, Mod_Area_list -> area1 ONLY, Mod_Entry_X/Y/Z, clean scripts)
+    ifo_path = mod_dir / "module.IFO"
     ifo = parse_gff(ifo_path.read_bytes())
     ifo.root.set_value("Mod_Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
     ifo.root.set_value("Mod_Description", GffLocString(strref=-1, substrings=[(0, str(plan.get("storyHooks", "")))]), GFF_CEXOLOC_STRING)
+    ifo.root.set_value(
+        "Mod_Area_list",
+        [GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, "area1")})],
+        GFF_LIST,
+    )
     ifo.root.set_value("Mod_Entry_Area", "area1", GFF_CRESREF)
     ifo.root.set_value("Mod_Entry_X", float(first_room.get("x", 200.0)), GFF_FLOAT)
     ifo.root.set_value("Mod_Entry_Y", float(first_room.get("y", 136.0)), GFF_FLOAT)
     ifo.root.set_value("Mod_Entry_Z", 0.0, GFF_FLOAT)
+    if "Mod_OnUnAqreItem" in ifo.root.fields:
+        ifo.root.set_value("Mod_OnUnAqreItem", "x2_mod_def_unaqu", GFF_CRESREF)
     ifo_path.write_bytes(serialize_gff(ifo))
 
-    # 2. Update area1.ARE (Area Name)
+    # 2. Update area1.ARE (Area Name + clear Fighting Arena custom OnEnter script)
     are_path = mod_dir / "area1.ARE"
     are = parse_gff(are_path.read_bytes())
     are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
+    if "OnEnter" in are.root.fields:
+        are.root.set_value("OnEnter", "", GFF_CRESREF)
     are_path.write_bytes(serialize_gff(are))
 
     # 3. Update area1.GIT (AreaProperties Music/Ambience + Room Map-Note Waypoints + Room Lights)
@@ -724,6 +738,7 @@ def export_procedural_nwn2_module(
                 plc.set_value("Y", py, GFF_FLOAT)
                 plc.set_value("Z", 0.0, GFF_FLOAT)
                 plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
+                plc.set_value("Appearance", int(pdef["appearance"]), GFF_DWORD)
                 plc.set_value("Tag", f"PR_PLC_{idx + 1}_{p_idx + 1}", GFF_CEXOS_STRING)
                 plc.set_value("LocName", GffLocString(strref=-1, substrings=[(0, pdef["name"])]), GFF_CEXOLOC_STRING)
                 plc.set_value("HasInventory", int(pdef["hasInventory"]), GFF_BYTE)
