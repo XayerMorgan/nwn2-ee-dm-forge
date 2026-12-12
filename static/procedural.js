@@ -522,25 +522,7 @@ async function refreshAiConsole() {
     const data = await apiGet("/api/procedural/logs");
     const logs = (data.logs || []).concat(procState.clientErrors || []);
     const box = pEl("procAiConsole");
-    // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
-  const bottomBar = pEl("procBottomAiBar");
-  const bottomDesc = pEl("procBottomAiDesc");
-  const aiBtn = pEl("procModeAiBtn");
-  const offBtn = pEl("procModeOfflineBtn");
-  if (bottomBar) bottomBar.classList.toggle("offline-mode", !useAi);
-  if (aiBtn) aiBtn.classList.toggle("active", useAi);
-  if (offBtn) offBtn.classList.toggle("active", !useAi);
-  if (bottomDesc) {
-    if (_aiConnected && useAi) {
-      bottomDesc.innerHTML = `<strong>✓ AI Connected (${escapeHtml(model)}):</strong> AI Story Writing, Story-to-Factions, Room Cast &amp; Dialogue are ready.`;
-    } else if (!useAi) {
-      bottomDesc.innerHTML = `<strong>⚙ Offline Mode (No AI):</strong> Deterministic Progressive Dungeons, 2D Map Painter, Real Interiors, Vendors &amp; Factions work 100% offline.`;
-    } else {
-      bottomDesc.innerHTML = `<strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.`;
-    }
-  }
-
-  if (!box) return;
+    if (!box) return;
     if (!logs.length) {
       box.textContent = "No AI transactions recorded yet. Click Test & Models, Generate Plan, or AI Generate Dialogue.";
       pEl("procLastTpsBadge").textContent = "— tok/s";
@@ -558,8 +540,11 @@ async function refreshAiConsole() {
       return body ? `${head}\n${body}` : head;
     });
     box.textContent = lines.join("\n\n");
-  } catch (_) {}
+  } catch (err) {
+    console.error("refreshAiConsole error:", err);
+  }
 }
+window.refreshAiConsole = refreshAiConsole;
 
 function logClientAiError(action, err) {
   const now = new Date().toTimeString().slice(0, 8);

@@ -2156,7 +2156,7 @@ def _apply_story_plot_sequence(
             api_key=str(ai_cfg.get("apiKey", "lm-studio")),
             temperature=0.5,
             max_tokens=1400,
-            action="Plan Story Plot Beats",
+            action_label="Plan Story Plot Beats",
         )
         if raw_out and not err:
             parsed = _extract_json_block(raw_out)

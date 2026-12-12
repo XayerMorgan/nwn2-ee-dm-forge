@@ -284,8 +284,9 @@ function switchForgeModule(mod) {
   if (target === "procedural-studio" && typeof window.initProceduralStudio === "function") {
     window.initProceduralStudio();
   }
-  if (target === "settings" && typeof window.loadVoiceMicrophones === "function") {
-    window.loadVoiceMicrophones();
+  if (target === "settings") {
+    if (typeof window.loadVoiceMicrophones === "function") window.loadVoiceMicrophones();
+    if (typeof window.refreshAiConsole === "function") window.refreshAiConsole();
   }
 }
 window.switchForgeModule = switchForgeModule;
