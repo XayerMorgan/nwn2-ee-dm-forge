@@ -990,6 +990,16 @@
                   <div class="field-row"><label for="procFeedback">Natural-Language Feedback (keeps 🔒 locked rooms)</label><textarea id="procFeedback" rows="2" class="forge-input" placeholder="e.g. Make the boss room an undead throne room and add a secret vault."></textarea></div>
                   <button id="procRegenUnlockedBtn" type="button" class="pill-btn" style="width:100%; padding:9px;">↻ Regenerate Unlocked Rooms</button>
                 </article>
+
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>My NWN2 Modules</h3>
+                    <button type="button" id="procRefreshModsBtn" class="pill-btn" aria-label="Refresh NWN2 Modules list">↻ Refresh</button>
+                  </div>
+                  <div id="procModuleList" class="inv-grid" style="max-height:240px;">
+                    <div class="empty-state">Scanning modules/...</div>
+                  </div>
+                </article>
               </div>
 
               <!-- Right: Interactive 2D Visual Map Maker + Selected Room Inspector -->

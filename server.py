@@ -74,9 +74,13 @@ from procedural_studio import (
     _extract_json_block,
     call_lm_studio_chat,
     clear_ai_transactions,
+    delete_nwn2_module,
+    duplicate_nwn2_module,
     export_procedural_nwn2_module,
     generate_plan_with_lm_studio,
     get_ai_transactions,
+    list_nwn2_modules,
+    load_module_procedural_plan,
     test_lm_studio,
 )
 from procedural_tools import (
@@ -1065,6 +1069,15 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json({"logs": get_ai_transactions()})
                 return
 
+            if route == "/api/procedural/modules":
+                self.send_json({"modules": list_nwn2_modules(NWN2_ROOT)})
+                return
+
+            if route == "/api/procedural/modules/plan":
+                folder = qs.get("folder", [""])[0]
+                self.send_json({"ok": True, "plan": load_module_procedural_plan(NWN2_ROOT, folder)})
+                return
+
             if route == "/api/creatures/meta":
                 mods = list_module_folders(NWN2_ROOT)
                 self.send_json(
@@ -1261,6 +1274,17 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 plan = body.get("plan", {})
                 result = export_procedural_nwn2_module(NWN2_ROOT, BACKUP_DIR, plan)
                 self.send_json(result)
+                return
+
+            if route == "/api/procedural/modules/duplicate":
+                source = str(body.get("folder", "")).strip()
+                new_title = str(body.get("newTitle", "")).strip()
+                self.send_json(duplicate_nwn2_module(NWN2_ROOT, source, new_title))
+                return
+
+            if route == "/api/procedural/modules/delete":
+                folder = str(body.get("folder", "")).strip()
+                self.send_json(delete_nwn2_module(NWN2_ROOT, BACKUP_DIR, folder))
                 return
 
             if route == "/api/creatures/save":

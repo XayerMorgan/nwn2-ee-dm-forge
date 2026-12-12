@@ -1252,3 +1252,125 @@ def export_procedural_nwn2_module(
         "dialogues": created_dlgs,
         "aiProfiles": len(ai_profiles),
     }
+
+
+def _safe_module_dir(nwn2_root: Path, folder_name: str) -> Path:
+    raw = str(folder_name or "").strip()
+    if not raw or "/" in raw or "\\" in raw or ".." in raw:
+        raise ValueError("Invalid module folder name.")
+    mods_root = (nwn2_root / "modules").resolve()
+    target = (mods_root / raw).resolve()
+    if target.parent != mods_root:
+        raise ValueError("Invalid module path.")
+    return target
+
+
+def list_nwn2_modules(nwn2_root: Path) -> List[Dict[str, Any]]:
+    """List all directory modules under NWN2 modules/ with area counts and procedural plan status."""
+    mods_root = nwn2_root / "modules"
+    if not mods_root.is_dir():
+        return []
+    out: List[Dict[str, Any]] = []
+    for d in sorted(mods_root.iterdir(), key=lambda p: p.name.lower()):
+        if not d.is_dir():
+            continue
+        ifo_p = d / "module.IFO"
+        if not ifo_p.is_file():
+            matches = [x for x in d.iterdir() if x.name.lower() == "module.ifo"]
+            ifo_p = matches[0] if matches else None
+        if not ifo_p:
+            continue
+        are_count = sum(1 for x in d.iterdir() if x.is_file() and x.suffix.lower() == ".are")
+        has_plan = (d / "procedural_plan.json").is_file()
+        mod_time = datetime.datetime.fromtimestamp(d.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+        out.append(
+            {
+                "folder": d.name,
+                "areas": are_count,
+                "hasPlan": has_plan,
+                "protected": d.name.lower() == "fighting arena",
+                "modifiedAt": mod_time,
+            }
+        )
+    return out
+
+
+def load_module_procedural_plan(nwn2_root: Path, folder_name: str) -> Dict[str, Any]:
+    target = _safe_module_dir(nwn2_root, folder_name)
+    plan_p = target / "procedural_plan.json"
+    if not plan_p.is_file():
+        raise FileNotFoundError(f"Module '{folder_name}' has no procedural_plan.json.")
+    return json.loads(plan_p.read_text(encoding="utf-8"))
+
+
+def duplicate_nwn2_module(nwn2_root: Path, source_folder: str, new_title: str) -> Dict[str, Any]:
+    """Duplicate an entire NWN2:EE directory module with a clean English title."""
+    src_dir = _safe_module_dir(nwn2_root, source_folder)
+    if not src_dir.is_dir():
+        raise FileNotFoundError(f"Module '{source_folder}' not found.")
+
+    clean_title = _clean_english_module_folder(new_title or f"{source_folder} Copy")
+    mods_root = (nwn2_root / "modules").resolve()
+    dest_dir = (mods_root / clean_title).resolve()
+    counter = 2
+    while dest_dir.exists():
+        dest_dir = (mods_root / _clean_english_module_folder(f"{clean_title} {counter}")).resolve()
+        counter += 1
+
+    shutil.copytree(src_dir, dest_dir)
+
+    ifo_p = dest_dir / "module.IFO"
+    if not ifo_p.is_file():
+        matches = [x for x in dest_dir.iterdir() if x.name.lower() == "module.ifo"]
+        ifo_p = matches[0] if matches else None
+    if ifo_p and ifo_p.is_file():
+        try:
+            ifo = parse_gff(ifo_p.read_bytes())
+            ifo.root.set_value("Mod_Name", GffLocString(strref=-1, substrings=[(0, dest_dir.name)]), GFF_CEXOLOC_STRING)
+            ifo_p.write_bytes(serialize_gff(ifo))
+        except Exception:
+            pass
+
+    plan_p = dest_dir / "procedural_plan.json"
+    if plan_p.is_file():
+        try:
+            pl = json.loads(plan_p.read_text(encoding="utf-8"))
+            pl["moduleName"] = dest_dir.name
+            pl["moduleFolder"] = dest_dir.name
+            plan_p.write_text(json.dumps(pl, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "source": source_folder,
+        "folder": dest_dir.name,
+        "modules": list_nwn2_modules(nwn2_root),
+    }
+
+
+def delete_nwn2_module(nwn2_root: Path, backup_dir: Path, folder_name: str) -> Dict[str, Any]:
+    """Archive a safety .zip backup into backups/ and delete an NWN2:EE module folder."""
+    target = _safe_module_dir(nwn2_root, folder_name)
+    if not target.is_dir():
+        raise FileNotFoundError(f"Module '{folder_name}' not found.")
+    if target.name.lower() == "fighting arena":
+        raise ValueError("Cannot delete 'Fighting Arena' because it is the base NWN2:EE template shell.")
+
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    safe_slug = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in target.name)[:32]
+    zip_name = f"mod_deleted_{safe_slug}_{ts}.zip"
+    zip_path = backup_dir / zip_name
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fp in target.rglob("*"):
+            if fp.is_file():
+                zf.write(fp, fp.relative_to(target))
+
+    shutil.rmtree(target)
+    return {
+        "ok": True,
+        "deleted": folder_name,
+        "archivedAs": zip_name,
+        "modules": list_nwn2_modules(nwn2_root),
+    }

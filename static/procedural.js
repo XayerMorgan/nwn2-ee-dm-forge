@@ -96,6 +96,7 @@ async function initProceduralStudio() {
     pEl("procSingleArch").value = "tavern";
 
     await generateProceduralPlan(false, false);
+    await loadProceduralModulesList();
   } catch (err) {
     showToast(`Procedural Studio error: ${err.message}`, true);
   }
@@ -497,6 +498,7 @@ async function exportProceduralModule() {
     showToast(
       `Exported "modules/${res.moduleFolder}"! (${res.areas || 1} connected areas, ${res.doors || 0} transition doors, ${res.placeables} buildings/props, ${res.placedCreatures} NPCs/foes, ${res.dialogues.length} .dlg)`
     );
+    await loadProceduralModulesList();
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -504,7 +506,85 @@ async function exportProceduralModule() {
   }
 }
 
+async function loadProceduralModulesList() {
+  const box = pEl("procModuleList");
+  if (!box) return;
+  try {
+    const data = await apiGet("/api/procedural/modules");
+    const mods = data.modules || [];
+    if (!mods.length) {
+      box.innerHTML = `<div class="empty-state">No NWN2 modules found in <code>modules/</code>.</div>`;
+      return;
+    }
+    const dupSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-2px;"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>`;
+    box.innerHTML = "";
+    for (const m of mods) {
+      const row = document.createElement("div");
+      row.className = "inv-row";
+      row.style.alignItems = "center";
+      row.style.justifyContent = "space-between";
+      row.style.gap = "8px";
+      row.innerHTML = `
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:600; color:var(--gold-bright); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(m.folder)}">${escapeHtml(m.folder)}</div>
+          <div style="font-size:12px; color:var(--text-dim);">${m.areas} area${m.areas === 1 ? "" : "s"} • ${escapeHtml(m.modifiedAt)}${m.protected ? " • Base Shell" : ""}</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          ${m.hasPlan ? `<button type="button" class="pill-btn mod-load-btn" aria-label="Load plan for ${escapeHtml(m.folder)}">Load</button>` : ""}
+          <button type="button" class="pill-btn mod-dup-btn" title="Duplicate module" aria-label="Duplicate module ${escapeHtml(m.folder)}">${dupSvg} Dup</button>
+          ${
+            m.protected
+              ? `<button type="button" class="pill-btn" disabled title="Base template shell cannot be deleted" aria-label="Cannot delete base shell ${escapeHtml(m.folder)}" style="opacity:0.45;">✕</button>`
+              : `<button type="button" class="pill-btn mod-del-btn" title="Delete module (saves safety .zip backup first)" aria-label="Delete module ${escapeHtml(m.folder)}" style="border-color:var(--crimson-bright); color:#ffb3b8;">✕</button>`
+          }
+        </div>
+      `;
+      row.querySelector(".mod-load-btn")?.addEventListener("click", async () => {
+        try {
+          const res = await apiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(m.folder)}`);
+          procState.plan = res.plan;
+          procState.selectedRoomId = procState.plan.rooms?.[0]?.id || null;
+          pEl("procModuleFolder").value = m.folder;
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+          drawProcMap();
+          showToast(`Loaded "${m.folder}" into the 2D Map Maker!`);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      row.querySelector(".mod-dup-btn")?.addEventListener("click", async () => {
+        const newTitle = window.prompt(`New English title for duplicate of "${m.folder}":`, `${m.folder} Copy`);
+        if (!newTitle || !newTitle.trim()) return;
+        try {
+          const res = await apiPost("/api/procedural/modules/duplicate", { folder: m.folder, newTitle: newTitle.trim() });
+          showToast(`Duplicated "${m.folder}" → "${res.folder}"!`);
+          await loadProceduralModulesList();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      row.querySelector(".mod-del-btn")?.addEventListener("click", async () => {
+        if (!window.confirm(`Delete module "${m.folder}" from NWN2 modules/?\n\nA safety .zip backup will be saved in tools/dm-character-editor/backups/ before removal.`)) {
+          return;
+        }
+        try {
+          const res = await apiPost("/api/procedural/modules/delete", { folder: m.folder });
+          showToast(`Deleted "${res.deleted}" (safety backup: ${res.archivedAs})`);
+          await loadProceduralModulesList();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      box.appendChild(row);
+    }
+  } catch (err) {
+    box.innerHTML = `<div class="empty-state">Failed to list modules: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
 function bindProceduralEvents() {
+  pEl("procRefreshModsBtn")?.addEventListener("click", loadProceduralModulesList);
   pEl("procPresetLan")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://192.168.4.152:1234/v1"; });
   pEl("procPresetLocal")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://127.0.0.1:1234/v1"; });
   pEl("procTestLmBtn")?.addEventListener("click", testLmStudioConnection);
