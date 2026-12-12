@@ -3145,3 +3145,471 @@ function bindProceduralEvents() {
 
 window.addEventListener("DOMContentLoaded", bindProceduralEvents);
 window.initProceduralStudio = initProceduralStudio;
+
+// ==================== DEDICATED ROOM CONTAINER EDITOR (v2.11.0) ====================
+let _rcDragNpcIdx = -1;
+
+function inferUiGender(name, role = "", explicit = "") {
+  const eg = String(explicit || "").toLowerCase();
+  if (eg === "female" || eg === "1") return "female";
+  if (eg === "male" || eg === "0") return "male";
+  const txt = `${name || ""} ${role || ""}`.toLowerCase();
+  if (/\b(lady|duchess|baroness|countess|queen|princess|priestess|sorceress|witch|matron|mother|sister|dame|mistress|madam|waitress|barmaid|aribeth|lyra|vaelora|seraphina|elara|mira|isolde|selene|aria|freya|cassandra|elena|valeria)\b/.test(txt)) {
+    return "female";
+  }
+  return "male";
+}
+
+function drawRoomContainerCanvas(r) {
+  const cv = pEl("rcRoomCanvas");
+  if (!cv || !r) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0e0b16";
+  ctx.fillRect(0, 0, W, H);
+
+  const pad = 20;
+  const rx = pad, ry = pad, rw = W - pad * 2, rh = H - pad * 2;
+  ctx.fillStyle = "#1c1828";
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.strokeStyle = "#d9ae5f";
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(rx, ry, rw, rh);
+
+  // Subtle 1m coordinate grid inside room (-8m..+8m X, -6m..+6m Y)
+  ctx.strokeStyle = "rgba(217, 174, 95, 0.1)";
+  ctx.lineWidth = 1;
+  for (let gx = 1; gx < 8; gx++) {
+    const x = rx + (rw * gx) / 8;
+    ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x, ry + rh); ctx.stroke();
+  }
+  for (let gy = 1; gy < 6; gy++) {
+    const y = ry + (rh * gy) / 6;
+    ctx.beginPath(); ctx.moveTo(rx, y); ctx.lineTo(rx + rw, y); ctx.stroke();
+  }
+
+  // Safe Entry Arrival Zone (bottom 22%)
+  const safeH = Math.round(rh * 0.22);
+  ctx.fillStyle = "rgba(74, 222, 128, 0.11)";
+  ctx.fillRect(rx + 2, ry + rh - safeH, rw - 4, safeH - 2);
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(rx + 2, ry + rh - safeH);
+  ctx.lineTo(rx + rw - 2, ry + rh - safeH);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Entrance Doorway
+  ctx.fillStyle = "#4ade80";
+  ctx.fillRect(W / 2 - 28, ry + rh - 6, 56, 8);
+  ctx.fillStyle = "#86efac";
+  ctx.font = "700 10px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ENTRY DOORWAY (PARTY SAFE ARRIVAL)", W / 2, ry + rh - 14);
+
+  // Title
+  ctx.fillStyle = "#f2cf84";
+  ctx.font = "700 12px Cinzel, Segoe UI, serif";
+  ctx.textAlign = "left";
+  ctx.fillText((r.name || "Chamber").slice(0, 42), rx + 10, ry + 18);
+
+  // Hostile Squads (crimson circles) based on dispersion
+  const disp = r.dispersion || "spread";
+  const encs = r.encounters || [];
+  let totalFoes = 0;
+  encs.forEach((e) => { totalFoes += Math.max(1, Number(e.count || 1)); });
+  const drawFoes = Math.min(totalFoes, 16);
+  const foeTop = ry + 32;
+  const foeH = rh - safeH - 42;
+  for (let i = 0; i < drawFoes; i++) {
+    const t = drawFoes === 1 ? 0.5 : i / (drawFoes - 1);
+    let fx = rx + 36 + t * (rw - 72);
+    let fy = foeTop + foeH * 0.45;
+    if (disp === "back_wall") {
+      fy = foeTop + 14 + (i % 2) * 20;
+    } else if (disp === "flanks") {
+      const left = i % 2 === 0;
+      const lane = Math.floor(i / 2);
+      fx = left ? rx + 36 + (lane % 2) * 26 : rx + rw - 36 - (lane % 2) * 26;
+      fy = foeTop + 18 + Math.min(foeH - 20, lane * 26);
+    } else if (disp === "patrol") {
+      const ang = (i / Math.max(1, drawFoes)) * Math.PI * 2;
+      fx = W / 2 + Math.cos(ang) * (rw * 0.3);
+      fy = foeTop + foeH * 0.5 + Math.sin(ang) * (foeH * 0.36);
+    } else {
+      fy = foeTop + 16 + ((i * 53) % Math.max(20, Math.floor(foeH - 22)));
+    }
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.arc(fx, fy, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffb3b8";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Loot Chests (amber diamonds)
+  const lootArr = r.loot || [];
+  for (let i = 0; i < Math.min(Math.max(1, lootArr.length), 6); i++) {
+    const lx = rx + rw - 24 - i * 24;
+    const ly = ry + rh - safeH - 18;
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(lx, ly - 7); ctx.lineTo(lx + 7, ly); ctx.lineTo(lx, ly + 7); ctx.lineTo(lx - 7, ly);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Traps (orange triangles)
+  for (let i = 0; i < Math.min((r.traps || []).length, 6); i++) {
+    const tx = W / 2 - 70 + i * 34;
+    const ty = ry + rh - safeH - 4;
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 7); ctx.lineTo(tx + 7, ty + 6); ctx.lineTo(tx - 7, ty + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Draggable NPC Dots (gold circles with gender badge + name)
+  if (!Array.isArray(r.npcs)) r.npcs = r.npc && r.npc.name ? [r.npc] : [];
+  r.npcs.forEach((n, idx) => {
+    const xOff = Number(n.xOffset ?? ((idx - (r.npcs.length - 1) / 2) * 2.5));
+    const yOff = Number(n.yOffset ?? (n.zonePos === "deep" ? 3.5 : n.zonePos === "entry" ? -3.5 : 0.0));
+    const nx = rx + rw / 2 + (xOff / 8.0) * (rw / 2 - 26);
+    const ny = ry + rh / 2 - (yOff / 6.0) * (rh / 2 - 26);
+    n._canvasX = nx;
+    n._canvasY = ny;
+
+    ctx.fillStyle = _rcDragNpcIdx === idx ? "#fff8e7" : "#f2cf84";
+    ctx.beginPath();
+    ctx.arc(nx, ny, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#18131f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const g = inferUiGender(n.name, n.role, n.gender);
+    ctx.fillStyle = "#120f18";
+    ctx.font = "700 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(g === "female" ? "♀" : "♂", nx, ny + 4);
+
+    ctx.fillStyle = "#fff8e7";
+    ctx.font = "600 10px Segoe UI, sans-serif";
+    ctx.fillText((n.name || "NPC").slice(0, 18), nx, ny - 14);
+  });
+}
+
+function renderRoomContainerModal() {
+  const r = getSelectedRoom();
+  if (!r || !procState.plan) return;
+  const rooms = procState.plan.rooms || [];
+  const sel = pEl("rcRoomJumpSel");
+  if (sel) {
+    sel.innerHTML = "";
+    rooms.forEach((rm, i) => {
+      const o = document.createElement("option");
+      o.value = rm.id;
+      o.textContent = `Room ${i + 1} of ${rooms.length} — ${rm.name || rm.id}`;
+      sel.appendChild(o);
+    });
+    sel.value = r.id;
+  }
+  if (pEl("rcDispersionSel")) pEl("rcDispersionSel").value = r.dispersion || "spread";
+
+  // 1. Render NPCs in Room (with Name, Gender selector, Role, Offset, AI .dlg, Remove)
+  if (!Array.isArray(r.npcs)) r.npcs = r.npc && r.npc.name ? [r.npc] : [];
+  const npcBox = pEl("rcNpcList");
+  if (npcBox) {
+    npcBox.innerHTML = "";
+    if (!r.npcs.length) {
+      npcBox.innerHTML = `<div style="font-size:12px; color:var(--text-dim);">No NPCs in this room yet. Click <strong>+ Add NPC</strong> above.</div>`;
+    } else {
+      r.npcs.forEach((n, idx) => {
+        n.gender = inferUiGender(n.name, n.role, n.gender);
+        const row = document.createElement("div");
+        row.style.cssText = "display:grid; grid-template-columns:1.3fr 88px 100px auto; gap:6px; align-items:center;";
+        row.innerHTML = `
+          <input type="text" class="forge-input rc-npc-name" value="${escapeHtml(n.name || "")}" placeholder="NPC Name (e.g. Lady Lyra)" style="padding:5px 8px; font-size:12px;" />
+          <select class="forge-input rc-npc-gender" aria-label="NPC Gender" style="padding:5px 6px; font-size:11.5px;">
+            <option value="female" ${n.gender === "female" ? "selected" : ""}>♀ Female</option>
+            <option value="male" ${n.gender !== "female" ? "selected" : ""}>♂ Male</option>
+          </select>
+          <select class="forge-input rc-npc-role" aria-label="NPC Role" style="padding:5px 6px; font-size:11.5px;">
+            <option value="quest_giver" ${(n.role || "") === "quest_giver" ? "selected" : ""}>Quest NPC</option>
+            <option value="vendor" ${(n.role || "") === "vendor" ? "selected" : ""}>Vendor</option>
+            <option value="waitress" ${(n.role || "") === "waitress" ? "selected" : ""}>Waitress</option>
+            <option value="guard" ${(n.role || "") === "guard" ? "selected" : ""}>Guard</option>
+            <option value="patron" ${(n.role || "") === "patron" ? "selected" : ""}>Patron</option>
+          </select>
+          <button type="button" class="pill-btn rc-npc-del" style="border-color:var(--crimson-bright); color:#ffb3b8; padding:4px 8px;" title="Remove NPC">✕</button>
+        `;
+        row.querySelector(".rc-npc-name").addEventListener("input", (e) => {
+          n.name = e.target.value;
+          const autoG = inferUiGender(n.name, n.role, "");
+          if (/\b(lady|lord|queen|king|sir|dame|barmaid|waitress)\b/i.test(n.name)) {
+            n.gender = autoG;
+            row.querySelector(".rc-npc-gender").value = autoG;
+          }
+          if (idx === 0) r.npc = n;
+          drawRoomContainerCanvas(r);
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+        });
+        row.querySelector(".rc-npc-gender").addEventListener("change", (e) => {
+          n.gender = e.target.value;
+          drawRoomContainerCanvas(r);
+          syncPlanJsonView();
+        });
+        row.querySelector(".rc-npc-role").addEventListener("change", (e) => {
+          n.role = e.target.value;
+          if (n.role === "waitress") {
+            n.gender = "female";
+            row.querySelector(".rc-npc-gender").value = "female";
+          }
+          drawRoomContainerCanvas(r);
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+        });
+        row.querySelector(".rc-npc-del").addEventListener("click", () => {
+          r.npcs.splice(idx, 1);
+          r.npc = r.npcs[0] || null;
+          renderRoomContainerModal();
+          renderSelectedRoomInspector();
+          syncPlanJsonView();
+        });
+        npcBox.appendChild(row);
+      });
+    }
+  }
+
+  // 2. Render Hostile Squads in Room
+  const encBox = pEl("rcEncList");
+  if (encBox) {
+    encBox.innerHTML = "";
+    const encs = r.encounters || [];
+    if (!encs.length) {
+      encBox.innerHTML = `<div style="font-size:12px; color:var(--text-dim);">No hostile squads in this chamber (Safe / Exploration zone).</div>`;
+    } else {
+      encs.forEach((enc, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:grid; grid-template-columns:1.5fr 68px 68px auto; gap:6px; align-items:center;";
+        row.innerHTML = `
+          <input type="text" class="forge-input rc-enc-name" value="${escapeHtml(enc.name || "")}" style="padding:5px 8px; font-size:12px;" />
+          <input type="number" class="forge-input rc-enc-cnt" min="1" max="10" value="${Number(enc.count || 1)}" title="Enemy Count" style="padding:5px 6px; font-size:12px;" />
+          <input type="number" class="forge-input rc-enc-cr" min="1" max="40" value="${Number(enc.cr || 5)}" title="Challenge Rating" style="padding:5px 6px; font-size:12px;" />
+          <button type="button" class="pill-btn rc-enc-del" style="border-color:var(--crimson-bright); color:#ffb3b8; padding:4px 8px;">✕</button>
+        `;
+        row.querySelector(".rc-enc-name").addEventListener("input", (e) => { enc.name = e.target.value; syncPlanJsonView(); renderSelectedRoomInspector(); });
+        row.querySelector(".rc-enc-cnt").addEventListener("change", (e) => { enc.count = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)); drawRoomContainerCanvas(r); renderSelectedRoomInspector(); syncPlanJsonView(); drawProcMap(); });
+        row.querySelector(".rc-enc-cr").addEventListener("change", (e) => { enc.cr = Math.max(1, parseInt(e.target.value, 10) || 5); renderSelectedRoomInspector(); syncPlanJsonView(); });
+        row.querySelector(".rc-enc-del").addEventListener("click", () => { r.encounters.splice(idx, 1); renderRoomContainerModal(); renderSelectedRoomInspector(); syncPlanJsonView(); drawProcMap(); });
+        encBox.appendChild(row);
+      });
+    }
+  }
+
+  // 3. Render Loot Relics
+  const lootBox = pEl("rcLootList");
+  if (lootBox) {
+    lootBox.innerHTML = "";
+    (r.loot || []).forEach((lt, idx) => {
+      const sp = document.createElement("span");
+      sp.className = "prop-pill";
+      sp.innerHTML = `💎 ${escapeHtml(lt.name || "Treasure")} <button type="button" class="pill-x">✕</button>`;
+      sp.querySelector("button").addEventListener("click", () => {
+        r.loot.splice(idx, 1);
+        renderRoomContainerModal();
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      });
+      lootBox.appendChild(sp);
+    });
+    if (!(r.loot || []).length) lootBox.innerHTML = `<span style="font-size:11.5px; color:var(--text-dim);">Ambient treasure stocked automatically on export.</span>`;
+  }
+
+  // 4. Render Objects/Placeables + Traps
+  const prBox = pEl("rcPropsList");
+  if (prBox) {
+    prBox.innerHTML = "";
+    (r.props || []).forEach((pr, idx) => {
+      const sp = document.createElement("span");
+      sp.className = "prop-pill";
+      sp.innerHTML = `🪑 ${escapeHtml(String(pr))} <button type="button" class="pill-x">✕</button>`;
+      sp.querySelector("button").addEventListener("click", () => {
+        r.props.splice(idx, 1);
+        renderRoomContainerModal();
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      });
+      prBox.appendChild(sp);
+    });
+    (r.traps || []).forEach((tr, idx) => {
+      const sp = document.createElement("span");
+      sp.className = "prop-pill";
+      sp.style.borderColor = "var(--crimson-bright)";
+      sp.innerHTML = `⚠ ${escapeHtml(String(tr))} <button type="button" class="pill-x">✕</button>`;
+      sp.querySelector("button").addEventListener("click", () => {
+        r.traps.splice(idx, 1);
+        renderRoomContainerModal();
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      });
+      prBox.appendChild(sp);
+    });
+  }
+
+  drawRoomContainerCanvas(r);
+}
+
+function bindRoomContainerEvents() {
+  const modal = pEl("roomContainerModal");
+  if (!modal) return;
+  const openModal = () => {
+    if (!getSelectedRoom()) return;
+    modal.classList.remove("hidden");
+    renderRoomContainerModal();
+  };
+  const closeModal = () => modal.classList.add("hidden");
+
+  pEl("openRoomContainerBtn")?.addEventListener("click", openModal);
+  pEl("rcCloseBtn")?.addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.classList.contains("hidden")) closeModal(); });
+
+  const stepRc = (delta) => {
+    const rooms = procState.plan?.rooms || [];
+    if (!rooms.length) return;
+    const cur = Math.max(0, rooms.findIndex((x) => x.id === procState.selectedRoomId));
+    procState.selectedRoomId = rooms[(cur + delta + rooms.length) % rooms.length].id;
+    renderSelectedRoomInspector();
+    renderRoomContainerModal();
+    drawProcMap();
+  };
+  pEl("rcPrevRoomBtn")?.addEventListener("click", () => stepRc(-1));
+  pEl("rcNextRoomBtn")?.addEventListener("click", () => stepRc(1));
+  pEl("rcRoomJumpSel")?.addEventListener("change", (e) => {
+    procState.selectedRoomId = e.target.value;
+    renderSelectedRoomInspector();
+    renderRoomContainerModal();
+    drawProcMap();
+  });
+  pEl("rcRandomizeBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (r) { randomizeSingleRoom(r); renderRoomContainerModal(); }
+  });
+  pEl("rcDispersionSel")?.addEventListener("change", (e) => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    r.dispersion = e.target.value;
+    if (pEl("procEditDispersion")) pEl("procEditDispersion").value = r.dispersion;
+    drawRoomContainerCanvas(r);
+    drawSingleRoomMiniMap(r);
+    syncPlanJsonView();
+  });
+  pEl("rcAddNpcBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    if (!Array.isArray(r.npcs)) r.npcs = [];
+    r.npcs.push({ name: "Lady Seraphina", gender: "female", role: "quest_giver", faction: 2, xOffset: 0.0, yOffset: 0.0 });
+    if (!r.npc) r.npc = r.npcs[0];
+    renderRoomContainerModal();
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+  });
+  pEl("rcAddEncBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    r.encounters = r.encounters || [];
+    const fac = procState.plan?.factions?.evilFactionName || "Cult";
+    r.encounters.push({ name: `${fac} Vanguard`, template: "c_orc", cr: Number(procState.plan?.difficulty || 8), count: 3, faction: 7, behavior: "guard", spawnRule: "placed" });
+    renderRoomContainerModal();
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+    drawProcMap();
+  });
+  pEl("rcAddLootBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    const nm = window.prompt("Relic / Treasure Name:", "Enchanted Signet +2");
+    if (!nm || !nm.trim()) return;
+    r.loot = r.loot || [];
+    r.loot.push({ name: nm.trim(), baseKey: "ring", enhancement: 2, value: 4500 });
+    renderRoomContainerModal();
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+  });
+  pEl("rcAddPropBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    r.props = r.props || [];
+    r.props.push(pEl("rcAddPropSel")?.value || "brazier");
+    renderRoomContainerModal();
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+  });
+  pEl("rcAddTrapBtn")?.addEventListener("click", () => {
+    const r = getSelectedRoom();
+    if (!r) return;
+    r.traps = r.traps || [];
+    r.traps.push("Arcane Frost Glyph");
+    renderRoomContainerModal();
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+  });
+
+  // Drag-and-drop NPC placement on the Room Container Canvas!
+  const cv = pEl("rcRoomCanvas");
+  if (cv) {
+    const toCanvasPt = (e) => {
+      const rect = cv.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * cv.width,
+        y: ((e.clientY - rect.top) / rect.height) * cv.height,
+      };
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      const r = getSelectedRoom();
+      if (!r || !Array.isArray(r.npcs)) return;
+      const pt = toCanvasPt(e);
+      _rcDragNpcIdx = -1;
+      r.npcs.forEach((n, idx) => {
+        if (Math.hypot(pt.x - (n._canvasX || 0), pt.y - (n._canvasY || 0)) <= 16) {
+          _rcDragNpcIdx = idx;
+        }
+      });
+      if (_rcDragNpcIdx >= 0) {
+        cv.style.cursor = "grabbing";
+        cv.setPointerCapture(e.pointerId);
+      }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (_rcDragNpcIdx < 0) return;
+      const r = getSelectedRoom();
+      if (!r || !r.npcs?.[_rcDragNpcIdx]) return;
+      const pt = toCanvasPt(e);
+      const pad = 20, rw = cv.width - pad * 2, rh = cv.height - pad * 2;
+      const xOff = Math.max(-7.5, Math.min(7.5, ((pt.x - (pad + rw / 2)) / (rw / 2 - 26)) * 8.0));
+      const yOff = Math.max(-5.5, Math.min(5.5, -((pt.y - (pad + rh / 2)) / (rh / 2 - 26)) * 6.0));
+      const n = r.npcs[_rcDragNpcIdx];
+      n.xOffset = Math.round(xOff * 10) / 10;
+      n.yOffset = Math.round(yOff * 10) / 10;
+      if (pEl("rcDragReadout")) pEl("rcDragReadout").textContent = `${n.name}: (${n.xOffset > 0 ? "+" : ""}${n.xOffset}m, ${n.yOffset > 0 ? "+" : ""}${n.yOffset}m)`;
+      drawRoomContainerCanvas(r);
+    });
+    const endRcDrag = () => {
+      if (_rcDragNpcIdx >= 0) {
+        _rcDragNpcIdx = -1;
+        cv.style.cursor = "grab";
+        syncPlanJsonView();
+      }
+    };
+    cv.addEventListener("pointerup", endRcDrag);
+    cv.addEventListener("pointercancel", endRcDrag);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", bindRoomContainerEvents);

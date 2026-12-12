@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.10.2</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.11.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1404,6 +1404,7 @@
                           <button type="button" id="procNextRoomBtn" class="pill-btn" title="Next Room">▸</button>
                         </div>
                         <div style="display:flex; gap:5px;">
+                          <button type="button" id="openRoomContainerBtn" class="btn-gold" style="padding:5px 10px; font-size:12px;" title="Open dedicated Room Container Editor to drag-place NPCs & edit all objects, loot, and foes in this room">🔍 Room Editor</button>
                           <button type="button" id="procRandomizeRoomBtn" class="pill-btn" style="border-color:var(--gold);" title="Randomize this single room's encounters, loot & traps">🎲</button>
                           <button type="button" id="procLockRoomBtn" class="pill-btn">🔓 Lock</button>
                         </div>
@@ -1726,6 +1727,101 @@
       <div class="modal-actions">
         <button id="cancelDuplicateBtn" class="btn-secondary">Cancel</button>
         <button id="confirmDuplicateBtn" class="btn-gold">Create Duplicate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Room Container Editor Modal (v2.11.0) -->
+  <div id="roomContainerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rcModalTitle">
+    <div class="modal-card" style="width:min(1120px, 95vw); max-width:1120px; max-height:90vh; display:flex; flex-direction:column; padding:18px 20px; gap:14px; overflow:hidden;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border-gold); padding-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:260px;">
+          <h3 id="rcModalTitle" style="margin:0; font-family:var(--font-display); color:var(--gold-bright); font-size:17px;">🏛 ROOM CONTAINER EDITOR</h3>
+          <button type="button" id="rcPrevRoomBtn" class="pill-btn" title="Previous Room">◂</button>
+          <select id="rcRoomJumpSel" class="forge-input" style="max-width:310px; padding:5px 8px; font-size:13px; font-weight:700;"></select>
+          <button type="button" id="rcNextRoomBtn" class="pill-btn" title="Next Room">▸</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" id="rcRandomizeBtn" class="pill-btn" style="border-color:var(--gold);">🎲 Randomize Room</button>
+          <button type="button" id="rcCloseBtn" class="btn-secondary" style="padding:6px 14px;">✕ Done</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:minmax(360px, 1.05fr) minmax(380px, 1.15fr); gap:16px; overflow-y:auto; flex:1; min-height:0;">
+        <!-- Left: Interactive Drag-to-Place Room Floorplan -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:12px; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
+            <span><strong>Interactive Room Floorplan</strong> — Drag gold NPC dots anywhere to set exact placement!</span>
+            <span id="rcDragReadout" style="color:var(--gold-bright); font-family:Consolas,monospace;"></span>
+          </div>
+          <div style="border-radius:10px; border:1px solid var(--border-gold); background:#0f0c16; overflow:hidden;">
+            <canvas id="rcRoomCanvas" width="520" height="330" style="width:100%; height:330px; display:block; cursor:grab;"></canvas>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px;">
+            <div style="display:flex; gap:12px; color:var(--text-dim);">
+              <span><strong style="color:#f2cf84;">●</strong> NPC (Draggable)</span>
+              <span><strong style="color:#e6555e;">●</strong> Hostiles</span>
+              <span><strong style="color:#f59e0b;">◆</strong> Chests</span>
+              <span><strong style="color:#fb923c;">▲</strong> Traps</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <label for="rcDispersionSel" style="color:var(--text-muted);">Hostile Dispersion:</label>
+              <select id="rcDispersionSel" class="forge-input" style="width:auto; padding:4px 8px; font-size:12px;">
+                <option value="spread">Spread Across Chamber</option>
+                <option value="back_wall">Hold Deep Back Wall</option>
+                <option value="flanks">Ambush Left &amp; Right Flanks</option>
+                <option value="patrol">Patrol Ring</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Complete Room Contents & Inventory -->
+        <div style="display:flex; flex-direction:column; gap:12px; overflow-y:auto; padding-right:4px;">
+          <!-- NPCs in this Room -->
+          <div class="lcars-subcard" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h4 style="margin:0; font-size:13.5px;">🎭 NPCs &amp; Cast in This Room</h4>
+              <button type="button" id="rcAddNpcBtn" class="pill-btn" style="border-color:var(--gold);">+ Add NPC</button>
+            </div>
+            <div id="rcNpcList" style="display:flex; flex-direction:column; gap:7px;"></div>
+          </div>
+
+          <!-- Hostiles in this Room -->
+          <div class="lcars-subcard" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h4 style="margin:0; font-size:13.5px;">⚔ Hostile Squads in This Room</h4>
+              <button type="button" id="rcAddEncBtn" class="pill-btn" style="border-color:var(--crimson-bright); color:#ffb3b8;">+ Add Squad</button>
+            </div>
+            <div id="rcEncList" style="display:flex; flex-direction:column; gap:7px;"></div>
+          </div>
+
+          <!-- Chests / Relics & Placeables / Traps -->
+          <div class="lcars-subcard" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <h4 style="margin:0; font-size:13.5px;">💎 Chests &amp; Treasure Relics</h4>
+              <button type="button" id="rcAddLootBtn" class="pill-btn">+ Add Relic</button>
+            </div>
+            <div id="rcLootList" class="insp-props" style="margin-bottom:10px;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <h4 style="margin:0; font-size:13.5px;">🪑 Objects / Furniture &amp; ⚠ Traps</h4>
+              <div style="display:flex; gap:5px;">
+                <select id="rcAddPropSel" class="forge-input" style="width:120px; padding:3px 6px; font-size:11.5px;">
+                  <option value="brazier">Brazier</option>
+                  <option value="chest">Strongbox</option>
+                  <option value="altar">Stone Altar</option>
+                  <option value="bookcase">Bookcase</option>
+                  <option value="table">Long Table</option>
+                  <option value="statue">Statue</option>
+                </select>
+                <button type="button" id="rcAddPropBtn" class="pill-btn">+ Obj</button>
+                <button type="button" id="rcAddTrapBtn" class="pill-btn" style="border-color:var(--crimson-bright); color:#ffb3b8;">+ Trap</button>
+              </div>
+            </div>
+            <div id="rcPropsList" class="insp-props"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

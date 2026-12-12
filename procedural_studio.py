@@ -366,6 +366,45 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
+_FEMALE_TITLES = {
+    "lady", "duchess", "baroness", "countess", "queen", "princess", "empress",
+    "priestess", "sorceress", "enchantress", "witch", "matron", "mother",
+    "sister", "dame", "mistress", "madam", "madame", "barmaid", "waitress",
+    "maiden", "valkyrie", "heroine", "huntress", "abbess", "widow",
+    "archduchess", "marquise", "viscountess", "oracle", "seeress",
+}
+_MALE_TITLES = {
+    "lord", "duke", "baron", "count", "king", "prince", "emperor",
+    "priest", "father", "brother", "sir", "master", "mister", "barman",
+    "squire", "abbot", "patriarch", "warlord", "archduke", "marquis", "viscount",
+}
+_FEMALE_NAMES = {
+    "aribeth", "lyra", "seraphina", "vaelora", "elara", "nyssa", "mira",
+    "isolde", "selene", "aria", "freya", "cassandra", "morgana", "elena",
+    "sylva", "valeria", "linu", "qara", "neeshka", "elannee", "safiya",
+    "kaelyn", "marta", "brenna", "helena", "clara", "astrid", "rowena",
+    "lilith", "vespera", "celeste", "aurelia", "talia", "nadia", "vivienne",
+}
+
+
+def infer_npc_gender(name: str, role: str = "", explicit_gender: Any = "") -> int:
+    """Return NWN2 Gender ID (1 = Female, 0 = Male) honoring titles like Lady/Lord,
+    roles like waitress/matron, explicit gender settings, and common Forgotten Realms names."""
+    eg = str(explicit_gender or "").strip().lower()
+    if eg in ("female", "f", "1", "woman"):
+        return 1
+    if eg in ("male", "m", "0", "man"):
+        return 0
+    tokens = [t.strip(".,'\"():;-") for t in f"{name} {role}".lower().split()]
+    for tok in tokens:
+        if tok in _FEMALE_TITLES or tok in _FEMALE_NAMES:
+            return 1
+    for tok in tokens:
+        if tok in _MALE_TITLES:
+            return 0
+    return 0
+
+
 def _strip_room_number_suffix(name: str) -> str:
     """Remove distracting parenthetical numbers like '(2)' or '(Q4,5)' from narrative room names."""
     s = str(name or "").strip()
@@ -1093,13 +1132,17 @@ def export_procedural_nwn2_module(
                 role = str(npc.get("role", "quest_giver")).lower()
                 store_type = str(npc.get("storeType", "")).lower()
                 is_vendor = role == "vendor" or bool(store_type)
-                gender_val = 1 if (str(npc.get("gender", "")).lower() == "female" or role == "waitress") else 0
+                gender_val = infer_npc_gender(str(npc.get("name", "")), role, npc.get("gender", ""))
 
                 if idx == 0:
                     nx_pos, ny_pos = friendly_spots[min(n_i, len(friendly_spots) - 1)]
                 else:
                     nf_idx = min(len(friendly_spots) - 1, int(round(frac * (len(friendly_spots) - 1))) + n_i)
                     nx_pos, ny_pos = friendly_spots[nf_idx]
+                # Honor granular drag-and-drop placement offset from the Room Container Editor!
+                if npc.get("xOffset") is not None or npc.get("yOffset") is not None:
+                    nx_pos = round(nx_pos + float(npc.get("xOffset", 0.0)), 2)
+                    ny_pos = round(ny_pos + float(npc.get("yOffset", 0.0)), 2)
                 f_cursor += 1
 
                 store_tag = ""
@@ -1119,9 +1162,9 @@ def export_procedural_nwn2_module(
                 created_dlgs.append(dlg_name)
 
                 try:
-                    npc_base = CREATURE_CATALOG.load_template_gff("c_halforc")
+                    npc_base = CREATURE_CATALOG.load_template_gff("c_human")
                 except Exception:
-                    npc_base = CREATURE_CATALOG.load_template_gff("c_goblin")
+                    npc_base = CREATURE_CATALOG.load_template_gff("n_commoner")
                 default_fac = 3 if is_vendor else (4 if role == "guard" else 2)
                 npc_faction = int(npc.get("faction", default_fac))
                 dest_npc, _ = save_utc_file(
@@ -1136,6 +1179,7 @@ def export_procedural_nwn2_module(
                         "faction": npc_faction,
                         "conversation": npc_resref,
                         "gender": gender_val,
+                        "voiceSet": 18 if gender_val == 1 else 17,
                         "cr": 3.0,
                         "classLevel": 3,
                         "maxHp": 45,
@@ -1750,11 +1794,14 @@ def export_procedural_nwn2_module(
             store_type = str(npc.get("storeType", "")).lower()
             is_vendor = role == "vendor" or bool(store_type)
             is_walker = role in ("waitress", "walker", "guard", "patron")
-            gender_val = 1 if (str(npc.get("gender", "")).lower() == "female" or role == "waitress") else 0
+            gender_val = infer_npc_gender(str(npc.get("name", "")), role, npc.get("gender", ""))
 
             # Always place friendly NPCs back from the doorway (default "mid", or user's zonePos)
             npc_zone = str(npc.get("zonePos") or "mid")
             nx_pos, ny_pos = _next_actor_spot(5.5 + n_i * 1.4, 5.5 + n_i * 1.1, zone_pos=npc_zone)
+            if npc.get("xOffset") is not None or npc.get("yOffset") is not None:
+                nx_pos = round(nx_pos + float(npc.get("xOffset", 0.0)), 2)
+                ny_pos = round(ny_pos + float(npc.get("yOffset", 0.0)), 2)
             nz_pos = round(area_sample_z(nx_pos, ny_pos), 2)
 
             store_tag = ""
@@ -1781,9 +1828,9 @@ def export_procedural_nwn2_module(
             created_dlgs.append(dlg_name)
 
             try:
-                npc_base = CREATURE_CATALOG.load_template_gff("c_halforc")
+                npc_base = CREATURE_CATALOG.load_template_gff("c_human")
             except Exception:
-                npc_base = CREATURE_CATALOG.load_template_gff("c_goblin")
+                npc_base = CREATURE_CATALOG.load_template_gff("n_commoner")
             # Safe role-based faction defaults so harmless NPCs NEVER aggro or get attacked:
             # - Waitresses / Patrons / Quest Givers -> 2 (Commoner: Universal Harmless Neutral)
             # - Vendors -> 3 (Merchant: Friendly to Player, Neutral to Commoner & Hostile)
