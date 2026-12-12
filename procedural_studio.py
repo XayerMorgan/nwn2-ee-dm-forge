@@ -26,11 +26,13 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 from collections import deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from creature_tuner import CREATURE_CATALOG, save_utc_file
+from mdb_loader import ASSET_INDEX
 from gff import (
     GFF_BYTE,
     GFF_CEXOLOC_STRING,
@@ -587,16 +589,36 @@ def generate_plan_with_lm_studio(
     return base_plan
 
 
+def _load_base_door_struct() -> Optional[GffStruct]:
+    """Load a real NWN2:EE .UTD door blueprint from Data/templates.zip for Area Transition Doors."""
+    if not ASSET_INDEX.data_dir:
+        return None
+    zp = ASSET_INDEX.data_dir / "templates.zip"
+    if not zp.is_file():
+        return None
+    try:
+        with zipfile.ZipFile(zp, "r") as zf:
+            for entry in ("templates/plc_dc_basic01.UTD", "templates/plc_dc_basic02.UTD"):
+                if entry in zf.namelist():
+                    return parse_gff(zf.read(entry)).root
+    except Exception:
+        pass
+    return None
+
+
 def export_procedural_nwn2_module(
     nwn2_root: Path,
     backup_dir: Path,
     plan: Dict[str, Any],
 ) -> Dict[str, Any]:
     """
-    Materialize a validated Room Graph JSON into a playable NWN2:EE directory module
-    under `modules/<moduleFolder>/` with valid .IFO, .ARE, .GIT, .GIC, .TRN/.TRX,
-    labeled Map-Note Waypoints, Room Lights, forged .UTC creatures, forged .UTI loot,
-    procedural_plan.json, and ai_profiles.json.
+    Materialize a validated Room Graph JSON into a playable MULTI-AREA NWN2:EE
+    directory module under `modules/<moduleFolder>/`:
+    - Every Room Node becomes its own separate NWN2:EE Area (`pr_area_1` .. `pr_area_N`)
+      with its own .ARE, .GIT, .GIC, .TRN/.trx, Music, Ambience, Lights, Buildings/Props,
+      Loot Chests (.UTI), Encounters (.UTC), and Talking AI NPCs (.DLG).
+    - Every Edge (Corridor / Secret Door / Stairs) becomes a real bidirectional clickable
+      Area Transition Door pair (`Door List` + arrival Waypoint) connecting the rooms!
     """
     raw_folder = str(plan.get("moduleFolder") or "Proc_Adventure").strip()
     clean_folder = "".join(ch for ch in raw_folder if ch.isalnum() or ch in ("_", "-", " "))[:36].strip() or "Proc_Adventure"
@@ -604,107 +626,198 @@ def export_procedural_nwn2_module(
     if mod_dir.parent != (nwn2_root / "modules").resolve():
         raise ValueError("Invalid module folder name.")
 
-    # Locate a clean pre-baked NWN2 EE area shell (Fighting Arena) to guarantee valid walkable .TRX/.TRN
     shell_dir = nwn2_root / "modules" / "Fighting Arena"
-    if not (shell_dir / "module.ifo").is_file() or not (shell_dir / "area1.ARE").is_file():
+    if not (shell_dir / "module.IFO").is_file() and not (shell_dir / "module.ifo").is_file():
         raise FileNotFoundError("Base NWN2 EE module shell (modules/Fighting Arena) not found.")
 
     mod_dir.mkdir(parents=True, exist_ok=True)
-    for base_fn in ("module.IFO", "module.JRL", "repute.FAC", "area1.ARE", "area1.GIT", "area1.GIC", "area1.TRN", "area1.trx"):
-        src = shell_dir / base_fn
-        if not src.is_file():
-            # Case-insensitive fallback
-            matches = [p for p in shell_dir.iterdir() if p.name.lower() == base_fn.lower()]
-            src = matches[0] if matches else src
-        if src.is_file():
-            shutil.copy2(src, mod_dir / base_fn)
 
-    rooms = plan.get("rooms") or []
-    first_room = rooms[0] if rooms else {"x": 200.0, "y": 136.0, "name": "Entrance", "audio": {"musicDay": 103, "musicBattle": 40, "ambient": 15}}
+    def _find_shell(fname: str) -> Optional[Path]:
+        p = shell_dir / fname
+        if p.is_file():
+            return p
+        matches = [x for x in shell_dir.iterdir() if x.name.lower() == fname.lower()]
+        return matches[0] if matches else None
 
-    # 1. Update module.IFO (Mod_Name, Mod_Description, Mod_Area_list -> area1 ONLY, Mod_Entry_X/Y/Z, clean scripts)
-    ifo_path = mod_dir / "module.IFO"
-    ifo = parse_gff(ifo_path.read_bytes())
-    ifo.root.set_value("Mod_Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
-    ifo.root.set_value("Mod_Description", GffLocString(strref=-1, substrings=[(0, str(plan.get("storyHooks", "")))]), GFF_CEXOLOC_STRING)
-    ifo.root.set_value(
-        "Mod_Area_list",
-        [GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, "area1")})],
-        GFF_LIST,
-    )
-    ifo.root.set_value("Mod_Entry_Area", "area1", GFF_CRESREF)
-    ifo.root.set_value("Mod_Entry_X", float(first_room.get("x", 200.0)), GFF_FLOAT)
-    ifo.root.set_value("Mod_Entry_Y", float(first_room.get("y", 136.0)), GFF_FLOAT)
-    ifo.root.set_value("Mod_Entry_Z", 0.0, GFF_FLOAT)
-    if "Mod_OnUnAqreItem" in ifo.root.fields:
-        ifo.root.set_value("Mod_OnUnAqreItem", "x2_mod_def_unaqu", GFF_CRESREF)
-    ifo_path.write_bytes(serialize_gff(ifo))
+    # Copy required module-level files (IFO, JRL, FAC)
+    for mfile in ("module.IFO", "module.JRL", "repute.FAC"):
+        src = _find_shell(mfile)
+        if src:
+            shutil.copy2(src, mod_dir / mfile)
 
-    # 2. Update area1.ARE (Area Name + clear Fighting Arena custom OnEnter script)
-    are_path = mod_dir / "area1.ARE"
-    are = parse_gff(are_path.read_bytes())
-    are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
-    if "OnEnter" in are.root.fields:
-        are.root.set_value("OnEnter", "", GFF_CRESREF)
-    are_path.write_bytes(serialize_gff(are))
+    # Read prototype area files once
+    shell_are_bytes = _find_shell("area1.ARE").read_bytes()
+    shell_git_bytes = _find_shell("area1.GIT").read_bytes()
+    shell_gic_path = _find_shell("area1.GIC")
+    shell_trn_path = _find_shell("area1.TRN")
+    shell_trx_path = _find_shell("area1.trx")
 
-    # 3. Update area1.GIT (AreaProperties Music/Ambience + Room Map-Note Waypoints + Room Lights)
-    git_path = mod_dir / "area1.GIT"
-    git = parse_gff(git_path.read_bytes())
-    ap = git.root.get("AreaProperties")
-    if isinstance(ap, GffStruct):
-        audio0 = first_room.get("audio") or {}
-        ap.set_value("MusicDay", int(audio0.get("musicDay", 103)), GFF_INT)
-        ap.set_value("MusicBattle", int(audio0.get("musicBattle", 40)), GFF_INT)
-        ap.set_value("AmbientSndDay", int(audio0.get("ambient", 15)), GFF_INT)
-        ap.set_value("AmbientSndNight", int(audio0.get("ambient", 14)), GFF_INT)
-
-    # Clone prototype waypoint, light, & placeable structs from Fighting Arena so all NWN2 engine fields stay valid
-    orig_wps = git.root.get("WaypointList", []) or []
-    orig_lights = git.root.get("LightList", []) or []
-    orig_plcs = git.root.get("Placeable List", []) or []
+    base_git = parse_gff(shell_git_bytes).root
+    orig_wps = base_git.get("WaypointList", []) or []
+    orig_lights = base_git.get("LightList", []) or []
+    orig_plcs = base_git.get("Placeable List", []) or []
     proto_wp = copy.deepcopy(orig_wps[0]) if orig_wps else None
     proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
     proto_plc = copy.deepcopy(orig_plcs[0]) if orig_plcs else None
+    proto_door = _load_base_door_struct()
 
-    new_wps: List[GffStruct] = []
-    new_lights: List[GffStruct] = []
-    new_plcs: List[GffStruct] = []
-    new_creatures: List[GffStruct] = []
+    rooms = plan.get("rooms") or []
+    edges = plan.get("edges") or []
+    if not rooms:
+        raise ValueError("Plan has no rooms to export.")
+
+    # Map room ID -> area resref (`pr_area_1`, `pr_area_2`, ...)
+    area_resrefs: Dict[str, str] = {}
+    room_by_id: Dict[str, Dict[str, Any]] = {}
+    for idx, room in enumerate(rooms):
+        rid = str(room.get("id", f"room_{idx + 1}"))
+        area_resrefs[rid] = f"pr_area_{idx + 1}"
+        room_by_id[rid] = room
+
+    # Build bidirectional adjacency list from edges so EVERY room gets clickable doors to its neighbors
+    adj: Dict[str, List[Tuple[str, str]]] = {str(r.get("id", f"room_{i+1}")): [] for i, r in enumerate(rooms)}
+    for ed in edges:
+        u = str(ed.get("from", ""))
+        v = str(ed.get("to", ""))
+        etype = str(ed.get("type", "corridor"))
+        if u in adj and v in adj and u != v:
+            if not any(nb == v for nb, _ in adj[u]):
+                adj[u].append((v, etype))
+            if not any(nb == u for nb, _ in adj[v]):
+                adj[v].append((u, etype))
+
+    # Center of the walkable arena shell
+    CX, CY = 200.0, 136.0
+
+    total_wps = 0
+    total_lights = 0
+    total_plcs = 0
+    total_doors = 0
+    total_placed_creatures = 0
     created_utcs: List[str] = []
     created_utis: List[str] = []
     created_dlgs: List[str] = []
     ai_profiles: List[Dict[str, Any]] = []
-    dynamic_spawns: List[Tuple[str, str, int, str]] = []  # (resref, wp_tag, count, rule)
+    dynamic_spawns: List[Tuple[str, str, int, str]] = []
+
+    area_list_structs: List[GffStruct] = []
 
     for idx, room in enumerate(rooms):
-        rx = float(room.get("x", 200.0))
-        ry = float(room.get("y", 136.0))
+        rid = str(room.get("id", f"room_{idx + 1}"))
+        ares = area_resrefs[rid]
         rname = str(room.get("name", f"Room {idx + 1}"))
         rtag = f"PROC_WP_{idx + 1}"
 
+        area_list_structs.append(GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, ares)}))
+
+        # Copy baked GIC/TRN/TRX shell for this room's area
+        if shell_gic_path:
+            shutil.copy2(shell_gic_path, mod_dir / f"{ares}.GIC")
+        if shell_trn_path:
+            shutil.copy2(shell_trn_path, mod_dir / f"{ares}.TRN")
+        if shell_trx_path:
+            shutil.copy2(shell_trx_path, mod_dir / f"{ares}.trx")
+
+        # 1. Build <ares>.ARE
+        are = parse_gff(shell_are_bytes)
+        are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+        are.root.set_value("Tag", ares.upper(), GFF_CEXOS_STRING)
+        are.root.set_value("ResRef", ares, GFF_CRESREF)
+        if "OnEnter" in are.root.fields:
+            are.root.set_value("OnEnter", "", GFF_CRESREF)
+        (mod_dir / f"{ares}.ARE").write_bytes(serialize_gff(are))
+
+        # 2. Build <ares>.GIT
+        git = parse_gff(shell_git_bytes)
+        ap = git.root.get("AreaProperties")
+        if isinstance(ap, GffStruct):
+            audio = room.get("audio") or {}
+            ap.set_value("MusicDay", int(audio.get("musicDay", 103)), GFF_INT)
+            ap.set_value("MusicBattle", int(audio.get("musicBattle", 40)), GFF_INT)
+            ap.set_value("AmbientSndDay", int(audio.get("ambient", 15)), GFF_INT)
+            ap.set_value("AmbientSndNight", int(audio.get("ambient", 14)), GFF_INT)
+
+        area_wps: List[GffStruct] = []
+        area_lights: List[GffStruct] = []
+        area_plcs: List[GffStruct] = []
+        area_doors: List[GffStruct] = []
+        area_creatures: List[GffStruct] = []
+
+        # Center Room Map-Note Waypoint + Light
         if proto_wp is not None:
             wp = copy.deepcopy(proto_wp)
-            wp.set_value("XPosition", rx, GFF_FLOAT)
-            wp.set_value("YPosition", ry, GFF_FLOAT)
+            wp.set_value("XPosition", CX, GFF_FLOAT)
+            wp.set_value("YPosition", CY, GFF_FLOAT)
             wp.set_value("ZPosition", 0.0, GFF_FLOAT)
             wp.set_value("Tag", rtag, GFF_CEXOS_STRING)
             wp.set_value("HasMapNote", 1, GFF_BYTE)
             wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
             wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
             wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
-            new_wps.append(wp)
+            area_wps.append(wp)
 
         if proto_light is not None:
             lt = copy.deepcopy(proto_light)
-            lt.set_value("XPosition", rx, GFF_FLOAT)
-            lt.set_value("YPosition", ry, GFF_FLOAT)
-            lt.set_value("ZPosition", 2.4, GFF_FLOAT)
+            lt.set_value("XPosition", CX, GFF_FLOAT)
+            lt.set_value("YPosition", CY, GFF_FLOAT)
+            lt.set_value("ZPosition", 3.2, GFF_FLOAT)
             lt.set_value("Flicker", 1 if (room.get("lighting") or {}).get("flicker") else 0, GFF_BYTE)
             lt.set_value("IsOn", 1, GFF_BYTE)
-            new_lights.append(lt)
+            area_lights.append(lt)
 
-        # Generate real .UTI loot blueprints first so we can place them directly inside room treasure chests!
+        # 3. Real Bidirectional Area Transition Doors + Arrival Waypoints for every connected neighbor!
+        neighbors = adj.get(rid, [])
+        for n_idx, (nb_id, etype) in enumerate(neighbors):
+            nb_room = room_by_id[nb_id]
+            nb_name = str(nb_room.get("name", nb_id))
+            # Compass direction from this room toward neighbor on the 2D graph
+            dx = float(nb_room.get("x", CX)) - float(room.get("x", CX))
+            dy = float(nb_room.get("y", CY)) - float(room.get("y", CY))
+            if abs(dx) < 0.1 and abs(dy) < 0.1:
+                ang = (2.0 * math.pi * n_idx) / max(1, len(neighbors))
+            else:
+                ang = math.atan2(-dy, dx) + (n_idx * 0.12)
+
+            door_x = round(CX + math.cos(ang) * 11.5, 2)
+            door_y = round(CY + math.sin(ang) * 11.5, 2)
+            arr_x = round(CX + math.cos(ang) * 9.0, 2)
+            arr_y = round(CY + math.sin(ang) * 9.0, 2)
+
+            # Arrival waypoint in THIS room (when arriving FROM nb_id)
+            arr_wp_tag = f"WP_{nb_id}_TO_{rid}"
+            target_wp_tag = f"WP_{rid}_TO_{nb_id}"
+            prefix_lbl = "Secret Passage" if etype == "secret" else "Stairs" if etype == "stairs" else "Door"
+            door_label = f"{prefix_lbl} -> {nb_name}"
+
+            if proto_wp is not None:
+                awp = copy.deepcopy(proto_wp)
+                awp.set_value("XPosition", arr_x, GFF_FLOAT)
+                awp.set_value("YPosition", arr_y, GFF_FLOAT)
+                awp.set_value("ZPosition", 0.0, GFF_FLOAT)
+                awp.set_value("Tag", arr_wp_tag, GFF_CEXOS_STRING)
+                awp.set_value("HasMapNote", 1, GFF_BYTE)
+                awp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, f"Exit: {nb_name}")]), GFF_CEXOLOC_STRING)
+                awp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
+                area_wps.append(awp)
+
+            if proto_door is not None:
+                d = copy.deepcopy(proto_door)
+                d.struct_id = 8
+                d.set_value("X", door_x, GFF_FLOAT)
+                d.set_value("Y", door_y, GFF_FLOAT)
+                d.set_value("Z", 0.0, GFF_FLOAT)
+                d.set_value("Bearing", round(ang + math.pi, 3), GFF_FLOAT)
+                d.set_value("Tag", f"DOOR_{rid}_TO_{nb_id}", GFF_CEXOS_STRING)
+                d.set_value("LocName", GffLocString(strref=-1, substrings=[(0, door_label)]), GFF_CEXOLOC_STRING)
+                d.set_value("LinkedTo", target_wp_tag, GFF_CEXOS_STRING)
+                d.set_value("LinkedToFlags", 2, GFF_BYTE)  # 2 = Waypoint transition
+                d.set_value("PartyTransition", 1, GFF_INT)
+                d.set_value("Locked", 0, GFF_BYTE)
+                d.set_value("Plot", 1, GFF_BYTE)
+                d.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
+                area_doors.append(d)
+
+        # 4. Generate real .UTI loot blueprints for this room
         room_loot_structs: List[GffStruct] = []
         for l_idx, lt_item in enumerate(room.get("loot") or []):
             enh = max(1, min(10, int(lt_item.get("enhancement", 2))))
@@ -723,20 +836,27 @@ def export_procedural_nwn2_module(
             created_utis.append(uti_name)
             room_loot_structs.append(uti_s)
 
-        # Materialize real NWN2 Placeables (non-blocking ring around room center)
+        # 5. Materialize Real NWN2 Buildings, Walls, Pillars, Chests & Props around this room!
         if proto_plc is not None:
-            raw_props = room.get("props") or ARCHETYPE_PLACEABLES.get(str(room.get("archetype", "entrance")), ["brazier"])
+            arch_props = list(ARCHETYPE_PLACEABLES.get(str(room.get("archetype", "entrance")), ["building", "pillar", "brazier"]))
+            raw_props = list(room.get("props") or [])
+            for ap_key in arch_props:
+                if ap_key not in raw_props:
+                    raw_props.append(ap_key)
             placed_loot = False
-            for p_idx, prop_key in enumerate(raw_props[:6]):
+            for p_idx, prop_key in enumerate(raw_props[:8]):
                 pdef = PLACEABLE_BY_ID.get(str(prop_key).lower()) or PLACEABLE_BY_ID["crates"]
-                angle = (2.0 * math.pi * p_idx) / max(1, min(6, len(raw_props)))
-                px = round(rx + math.cos(angle) * 3.8, 2)
-                py = round(ry + math.sin(angle) * 3.8, 2)
+                angle = (2.0 * math.pi * p_idx) / max(1, min(8, len(raw_props))) + 0.35
+                # Place buildings/walls further out on perimeter (15m); props/chests closer in (5.5m)
+                radius = 15.5 if pdef["id"] in ("building", "house", "wall") else 5.5
+                px = round(CX + math.cos(angle) * radius, 2)
+                py = round(CY + math.sin(angle) * radius, 2)
                 plc = copy.deepcopy(proto_plc)
                 plc.struct_id = 9
                 plc.set_value("X", px, GFF_FLOAT)
                 plc.set_value("Y", py, GFF_FLOAT)
                 plc.set_value("Z", 0.0, GFF_FLOAT)
+                plc.set_value("Bearing", round(angle + math.pi, 3), GFF_FLOAT)
                 plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
                 plc.set_value("Appearance", int(pdef["appearance"]), GFF_DWORD)
                 plc.set_value("Tag", f"PR_PLC_{idx + 1}_{p_idx + 1}", GFF_CEXOS_STRING)
@@ -745,9 +865,9 @@ def export_procedural_nwn2_module(
                 if pdef["hasInventory"] and room_loot_structs and not placed_loot:
                     plc.set_value("ItemList", [copy.deepcopy(ls) for ls in room_loot_structs], GFF_LIST)
                     placed_loot = True
-                new_plcs.append(plc)
+                area_plcs.append(plc)
 
-        # Generate real .UTC creature blueprints + place directly into .GIT Creature List OR NWScript spawn rules
+        # 6. Place Real .UTC Encounters in this room
         for e_idx, enc in enumerate(room.get("encounters") or []):
             tmpl = str(enc.get("template") or "c_goblin")
             try:
@@ -786,25 +906,24 @@ def export_procedural_nwn2_module(
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
                     ang = (2.0 * math.pi * c_i) / max(1, count)
-                    c_struct.set_value("XPosition", round(rx + math.cos(ang) * 2.2, 2), GFF_FLOAT)
-                    c_struct.set_value("YPosition", round(ry + math.sin(ang) * 2.2, 2), GFF_FLOAT)
+                    c_struct.set_value("XPosition", round(CX + math.cos(ang) * 4.5, 2), GFF_FLOAT)
+                    c_struct.set_value("YPosition", round(CY + math.sin(ang) * 4.5, 2), GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
                     c_struct.set_value("XOrientation", 0.0, GFF_FLOAT)
                     c_struct.set_value("YOrientation", 1.0, GFF_FLOAT)
-                    new_creatures.append(c_struct)
+                    area_creatures.append(c_struct)
             else:
                 dynamic_spawns.append((resref, rtag, count, spawn_rule))
 
-        # Generate real .DLG + .UTC + .GIT placement for room NPCs!
+        # 7. Place Real Talking AI NPC (.DLG + .UTC + .GIT) in this room
         npc = room.get("npc")
         if isinstance(npc, dict) and npc.get("name"):
             npc_resref = f"pr_npc_{idx + 1}"
             dlg_tree = npc.get("dialogue") or build_default_dialogue_tree(
                 npc["name"], rname, str(plan.get("theme", "")), str(plan.get("faction", "")), str(plan.get("storyHooks", ""))
             )
-            dlg_bytes = compile_dialogue_tree_to_dlg(dlg_tree)
             dlg_name = f"{npc_resref}.dlg"
-            (mod_dir / dlg_name).write_bytes(dlg_bytes)
+            (mod_dir / dlg_name).write_bytes(compile_dialogue_tree_to_dlg(dlg_tree))
             created_dlgs.append(dlg_name)
 
             try:
@@ -836,12 +955,12 @@ def export_procedural_nwn2_module(
 
             npc_git = copy.deepcopy(npc_base.root)
             npc_git.struct_id = 4
-            npc_git.set_value("XPosition", round(rx + 1.5, 2), GFF_FLOAT)
-            npc_git.set_value("YPosition", round(ry - 1.5, 2), GFF_FLOAT)
+            npc_git.set_value("XPosition", round(CX + 2.5, 2), GFF_FLOAT)
+            npc_git.set_value("YPosition", round(CY + 2.0, 2), GFF_FLOAT)
             npc_git.set_value("ZPosition", 0.0, GFF_FLOAT)
             npc_git.set_value("XOrientation", 0.0, GFF_FLOAT)
             npc_git.set_value("YOrientation", 1.0, GFF_FLOAT)
-            new_creatures.append(npc_git)
+            area_creatures.append(npc_git)
 
             ai_profiles.append(
                 {
@@ -849,7 +968,8 @@ def export_procedural_nwn2_module(
                     "name": npc["name"],
                     "dlgFile": dlg_name,
                     "utcFile": dest_npc.name,
-                    "roomId": room.get("id"),
+                    "areaResRef": ares,
+                    "roomId": rid,
                     "roomName": rname,
                     "faction": int(npc.get("faction", 2)),
                     "behavior": str(npc.get("behavior", "quest_giver")),
@@ -862,20 +982,42 @@ def export_procedural_nwn2_module(
                 }
             )
 
-    if new_wps:
-        git.root.set_value("WaypointList", new_wps, GFF_LIST)
-    if new_lights:
-        git.root.set_value("LightList", new_lights, GFF_LIST)
-    if new_plcs:
-        git.root.set_value("Placeable List", new_plcs, GFF_LIST)
-    if new_creatures:
-        git.root.set_value("Creature List", new_creatures, GFF_LIST)
-    git_path.write_bytes(serialize_gff(git))
+        git.root.set_value("WaypointList", area_wps, GFF_LIST)
+        git.root.set_value("LightList", area_lights, GFF_LIST)
+        git.root.set_value("Placeable List", area_plcs, GFF_LIST)
+        git.root.set_value("Door List", area_doors, GFF_LIST)
+        git.root.set_value("Creature List", area_creatures, GFF_LIST)
+        (mod_dir / f"{ares}.GIT").write_bytes(serialize_gff(git))
+
+        total_wps += len(area_wps)
+        total_lights += len(area_lights)
+        total_plcs += len(area_plcs)
+        total_doors += len(area_doors)
+        total_placed_creatures += len(area_creatures)
+
+    # Remove stale single-area files if upgrading an older export
+    for old_fn in ("area1.ARE", "area1.GIT", "area1.GIC", "area1.TRN", "area1.trx"):
+        old_p = mod_dir / old_fn
+        if old_p.is_file():
+            old_p.unlink()
+
+    # Update module.IFO with ALL generated areas and Entry Point in pr_area_1
+    ifo_path = mod_dir / "module.IFO"
+    ifo = parse_gff(ifo_path.read_bytes())
+    ifo.root.set_value("Mod_Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
+    ifo.root.set_value("Mod_Description", GffLocString(strref=-1, substrings=[(0, str(plan.get("storyHooks", "")))]), GFF_CEXOLOC_STRING)
+    ifo.root.set_value("Mod_Area_list", area_list_structs, GFF_LIST)
+    ifo.root.set_value("Mod_Entry_Area", "pr_area_1", GFF_CRESREF)
+    ifo.root.set_value("Mod_Entry_X", CX, GFF_FLOAT)
+    ifo.root.set_value("Mod_Entry_Y", CY, GFF_FLOAT)
+    ifo.root.set_value("Mod_Entry_Z", 0.0, GFF_FLOAT)
+    if "Mod_OnUnAqreItem" in ifo.root.fields:
+        ifo.root.set_value("Mod_OnUnAqreItem", "x2_mod_def_unaqu", GFF_CRESREF)
+    ifo_path.write_bytes(serialize_gff(ifo))
 
     # Generate proc_spawn.nss NWScript for dynamic / ambush / wave spawning rules
     nss_lines = [
         "// Auto-generated by NWN2 EE DM Forge Procedural Studio",
-        "// Attach to Area OnEnter for dynamic/wave encounter spawning",
         "void main() {",
         "    if (GetLocalInt(OBJECT_SELF, \"PROC_SPAWNED\")) return;",
         "    SetLocalInt(OBJECT_SELF, \"PROC_SPAWNED\", 1);",
@@ -890,7 +1032,6 @@ def export_procedural_nwn2_module(
     nss_lines.append("}")
     (mod_dir / "proc_spawn.nss").write_text("\n".join(nss_lines), encoding="utf-8")
 
-    # 4. Save structured plan JSON + AI Continuity Profiles JSON alongside the module
     (mod_dir / "procedural_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
     (mod_dir / "ai_profiles.json").write_text(
         json.dumps(
@@ -899,6 +1040,7 @@ def export_procedural_nwn2_module(
                 "theme": plan.get("theme"),
                 "storyHooks": plan.get("storyHooks"),
                 "generatedAt": datetime.datetime.now().isoformat(),
+                "areas": [area_resrefs[str(r.get("id"))] for r in rooms],
                 "npcs": ai_profiles,
             },
             indent=2,
@@ -910,10 +1052,12 @@ def export_procedural_nwn2_module(
         "ok": True,
         "moduleFolder": clean_folder,
         "modulePath": str(mod_dir),
-        "waypoints": len(new_wps),
-        "lights": len(new_lights),
-        "placeables": len(new_plcs),
-        "placedCreatures": len(new_creatures),
+        "areas": len(rooms),
+        "doors": total_doors,
+        "waypoints": total_wps,
+        "lights": total_lights,
+        "placeables": total_plcs,
+        "placedCreatures": total_placed_creatures,
         "creatures": created_utcs,
         "items": created_utis,
         "dialogues": created_dlgs,

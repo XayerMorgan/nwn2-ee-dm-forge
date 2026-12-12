@@ -495,7 +495,7 @@ async function exportProceduralModule() {
     pEl("procExportBtn").disabled = true;
     const res = await apiPost("/api/procedural/export", { plan: procState.plan });
     showToast(
-      `Exported "modules/${res.moduleFolder}"! (${res.waypoints} rooms, ${res.placeables} placeables, ${res.placedCreatures} placed NPCs/foes, ${res.dialogues.length} .dlg trees, ${res.items.length} .uti loot)`
+      `Exported "modules/${res.moduleFolder}"! (${res.areas || 1} connected areas, ${res.doors || 0} transition doors, ${res.placeables} buildings/props, ${res.placedCreatures} NPCs/foes, ${res.dialogues.length} .dlg)`
     );
   } catch (err) {
     showToast(err.message, true);
