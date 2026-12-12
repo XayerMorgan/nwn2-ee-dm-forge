@@ -1,0 +1,306 @@
+"""
+NWN2:EE Real Interior Area Shell Extractor for Procedural Module Studio.
+
+Extracts clean, sanitized, 100% playable indoor NWN2:EE area shells (.ARE, .GIT, .GIC,
+.TRN, .trx) directly from the user's locally installed NWN2:EE Modules/*.mod ERF archives:
+- Tavern         -> {1001}sunkenflag  (1000_neverwinter_a1.mod)
+- Armory/Watch   -> {1005}city watch  (1000_neverwinter_a1.mod)
+- Library/Mage   -> {1007}sand        (1000_neverwinter_a1.mod)
+- Shrine/Temple  -> {1018}church      (1000_neverwinter_a1.mod)
+- House/Rest     -> {1004}par's house (1000_neverwinter_a1.mod)
+- Throne/Keep    -> {1023}castlenever (1700_merchant_quarter.mod)
+- Vault/Warehouse-> {1011}warehouse   (1900_slums.mod)
+- Crypt/Dungeon  -> 1212_crypt        (1200_highcliff.mod)
+
+All campaign scripts, triggers, encounters, creatures, and conversations are stripped
+so zero campaign quests or spoilers leak into the generated procedural module, while all
+authentic indoor walls, ceilings, floors, furniture, lights, and baked walkmeshes remain.
+"""
+
+from __future__ import annotations
+
+import math
+import struct
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from gff import (
+    GFF_BYTE,
+    GFF_CEXOLOC_STRING,
+    GFF_CEXOS_STRING,
+    GFF_CRESREF,
+    GFF_INT,
+    GFF_LIST,
+    GffLocString,
+    GffStruct,
+    parse_gff,
+)
+from mdb_loader import ASSET_INDEX
+
+# ERF Resource Type IDs for NWN2:EE areas
+RES_ARE = 2012
+RES_GIT = 2023
+RES_GIC = 2046
+RES_TRN = 3002
+RES_TRX = 3035
+
+# Archetype -> (mod_filename, area_resref, interior_label)
+INTERIOR_SHELL_MAP: Dict[str, Tuple[str, str, str]] = {
+    "tavern": ("1000_neverwinter_a1.mod", "{1001}sunkenflag", "Timber Tavern Interior"),
+    "armory": ("1000_neverwinter_a1.mod", "{1005}city watch", "City Watch Armory & Barracks"),
+    "prison": ("1000_neverwinter_a1.mod", "{1005}city watch", "Watch House & Cells"),
+    "library": ("1000_neverwinter_a1.mod", "{1007}sand", "Arcane Library & Study"),
+    "wizard_lab": ("1000_neverwinter_a1.mod", "{1007}sand", "Wizard's Sanctum"),
+    "shrine": ("1000_neverwinter_a1.mod", "{1018}church", "Sacred Temple Interior"),
+    "rest_sanctuary": ("1000_neverwinter_a1.mod", "{1004}par's house", "Town House Interior"),
+    "house": ("1000_neverwinter_a1.mod", "{1004}par's house", "Town House Interior"),
+    "throne_room": ("1700_merchant_quarter.mod", "{1023}castlenever", "Keep & Throne Hall"),
+    "boss_chamber": ("1700_merchant_quarter.mod", "{1023}castlenever", "Grand Hall & Boss Chamber"),
+    "treasure_vault": ("1900_slums.mod", "{1011}warehouse", "Vaulted Warehouse"),
+    "combat_arena": ("1200_highcliff.mod", "1212_crypt", "Stone Crypt Arena"),
+    "trap_corridor": ("1200_highcliff.mod", "1212_crypt", "Stone Crypt Corridor"),
+    "entrance": ("1200_highcliff.mod", "1212_crypt", "Dungeon Entrance Hall"),
+}
+
+# Script fields stripped from campaign ARE / Placeables / Doors so no campaign scripts fire
+_AREA_SCRIPT_FIELDS = ("OnEnter", "OnExit", "OnHeartbeat", "OnUserDefined")
+_OBJ_SCRIPT_FIELDS = (
+    "OnClick", "OnClosed", "OnDamaged", "OnDeath", "OnDialog", "OnDisarm",
+    "OnFailToOpen", "OnHeartbeat", "OnInvDisturbed", "OnLock", "OnMeleeAttacked",
+    "OnOpen", "OnSpellCastAt", "OnTrapTriggered", "OnUnlock", "OnUsed",
+    "OnUserDefined", "Conversation",
+)
+
+
+def _nwn2_modules_dir() -> Optional[Path]:
+    if ASSET_INDEX.data_dir:
+        cand = ASSET_INDEX.data_dir.parent / "Modules"
+        if cand.is_dir():
+            return cand
+    fallback = Path(r"C:\Program Files (x86)\Steam\steamapps\common\NWN2 Enhanced Edition\Modules")
+    return fallback if fallback.is_dir() else None
+
+
+def _read_erf_area_files(mod_path: Path, area_resref: str) -> Optional[Dict[int, bytes]]:
+    """Read ARE, GIT, GIC, TRN, TRX bytes for `area_resref` from an NWN2 MOD V1.1 ERF file."""
+    target = area_resref.lower()
+    want = {RES_ARE, RES_GIT, RES_GIC, RES_TRN, RES_TRX}
+    found: Dict[int, bytes] = {}
+    with mod_path.open("rb") as f:
+        hdr = f.read(40)
+        if len(hdr) < 32:
+            return None
+        ft, fv, _lc, _ls, entry_cnt, _ol, off_key, off_res = struct.unpack("<4s4sIIIIII", hdr[:32])
+        key_size = 40 if fv == b"V1.1" else 24
+        name_len = 32 if fv == b"V1.1" else 16
+        f.seek(off_key)
+        keys = [struct.unpack(f"<{name_len}sIH2x", f.read(key_size)) for _ in range(entry_cnt)]
+        f.seek(off_res)
+        ress = [struct.unpack("<II", f.read(8)) for _ in range(entry_cnt)]
+        for (nb, _rid, rt), (roff, rsz) in zip(keys, ress):
+            if rt not in want:
+                continue
+            rn = nb.split(b"\x00", 1)[0].decode("ascii", "ignore").lower()
+            if rn == target:
+                f.seek(roff)
+                found[rt] = f.read(rsz)
+    if RES_ARE in found and RES_GIT in found and RES_TRN in found:
+        return found
+    return None
+
+
+def extract_interior_shell(archetype: str) -> Optional[Dict[str, Any]]:
+    """
+    Extract and sanitize a real NWN2:EE interior area shell matching `archetype`.
+    Returns:
+      {
+        "shellLabel": str,
+        "are": GffFile,
+        "git": GffFile,
+        "gicBytes": bytes,
+        "trnBytes": bytes,
+        "trxBytes": bytes,
+        "doors": List[GffStruct],          # Existing real doors (primary front door first!)
+        "entrySpot": Tuple[float, float],  # Verified walkable arrival spot inside front door
+        "floorSpots": List[Tuple[float, float]],  # Verified walkable indoor spots for NPCs/encounters/loot
+      }
+    """
+    mods_dir = _nwn2_modules_dir()
+    if not mods_dir:
+        return None
+
+    mfn, ares, label = INTERIOR_SHELL_MAP.get(
+        archetype.lower(),
+        INTERIOR_SHELL_MAP["house"],
+    )
+    mod_path = mods_dir / mfn
+    if not mod_path.is_file():
+        return None
+
+    raw_files = _read_erf_area_files(mod_path, ares)
+    if not raw_files:
+        return None
+
+    are = parse_gff(raw_files[RES_ARE])
+    git = parse_gff(raw_files[RES_GIT])
+
+    # Strip campaign scripts from ARE
+    for sf in _AREA_SCRIPT_FIELDS:
+        if sf in are.root.fields:
+            are.root.set_value(sf, "", GFF_CRESREF)
+
+    # Gather verified walkable floor coordinates BEFORE clearing campaign waypoints & creatures
+    orig_wps = git.root.get("WaypointList") or []
+    orig_crs = git.root.get("Creature List") or []
+    orig_doors = git.root.get("Door List") or []
+
+    wp_coords: List[Tuple[float, float]] = [
+        (float(w.get("XPosition", 0.0)), float(w.get("YPosition", 0.0)))
+        for w in orig_wps
+        if isinstance(w, GffStruct)
+    ]
+    cr_coords: List[Tuple[float, float]] = [
+        (float(c.get("XPosition", 0.0)), float(c.get("YPosition", 0.0)))
+        for c in orig_crs
+        if isinstance(c, GffStruct)
+    ]
+
+    # Sort doors so the real campaign exit/front door(s) (originally LinkedTo != "") come FIRST!
+    linked_doors = [d for d in orig_doors if isinstance(d, GffStruct) and str(d.get("LinkedTo", "")).strip()]
+    other_doors = [d for d in orig_doors if isinstance(d, GffStruct) and not str(d.get("LinkedTo", "")).strip()]
+    ordered_doors = linked_doors + other_doors
+
+    # Sanitize every door so zero campaign scripts, locks, or old links remain
+    for d in ordered_doors:
+        for sf in _OBJ_SCRIPT_FIELDS:
+            if sf in d.fields:
+                d.set_value(sf, "", GFF_CRESREF)
+        d.set_value("LinkedTo", "", GFF_CEXOS_STRING)
+        d.set_value("LinkedToFlags", 0, GFF_BYTE)
+        d.set_value("Locked", 0, GFF_BYTE)
+        d.set_value("KeyRequired", 0, GFF_BYTE)
+        d.set_value("Lockable", 0, GFF_BYTE)
+        d.set_value("TrapFlag", 0, GFF_BYTE)
+
+    # Sanitize static indoor furniture/decor placeables (keep visuals, strip campaign scripts!)
+    sanitized_plcs: List[GffStruct] = []
+    for p in (git.root.get("Placeable List") or []):
+        if not isinstance(p, GffStruct):
+            continue
+        for sf in _OBJ_SCRIPT_FIELDS:
+            if sf in p.fields:
+                p.set_value(sf, "", GFF_CRESREF)
+        p.set_value("TrapFlag", 0, GFF_BYTE)
+        p.set_value("Plot", 1, GFF_BYTE)
+        sanitized_plcs.append(p)
+    git.root.set_value("Placeable List", sanitized_plcs, GFF_LIST)
+
+    # Clear all campaign creatures, triggers, encounters, stores
+    for clear_key in ("Creature List", "Encounter List", "TriggerList", "StoreList", "WaypointList"):
+        if clear_key in git.root.fields:
+            git.root.set_value(clear_key, [], GFF_LIST)
+
+    # Determine verified walkable entry spot right inside the primary front door
+    all_walkable = wp_coords + cr_coords
+    if ordered_doors and all_walkable:
+        d0x, d0y = float(ordered_doors[0].get("X", 0.0)), float(ordered_doors[0].get("Y", 0.0))
+        # Pick the walkable waypoint closest to the front door (between 1.5m and 12m away if possible)
+        near_front = sorted(
+            all_walkable,
+            key=lambda pt: (0 if 1.5 <= math.hypot(pt[0] - d0x, pt[1] - d0y) <= 12.0 else 1, math.hypot(pt[0] - d0x, pt[1] - d0y)),
+        )
+        entry_spot = (round(near_front[0][0], 2), round(near_front[0][1], 2))
+    elif all_walkable:
+        entry_spot = (round(all_walkable[0][0], 2), round(all_walkable[0][1], 2))
+    else:
+        entry_spot = (20.0, 20.0)
+
+    # Collect distinct interior floor spots (prefer creature spots first, at least 3.5m from entry_spot)
+    floor_spots: List[Tuple[float, float]] = []
+    for pt in cr_coords + wp_coords:
+        rx, ry = round(pt[0], 2), round(pt[1], 2)
+        if math.hypot(rx - entry_spot[0], ry - entry_spot[1]) < 3.0:
+            continue
+        if all(math.hypot(rx - fx, ry - fy) >= 2.5 for fx, fy in floor_spots):
+            floor_spots.append((rx, ry))
+    if not floor_spots:
+        floor_spots.append((round(entry_spot[0] + 2.5, 2), round(entry_spot[1] + 2.5, 2)))
+
+    return {
+        "shellLabel": label,
+        "are": are,
+        "git": git,
+        "gicBytes": raw_files.get(RES_GIC, b""),
+        "trnBytes": raw_files.get(RES_TRN, b""),
+        "trxBytes": raw_files.get(RES_TRX, b""),
+        "doors": ordered_doors,
+        "entrySpot": entry_spot,
+        "floorSpots": floor_spots,
+        "allWalkable": all_walkable,
+    }
+
+
+def rich_transition_copy(
+    is_entering_interior: bool,
+    target_name: str,
+    target_archetype: str,
+    edge_type: str,
+) -> Tuple[str, str]:
+    """Generate evocative, color-rich door labels & examine descriptions for NWN2:EE transitions."""
+    arch = target_archetype.lower()
+    if edge_type == "secret":
+        return (
+            f"Hidden Passage - {target_name}",
+            f"Scuffed stonework and a faint draft betray a concealed threshold leading toward {target_name}.",
+        )
+    if edge_type == "stairs":
+        return (
+            f"Stone Stairway - {target_name}",
+            f"Worn steps descend into shadowed air, carrying distant echoes from {target_name}.",
+        )
+    if not is_entering_interior:
+        return (
+            f"Step Outside - {target_name}",
+            f"Open air and street clamor drift past the threshold. Stepping through returns you to {target_name}.",
+        )
+    flavors = {
+        "tavern": (
+            f"Enter Tavern - {target_name}",
+            f"Warm hearthlight, spilled ale, and low tavern chatter spill through the heavy oak door of {target_name}.",
+        ),
+        "armory": (
+            f"Enter Armory - {target_name}",
+            f"The scent of oiled steel and forge-smoke lingers around the iron-banded entrance to {target_name}.",
+        ),
+        "library": (
+            f"Enter Arcane Study - {target_name}",
+            f"Faint candlewax, aged parchment, and a hum of arcane wards greet you at the door to {target_name}.",
+        ),
+        "wizard_lab": (
+            f"Enter Sanctum - {target_name}",
+            f"Crackling reagents and arcane runes frame the heavy threshold of {target_name}.",
+        ),
+        "shrine": (
+            f"Enter Temple - {target_name}",
+            f"Incense and quiet solemnity drift from within the hallowed doors of {target_name}.",
+        ),
+        "rest_sanctuary": (
+            f"Enter House - {target_name}",
+            f"A weathered timber door opens into the sheltered interior of {target_name}.",
+        ),
+        "throne_room": (
+            f"Enter Great Hall - {target_name}",
+            f"Tall banners and iron-studded double doors guard the grand hall of {target_name}.",
+        ),
+        "treasure_vault": (
+            f"Enter Warehouse - {target_name}",
+            f"Heavy cargo doors and scarred timber frames mark the entrance to {target_name}.",
+        ),
+    }
+    return flavors.get(
+        arch,
+        (
+            f"Enter - {target_name}",
+            f"A sturdy doorway leads directly inside {target_name}.",
+        ),
+    )
