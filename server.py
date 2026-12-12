@@ -87,6 +87,7 @@ from procedural_studio import (
 from procedural_tools import (
     BEHAVIORS,
     PLACEABLE_CATALOG,
+    PLAYER_ALLEGIANCE_PRESETS,
     SPAWN_RULES,
     build_default_dialogue_tree,
     import_image_to_room_graph,
@@ -147,7 +148,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -1057,7 +1058,16 @@ class ForgeHandler(BaseHTTPRequestHandler):
                         "placeables": PLACEABLE_CATALOG,
                         "spawnRules": SPAWN_RULES,
                         "behaviors": BEHAVIORS,
-                        "factions": FACTIONS,
+                        "factions": [
+                            {"id": 1, "name": "Hostile (Enemy — Attacks Player)"},
+                            {"id": 2, "name": "Commoner (Universal Harmless Neutral)"},
+                            {"id": 3, "name": "Merchant (Friendly Vendor)"},
+                            {"id": 4, "name": "Defender (Allied Watch / Guards)"},
+                            {"id": 5, "name": "Module Good / Allied Faction"},
+                            {"id": 6, "name": "Module Neutral Guild"},
+                            {"id": 7, "name": "Module Evil / Antagonist Faction"},
+                        ],
+                        "allegiancePresets": PLAYER_ALLEGIANCE_PRESETS,
                     }
                 )
                 return
@@ -1085,7 +1095,16 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 mods = list_module_folders(NWN2_ROOT)
                 self.send_json(
                     {
-                        "factions": FACTIONS,
+                        "factions": [
+                            {"id": 1, "name": "Hostile (Enemy — Attacks Player)"},
+                            {"id": 2, "name": "Commoner (Universal Harmless Neutral)"},
+                            {"id": 3, "name": "Merchant (Friendly Vendor)"},
+                            {"id": 4, "name": "Defender (Allied Watch / Guards)"},
+                            {"id": 5, "name": "Module Good / Allied Faction"},
+                            {"id": 6, "name": "Module Neutral Guild"},
+                            {"id": 7, "name": "Module Evil / Antagonist Faction"},
+                        ],
+                        "allegiancePresets": PLAYER_ALLEGIANCE_PRESETS,
                         "presets": ENCOUNTER_PRESETS,
                         "modules": mods,
                         "customCreatures": list_utcs_in_dir(CUSTOM_CREATURES_DIR, "custom", "custom_creatures"),

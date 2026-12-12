@@ -26,6 +26,7 @@ from gff import (
     GFF_LIST,
     GFF_STRUCT,
     GFF_VOID,
+    GFF_WORD,
     GffField,
     GffFile,
     GffLocString,
@@ -189,6 +190,133 @@ BEHAVIORS = [
 ]
 
 PLACEABLE_BY_ID = {p["id"]: p for p in PLACEABLE_CATALOG}
+
+# --- Module Faction Matrix (`repute.FAC`) Builder ---
+
+PLAYER_ALLEGIANCE_PRESETS = [
+    {"id": "allied", "name": "Allied Hero (Friendly to Good/Watch, Hostile to Evil)", "goodRep": 100, "guildRep": 50, "evilRep": 0},
+    {"id": "freelancer", "name": "Neutral Freelancer (Neutral to All Factions)", "goodRep": 50, "guildRep": 50, "evilRep": 50},
+    {"id": "outlaw", "name": "Outlaw / Shadow (Friendly to Guild, Wary of Watch)", "goodRep": 30, "guildRep": 100, "evilRep": 50},
+    {"id": "peaceful", "name": "Peaceful Explorer (No Faction Aggro)", "goodRep": 100, "guildRep": 100, "evilRep": 50},
+]
+
+
+def default_module_factions(primary_faction: str = "Ironfang Raiders") -> Dict[str, Any]:
+    """Return the default structured faction configuration for a procedural NWN2:EE module."""
+    antag = str(primary_faction or "Shadow Syndicate").strip()[:32]
+    return {
+        "playerAllegiance": "allied",
+        "goodFactionName": "City Watch & Allies",
+        "guildFactionName": "Free Guild & Mercenaries",
+        "evilFactionName": antag,
+        "goodRepToPlayer": 100,
+        "guildRepToPlayer": 50,
+        "evilRepToPlayer": 0,
+    }
+
+
+def build_repute_fac_bytes(fac_cfg: Optional[Dict[str, Any]] = None) -> bytes:
+    """
+    Compile a valid NWN2:EE `repute.FAC` (FAC V3.2) file with:
+      0 = Player
+      1 = Hostile (Monsters / Aggressive Foes)
+      2 = Commoner (UNIVERSAL HARMLESS NEUTRAL — Rep 50 to EVERY faction!)
+      3 = Merchant (Vendors — Friendly 100 to Player, Neutral 50 to Commoners)
+      4 = Defender (Guards — Friendly 100 to Player & Good, Hostile 0 to Hostile/Evil)
+      5 = Good / Allied Module Faction
+      6 = Neutral Guild Module Faction
+      7 = Evil / Antagonist Module Faction
+    """
+    cfg = default_module_factions()
+    if isinstance(fac_cfg, dict):
+        cfg.update({k: v for k, v in fac_cfg.items() if v is not None})
+
+    names = [
+        "Player",
+        "Hostile",
+        "Commoner",
+        "Merchant",
+        "Defender",
+        str(cfg.get("goodFactionName") or "City Watch & Allies")[:32],
+        str(cfg.get("guildFactionName") or "Free Guild & Mercenaries")[:32],
+        str(cfg.get("evilFactionName") or "Shadow Syndicate")[:32],
+    ]
+    n = len(names)
+
+    # Reputation matrix rep[i][j] = how faction i feels about faction j (0=Hostile, 50=Neutral, 100=Friendly)
+    rep = [[50 for _ in range(n)] for _ in range(n)]
+    for i in range(n):
+        rep[i][i] = 100
+
+    def set_sym(a: int, b: int, val: int) -> None:
+        v = max(0, min(100, int(val)))
+        rep[a][b] = v
+        rep[b][a] = v
+
+    # Core engine relationships
+    set_sym(0, 1, 0)    # Player <-> Hostile = Hostile
+    set_sym(0, 2, 50)   # Player <-> Commoner = Universal Neutral
+    set_sym(0, 3, 100)  # Player <-> Merchant = Friendly
+    set_sym(0, 4, 100)  # Player <-> Defender = Friendly
+
+    set_sym(1, 3, 50)   # Hostile <-> Merchant = Neutral (don't slaughter shopkeepers!)
+    set_sym(1, 4, 0)    # Hostile <-> Defender = Hostile
+    set_sym(3, 4, 100)  # Merchant <-> Defender = Friendly
+
+    # Commoner (2) is ALWAYS Universal Harmless Neutral (50) with EVERY other faction!
+    for j in range(n):
+        if j != 2:
+            set_sym(2, j, 50)
+
+    # Custom Module Factions (5=Good, 6=Guild, 7=Evil/Antagonist)
+    good_p = int(cfg.get("goodRepToPlayer", 100))
+    guild_p = int(cfg.get("guildRepToPlayer", 50))
+    evil_p = int(cfg.get("evilRepToPlayer", 0))
+
+    set_sym(0, 5, good_p)
+    set_sym(0, 6, guild_p)
+    set_sym(0, 7, evil_p)
+
+    # Inter-faction dynamics
+    set_sym(5, 4, 100)  # Good <-> Defender = Friendly
+    set_sym(5, 3, 100)  # Good <-> Merchant = Friendly
+    set_sym(5, 1, 0)    # Good <-> Hostile = Hostile
+    set_sym(5, 7, 0)    # Good <-> Evil = Hostile
+    set_sym(4, 7, 0)    # Defender <-> Evil = Hostile
+    set_sym(1, 7, 100)  # Hostile <-> Evil = Allied
+
+    faction_structs: List[GffStruct] = []
+    for idx, fname in enumerate(names):
+        fields: Dict[str, GffField] = {
+            "FactionName": GffField(GFF_CEXOS_STRING, fname),
+            "FactionGlobal": GffField(GFF_WORD, 0),
+        }
+        if idx > 0:
+            fields["FactionParentID"] = GffField(GFF_DWORD, 0xFFFFFFFF)
+        faction_structs.append(GffStruct(struct_id=0, fields=fields))
+
+    rep_structs: List[GffStruct] = []
+    for i in range(n):
+        for j in range(n):
+            rep_structs.append(
+                GffStruct(
+                    struct_id=1,
+                    fields={
+                        "FactionID1": GffField(GFF_DWORD, i),
+                        "FactionID2": GffField(GFF_DWORD, j),
+                        "FactionRep": GffField(GFF_DWORD, rep[i][j]),
+                    },
+                )
+            )
+
+    root = GffStruct(
+        struct_id=0xFFFFFFFF,
+        fields={
+            "FactionList": GffField(GFF_LIST, faction_structs),
+            "RepList": GffField(GFF_LIST, rep_structs),
+        },
+    )
+    return serialize_gff(GffFile("FAC ", "V3.2", root))
 
 
 # --- 1. NWN2:EE .DLG Binary Compiler ---

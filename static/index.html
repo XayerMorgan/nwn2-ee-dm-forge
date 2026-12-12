@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.6.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.7.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -989,6 +989,35 @@
                   <div class="card-header"><h3>Iterative Refinement</h3></div>
                   <div class="field-row"><label for="procFeedback">Natural-Language Feedback (keeps 🔒 locked rooms)</label><textarea id="procFeedback" rows="2" class="forge-input" placeholder="e.g. Make the boss room an undead throne room and add a secret vault."></textarea></div>
                   <button id="procRegenUnlockedBtn" type="button" class="pill-btn" style="width:100%; padding:9px;">↻ Regenerate Unlocked Rooms</button>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Module Factions &amp; Player Standing</h3>
+                    <span class="tag-safe">repute.FAC</span>
+                  </div>
+                  <p class="card-note" style="margin-bottom:8px;">Harmless NPCs (waitresses, patrons) are always locked to <strong>Commoner (Universal Neutral 50)</strong> so nobody attacks them erroneously.</p>
+                  <div class="field-row">
+                    <label for="procPlayerAllegiance">Player Character Allegiance in Module</label>
+                    <select id="procPlayerAllegiance" class="forge-input">
+                      <option value="allied" selected>Allied Hero (Good=100, Guild=50, Evil=0)</option>
+                      <option value="freelancer">Neutral Freelancer (All=50, Monsters=0)</option>
+                      <option value="outlaw">Outlaw / Rogue (Watch=30, Guild=100, Evil=50)</option>
+                      <option value="peaceful">Peaceful Explorer (No Faction Aggro)</option>
+                    </select>
+                  </div>
+                  <div class="mini-grid" style="margin-bottom:6px;">
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacGoodName">Good / Allied (ID 5)</label><input type="text" id="procFacGoodName" class="forge-input" value="City Watch &amp; Allies" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacGoodRep">Standing to Player</label><select id="procFacGoodRep" class="forge-input"><option value="100" selected>Friendly (100)</option><option value="50">Neutral (50)</option><option value="0">Hostile (0)</option></select></div>
+                  </div>
+                  <div class="mini-grid" style="margin-bottom:6px;">
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacGuildName">Neutral Guild (ID 6)</label><input type="text" id="procFacGuildName" class="forge-input" value="Free Guild &amp; Mercenaries" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacGuildRep">Standing to Player</label><select id="procFacGuildRep" class="forge-input"><option value="100">Friendly (100)</option><option value="50" selected>Neutral (50)</option><option value="0">Hostile (0)</option></select></div>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacEvilName">Evil / Antagonist (ID 7)</label><input type="text" id="procFacEvilName" class="forge-input" value="Ironfang Raiders" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="procFacEvilRep">Standing to Player</label><select id="procFacEvilRep" class="forge-input"><option value="100">Friendly (100)</option><option value="50">Neutral (50)</option><option value="0" selected>Hostile (0)</option></select></div>
+                  </div>
                 </article>
 
                 <article class="forge-card">

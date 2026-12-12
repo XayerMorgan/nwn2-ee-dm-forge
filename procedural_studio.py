@@ -68,7 +68,9 @@ from procedural_tools import (
     WALL_SEGMENT_APPEARANCE,
     WALL_SEGMENT_RESREF,
     build_default_dialogue_tree,
+    build_repute_fac_bytes,
     compile_dialogue_tree_to_dlg,
+    default_module_factions,
 )
 
 DEFAULT_LM_ENDPOINTS = [
@@ -531,6 +533,7 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
         "difficulty": difficulty,
         "levels": levels,
         "faction": faction,
+        "factions": default_module_factions(faction),
         "treasure": treasure,
         "seed": seed_int,
         "storyHooks": hooks or f"Uncover the secrets of {theme} and confront {faction}.",
@@ -703,11 +706,13 @@ def export_procedural_nwn2_module(
         matches = [x for x in shell_dir.iterdir() if x.name.lower() == fname.lower()]
         return matches[0] if matches else None
 
-    # Copy required module-level files (IFO, JRL, FAC)
-    for mfile in ("module.IFO", "module.JRL", "repute.FAC"):
+    # Copy module.IFO and module.JRL; compile custom module repute.FAC with guaranteed harmless Commoner (2)!
+    for mfile in ("module.IFO", "module.JRL"):
         src = _find_shell(mfile)
         if src:
             shutil.copy2(src, mod_dir / mfile)
+    fac_cfg = plan.get("factions") if isinstance(plan.get("factions"), dict) else default_module_factions(str(plan.get("faction", "Shadow Syndicate")))
+    (mod_dir / "repute.FAC").write_bytes(build_repute_fac_bytes(fac_cfg))
 
     # Read prototype area files once
     shell_are_bytes = _find_shell("area1.ARE").read_bytes()
@@ -1324,6 +1329,15 @@ def export_procedural_nwn2_module(
                 npc_base = CREATURE_CATALOG.load_template_gff("c_halforc")
             except Exception:
                 npc_base = CREATURE_CATALOG.load_template_gff("c_goblin")
+            # Safe role-based faction defaults so harmless NPCs NEVER aggro or get attacked:
+            # - Waitresses / Patrons / Quest Givers -> 2 (Commoner: Universal Harmless Neutral)
+            # - Vendors -> 3 (Merchant: Friendly to Player, Neutral to Commoner & Hostile)
+            # - Guards -> 4 (Defender: Friendly to Player, Hostile to Hostile/Evil)
+            default_fac = 3 if is_vendor else (4 if role == "guard" else 2)
+            npc_faction = int(npc.get("faction", default_fac))
+            if role in ("waitress", "patron") and npc_faction == 1:
+                npc_faction = 2
+
             dest_npc, _ = save_utc_file(
                 mod_dir,
                 backup_dir,
@@ -1333,7 +1347,7 @@ def export_procedural_nwn2_module(
                     "lastName": "",
                     "resref": npc_resref,
                     "tag": npc_tag,
-                    "faction": int(npc.get("faction", 2)),
+                    "faction": npc_faction,
                     "conversation": npc_resref,
                     "gender": gender_val,
                     "cr": 3.0,

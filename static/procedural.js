@@ -1083,11 +1083,11 @@ function bindProceduralEvents() {
   // Incremental Room Cast Quick-Add presets & AI Populate button
   const CAST_PRESETS = {
     waitress: { name: "Brynna the Barmaid", role: "waitress", gender: "female", storeType: "", personality: "Cheerful tavern waitress weaving between tables.", dialogue: { greeting: "Ale or spiced mead, traveler? Fresh from the cask!", branches: [{ player: "Heard any rumors tonight?", npc: "Plenty, if your coin is good. Folks whisper about trouble down by the docks.", end: false }, { player: "Nothing for now, thanks.", npc: "", end: true }] } },
-    tavern_vendor: { name: "Garrick the Innkeep", role: "vendor", gender: "male", storeType: "sundries", personality: "Warm-hearted tavernkeeper selling provisions, ale, and supplies.", dialogue: { greeting: "Welcome to my hearth! Need rations, torches, or a stiff drink?", branches: [{ player: "Tell me about this district.", npc: "Rough streets outside, warm fire inside. Stay sharp.", end: false }, { player: "Farewell.", npc: "", end: true }] } },
-    armory_vendor: { name: "Torin Ironhand", role: "vendor", gender: "male", storeType: "weapons", personality: "Master smith dealing in finely tempered steel.", dialogue: { greeting: "Looking for honest steel? My blades never chip.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
-    magic_vendor: { name: "Lyra Starweaver", role: "vendor", gender: "female", storeType: "magic", personality: "Arcane curio merchant with enchanted trinkets and potions.", dialogue: { greeting: "Step closer, seeker. Rare reagents and wards await.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
-    patron: { name: "Alden the Regular", role: "patron", gender: "male", storeType: "", personality: "Local patron wandering the room with a mug in hand.", dialogue: { greeting: "Cheers, friend! Best fire in the whole quarter.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
-    guard: { name: "Watchman Corvus", role: "guard", gender: "male", storeType: "", personality: "Vigilant guard patrolling the floor.", dialogue: { greeting: "Keep your weapons sheathed and we'll get along fine.", branches: [{ player: "Understood.", npc: "", end: true }] } },
+    tavern_vendor: { name: "Garrick the Innkeep", role: "vendor", gender: "male", faction: 3, storeType: "sundries", personality: "Warm-hearted tavernkeeper selling provisions, ale, and supplies.", dialogue: { greeting: "Welcome to my hearth! Need rations, torches, or a stiff drink?", branches: [{ player: "Tell me about this district.", npc: "Rough streets outside, warm fire inside. Stay sharp.", end: false }, { player: "Farewell.", npc: "", end: true }] } },
+    armory_vendor: { name: "Torin Ironhand", role: "vendor", gender: "male", faction: 3, storeType: "weapons", personality: "Master smith dealing in finely tempered steel.", dialogue: { greeting: "Looking for honest steel? My blades never chip.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    magic_vendor: { name: "Lyra Starweaver", role: "vendor", gender: "female", faction: 3, storeType: "magic", personality: "Arcane curio merchant with enchanted trinkets and potions.", dialogue: { greeting: "Step closer, seeker. Rare reagents and wards await.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    patron: { name: "Alden the Regular", role: "patron", gender: "male", faction: 2, storeType: "", personality: "Local patron wandering the room with a mug in hand.", dialogue: { greeting: "Cheers, friend! Best fire in the whole quarter.", branches: [{ player: "Farewell.", npc: "", end: true }] } },
+    guard: { name: "Watchman Corvus", role: "guard", gender: "male", faction: 4, storeType: "", personality: "Vigilant guard patrolling the floor.", dialogue: { greeting: "Keep your weapons sheathed and we'll get along fine.", branches: [{ player: "Understood.", npc: "", end: true }] } },
   };
   document.querySelectorAll("[data-add-cast]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1140,6 +1140,38 @@ function bindProceduralEvents() {
       btn.textContent = "✦ AI Add to Cast";
     }
   });
+
+  // Module Factions & Player Allegiance sync (repute.FAC)
+  const syncFactionsToPlan = () => {
+    if (!procState.plan) return;
+    procState.plan.factions = {
+      playerAllegiance: pEl("procPlayerAllegiance")?.value || "allied",
+      goodFactionName: pEl("procFacGoodName")?.value.trim() || "City Watch & Allies",
+      guildFactionName: pEl("procFacGuildName")?.value.trim() || "Free Guild & Mercenaries",
+      evilFactionName: pEl("procFacEvilName")?.value.trim() || "Shadow Syndicate",
+      goodRepToPlayer: parseInt(pEl("procFacGoodRep")?.value || "100", 10),
+      guildRepToPlayer: parseInt(pEl("procFacGuildRep")?.value || "50", 10),
+      evilRepToPlayer: parseInt(pEl("procFacEvilRep")?.value || "0", 10),
+    };
+    syncPlanJsonView();
+  };
+  pEl("procPlayerAllegiance")?.addEventListener("change", (e) => {
+    const map = {
+      allied: [100, 50, 0],
+      freelancer: [50, 50, 50],
+      outlaw: [30, 100, 50],
+      peaceful: [100, 100, 50],
+    };
+    const [g, gu, ev] = map[e.target.value] || [100, 50, 0];
+    if (pEl("procFacGoodRep")) pEl("procFacGoodRep").value = String(g >= 70 ? 100 : g <= 20 ? 0 : 50);
+    if (pEl("procFacGuildRep")) pEl("procFacGuildRep").value = String(gu >= 70 ? 100 : gu <= 20 ? 0 : 50);
+    if (pEl("procFacEvilRep")) pEl("procFacEvilRep").value = String(ev >= 70 ? 100 : ev <= 20 ? 0 : 50);
+    syncFactionsToPlan();
+  });
+  for (const fid of ["procFacGoodName", "procFacGuildName", "procFacEvilName", "procFacGoodRep", "procFacGuildRep", "procFacEvilRep"]) {
+    pEl(fid)?.addEventListener("input", syncFactionsToPlan);
+    pEl(fid)?.addEventListener("change", syncFactionsToPlan);
+  }
 
   pEl("procAddEncBtn")?.addEventListener("click", () => {
     const r = getSelectedRoom();
