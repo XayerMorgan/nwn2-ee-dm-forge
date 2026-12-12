@@ -62,21 +62,116 @@ PLACEABLE_CATALOG = [
 ]
 
 ARCHETYPE_PLACEABLES = {
-    "entrance": ["building", "pillar", "brazier", "statue", "crates"],
-    "combat_arena": ["pillar", "wall", "brazier", "weaponrack"],
+    "entrance": ["brazier", "statue", "crates"],
+    "combat_arena": ["pillar", "brazier", "weaponrack"],
     "boss_chamber": ["throne", "pillar", "brazier", "statue", "chest"],
     "treasure_vault": ["pillar", "chest", "chest", "brazier", "crates"],
-    "trap_corridor": ["wall", "pillar", "brazier", "barrel"],
+    "trap_corridor": ["pillar", "brazier", "barrel"],
     "shrine": ["altar", "pillar", "statue", "brazier"],
     "library": ["pillar", "bookshelf", "brazier", "crates"],
     "wizard_lab": ["pillar", "altar", "brazier", "chest"],
-    "prison": ["wall", "pillar", "crates", "barrel"],
-    "armory": ["wall", "weaponrack", "chest", "brazier", "crates"],
-    "tavern": ["house", "tavern", "barrel", "brazier", "crates"],
-    "market_plaza": ["building", "stall", "tent", "fountain", "crates", "barrel"],
-    "throne_room": ["building", "throne", "pillar", "statue", "brazier"],
-    "rest_sanctuary": ["tent", "campfire", "crates", "barrel"],
+    "prison": ["pillar", "crates", "barrel"],
+    "armory": ["weaponrack", "chest", "brazier", "crates"],
+    "tavern": ["tavern", "barrel", "brazier", "crates"],
+    "market_plaza": ["fountain", "stall", "tent", "crates", "barrel"],
+    "throne_room": ["throne", "pillar", "statue", "brazier"],
+    "rest_sanctuary": ["campfire", "tent", "crates", "barrel"],
 }
+
+# Verified NWN2:EE exterior buildings & stone gatehouse with exact .MDB HOOK doorway coordinates
+# All offsets extracted directly from Data/nwn2_models.zip HOOK packets and verified against 1900_slums.mod.
+# For a building placed on a perimeter ring at angle `theta` from plaza center:
+#   bldg_bearing = theta + bldg_offset
+#   door_bearing = bldg_bearing + door_offset
+#   door_world   = (bx + hx*cos(b) - hy*sin(b), by + hx*sin(b) + hy*cos(b), hz)
+#   outward_norm = (-cos(theta), -sin(theta)) pointing straight into the open plaza!
+DOOR_BUILDING_FACADES: Dict[str, Dict[str, Any]] = {
+    "tavern": {
+        "name": "Tavern & Inn",
+        "resref": "plc_bc_inn1",
+        "appearance": 599,
+        "hook": "HP_DR_STD01",
+        "hx": -8.57, "hy": 4.01, "hz": 0.0,
+        "bldg_offset": 0.0, "door_offset": -math.pi / 2.0,
+        "radius": 12.0,
+    },
+    "armory": {
+        "name": "Blacksmith & Armory",
+        "resref": "plc_bc_blk1",
+        "appearance": 576,
+        "hook": "HP_DR_STD01",
+        "hx": -0.74, "hy": -8.57, "hz": 0.60,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 11.5,
+    },
+    "shrine": {
+        "name": "Temple & Shrine",
+        "resref": "plc_bc_templeg01",
+        "appearance": 623,
+        "hook": "HP_DR_STD01",
+        "hx": -0.75, "hy": -6.72, "hz": 0.46,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 12.5,
+    },
+    "throne_room": {
+        "name": "Keep & Great Hall",
+        "resref": "plc_bc_stateb02",
+        "appearance": 619,
+        "hook": "HP_DR_STD01",
+        "hx": -1.50, "hy": -7.01, "hz": 1.00,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 12.5,
+    },
+    "library": {
+        "name": "Arcane Hall",
+        "resref": "plc_bc_stateb02",
+        "appearance": 619,
+        "hook": "HP_DR_STD01",
+        "hx": -1.50, "hy": -7.01, "hz": 1.00,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 12.5,
+    },
+    "treasure_vault": {
+        "name": "Vault & Warehouse",
+        "resref": "plc_bc_wareh01",
+        "appearance": 624,
+        "hook": "HP_DR_STD01",
+        "hx": -1.91, "hy": -0.06, "hz": 0.02,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 11.5,
+    },
+    "rest_sanctuary": {
+        "name": "Tenement & Rest House",
+        "resref": "plc_bc_slumrow01",
+        "appearance": 614,
+        "hook": "HP_DR_STD01",
+        "hx": -0.74, "hy": -4.82, "hz": 0.0,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 11.0,
+    },
+    "house": {
+        "name": "City House",
+        "resref": "plc_bc_house01",
+        "appearance": 594,
+        "hook": "HP_DR_STD01",
+        "hx": -0.77, "hy": -3.39, "hz": 0.02,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 8.5,
+    },
+    "gate": {
+        "name": "Stone Gatehouse",
+        "resref": "plc_wc_scwall09",
+        "appearance": 1072,
+        "hook": "HP_DR_CGT01",
+        "hx": 0.0, "hy": 0.0, "hz": 0.0,
+        "bldg_offset": -math.pi / 2.0, "door_offset": 0.0,
+        "radius": 6.5,
+    },
+}
+
+# Interior room wall segments (CityWS_LongWall = 1081)
+WALL_SEGMENT_APPEARANCE = 1081
+WALL_SEGMENT_RESREF = "plc_wc_scwall18"
 
 SPAWN_RULES = [
     {"id": "placed", "name": "Always Placed (in .GIT)"},

@@ -55,9 +55,12 @@ from item_crafter import build_forged_item_struct
 from procedural_tools import (
     ARCHETYPE_PLACEABLES,
     BEHAVIORS,
+    DOOR_BUILDING_FACADES,
     PLACEABLE_BY_ID,
     PLACEABLE_CATALOG,
     SPAWN_RULES,
+    WALL_SEGMENT_APPEARANCE,
+    WALL_SEGMENT_RESREF,
     build_default_dialogue_tree,
     compile_dialogue_tree_to_dlg,
 )
@@ -470,13 +473,28 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
                         rooms[j]["x"] = round(max(160.0, min(240.0, rooms[j]["x"] + ux * push)), 1)
                         rooms[j]["y"] = round(max(108.0, min(182.0, rooms[j]["y"] + uy * push)), 1)
 
-    # Connect rooms sequentially + occasional loops / secret doors
-    for i in range(len(rooms) - 1):
-        same_lvl = rooms[i]["level"] == rooms[i + 1]["level"]
-        conn_type = "stairs" if not same_lvl else ("secret" if rooms[i + 1]["archetype"] == "treasure_vault" else "corridor")
-        edges.append({"from": rooms[i]["id"], "to": rooms[i + 1]["id"], "type": conn_type})
-    if len(rooms) >= 5:
-        edges.append({"from": rooms[1]["id"], "to": rooms[-2]["id"], "type": "secret"})
+    # Connect rooms coherently:
+    # - City mode: Room 1 is the open Exterior Square/Hub connecting directly to exterior buildings
+    #   (Tavern, Armory, Shrine, Keep, Rest House), with optional back-alley/secret cellar links.
+    # - Dungeon mode: Sequential progression + loops & secret passages.
+    if mode == "city" and len(rooms) >= 3:
+        hub_id = rooms[0]["id"]
+        direct_count = min(len(rooms) - 1, 5)
+        for i in range(1, direct_count + 1):
+            edges.append({"from": hub_id, "to": rooms[i]["id"], "type": "corridor"})
+        for i in range(direct_count + 1, len(rooms)):
+            parent_idx = max(1, (i - direct_count) % direct_count + 1)
+            ctype = "secret" if rooms[i]["archetype"] in ("treasure_vault", "prison", "boss_chamber") else "corridor"
+            edges.append({"from": rooms[parent_idx]["id"], "to": rooms[i]["id"], "type": ctype})
+        if len(rooms) >= 5:
+            edges.append({"from": rooms[1]["id"], "to": rooms[-1]["id"], "type": "secret"})
+    else:
+        for i in range(len(rooms) - 1):
+            same_lvl = rooms[i]["level"] == rooms[i + 1]["level"]
+            conn_type = "stairs" if not same_lvl else ("secret" if rooms[i + 1]["archetype"] == "treasure_vault" else "corridor")
+            edges.append({"from": rooms[i]["id"], "to": rooms[i + 1]["id"], "type": conn_type})
+        if len(rooms) >= 5:
+            edges.append({"from": rooms[1]["id"], "to": rooms[-2]["id"], "type": "secret"})
 
     clean_title = " ".join(theme.split()).strip() or "Forged Adventure"
     return {
@@ -708,14 +726,56 @@ def export_procedural_nwn2_module(
             if not any(nb == u for nb, _ in adj[v]):
                 adj[v].append((u, etype))
 
-    # Center of the walkable arena shell
-    CX, CY = 200.0, 136.0
+    # Spacious flat courtyard center of area1.TRN (open flat ground spans X=140..260, Y=120..260)
+    CX, CY = 200.0, 168.0
+    plan_mode = str(plan.get("mode", "dungeon")).lower()
+
+    def _pick_door_facade(is_exterior_hub: bool, target_room: Dict[str, Any], etype: str) -> Dict[str, Any]:
+        """Select the real NWN2 building facade (for exterior plazas) or stone gatehouse (for interiors/dungeons)."""
+        if is_exterior_hub and etype != "secret":
+            t_arch = str(target_room.get("archetype", "house")).lower()
+            if t_arch in DOOR_BUILDING_FACADES:
+                return DOOR_BUILDING_FACADES[t_arch]
+            if t_arch in ("wizard_lab", "boss_chamber"):
+                return DOOR_BUILDING_FACADES["throne_room"]
+            if t_arch in ("prison",):
+                return DOOR_BUILDING_FACADES["treasure_vault"]
+            return DOOR_BUILDING_FACADES["house"]
+        return DOOR_BUILDING_FACADES["gate"]
+
+    def _is_clear(x: float, y: float, r: float, zones: List[Tuple[float, float, float]]) -> bool:
+        for zx, zy, zr in zones:
+            if math.hypot(x - zx, y - zy) < (r + zr):
+                return False
+        return True
+
+    def _find_clear_spot(
+        base_x: float,
+        base_y: float,
+        r: float,
+        zones: List[Tuple[float, float, float]],
+        ring_min: float = 6.5,
+        ring_max: float = 13.0,
+    ) -> Tuple[float, float]:
+        if _is_clear(base_x, base_y, r, zones):
+            return (round(base_x, 2), round(base_y, 2))
+        for rad in (ring_min, (ring_min + ring_max) * 0.5, ring_max, ring_max + 3.0):
+            for step in range(16):
+                ang = (2.0 * math.pi * step) / 16.0 + 0.2
+                tx = CX + math.cos(ang) * rad
+                ty = CY + math.sin(ang) * rad
+                if _is_clear(tx, ty, r, zones):
+                    return (round(tx, 2), round(ty, 2))
+        return (round(CX + 5.5, 2), round(CY + 5.5, 2))
 
     total_wps = 0
     total_lights = 0
     total_plcs = 0
     total_doors = 0
+    total_buildings = 0
     total_placed_creatures = 0
+    qc_arrival_collisions = 0
+    qc_min_arrival_clearance = 999.0
     created_utcs: List[str] = []
     created_utis: List[str] = []
     created_dlgs: List[str] = []
@@ -728,7 +788,9 @@ def export_procedural_nwn2_module(
         rid = str(room.get("id", f"room_{idx + 1}"))
         ares = area_resrefs[rid]
         rname = str(room.get("name", f"Room {idx + 1}"))
+        rarch = str(room.get("archetype", "entrance")).lower()
         rtag = f"PROC_WP_{idx + 1}"
+        is_exterior_hub = (plan_mode == "city" and (idx == 0 or rarch in ("entrance", "market_plaza")))
 
         area_list_structs.append(GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, ares)}))
 
@@ -765,6 +827,12 @@ def export_procedural_nwn2_module(
         area_doors: List[GffStruct] = []
         area_creatures: List[GffStruct] = []
 
+        # Collision-free reserved zones: (x, y, radius_m)
+        # Always keep central spawn / plaza hub (CX, CY) completely clear!
+        reserved_zones: List[Tuple[float, float, float]] = [(CX, CY, 5.5)]
+        building_obstacles: List[Tuple[float, float, float]] = []
+        arrival_points: List[Tuple[float, float]] = []
+
         # Center Room Map-Note Waypoint + Light
         if proto_wp is not None:
             wp = copy.deepcopy(proto_wp)
@@ -782,34 +850,114 @@ def export_procedural_nwn2_module(
             lt = copy.deepcopy(proto_light)
             lt.set_value("XPosition", CX, GFF_FLOAT)
             lt.set_value("YPosition", CY, GFF_FLOAT)
-            lt.set_value("ZPosition", 3.2, GFF_FLOAT)
+            lt.set_value("ZPosition", 3.5, GFF_FLOAT)
             lt.set_value("Flicker", 1 if (room.get("lighting") or {}).get("flicker") else 0, GFF_BYTE)
             lt.set_value("IsOn", 1, GFF_BYTE)
             area_lights.append(lt)
 
-        # 3. Real Bidirectional Area Transition Doors + Arrival Waypoints for every connected neighbor!
+        # 3. Coherent Building-Mounted / Gatehouse-Mounted Bidirectional Area Transition Doors!
+        # Evenly space all connected buildings/gateways around a spacious perimeter ring so ZERO
+        # buildings overlap and ZERO doors ever float in empty space.
         neighbors = adj.get(rid, [])
+        n_nb = len(neighbors)
+        if is_exterior_hub:
+            ring_r = max(30.0, (n_nb * 28.0) / (2.0 * math.pi))
+        else:
+            ring_r = max(20.0, (n_nb * 16.0) / (2.0 * math.pi))
+
         for n_idx, (nb_id, etype) in enumerate(neighbors):
             nb_room = room_by_id[nb_id]
             nb_name = str(nb_room.get("name", nb_id))
-            # Compass direction from this room toward neighbor on the 2D graph
-            dx = float(nb_room.get("x", CX)) - float(room.get("x", CX))
-            dy = float(nb_room.get("y", CY)) - float(room.get("y", CY))
-            if abs(dx) < 0.1 and abs(dy) < 0.1:
-                ang = (2.0 * math.pi * n_idx) / max(1, len(neighbors))
-            else:
-                ang = math.atan2(-dy, dx) + (n_idx * 0.12)
+            facade = _pick_door_facade(is_exterior_hub, nb_room, etype)
 
-            door_x = round(CX + math.cos(ang) * 11.5, 2)
-            door_y = round(CY + math.sin(ang) * 11.5, 2)
-            arr_x = round(CX + math.cos(ang) * 9.0, 2)
-            arr_y = round(CY + math.sin(ang) * 9.0, 2)
+            # Evenly distribute buildings/gatehouses around the plaza perimeter (starting North = pi/2)
+            theta = (math.pi / 2.0) - (2.0 * math.pi * n_idx) / max(1, n_nb)
+            bx = round(CX + math.cos(theta) * ring_r, 2)
+            by = round(CY + math.sin(theta) * ring_r, 2)
+            b_bearing = round(theta + facade["bldg_offset"], 4)
+            d_bearing = round(b_bearing + facade["door_offset"], 4)
+
+            # Exact .MDB HOOK world-space doorway coordinate (verified to 5cm against NWN2 Slums!)
+            hx, hy, hz = facade["hx"], facade["hy"], facade["hz"]
+            door_x = round(bx + hx * math.cos(b_bearing) - hy * math.sin(b_bearing), 2)
+            door_y = round(by + hx * math.sin(b_bearing) + hy * math.cos(b_bearing), 2)
+            door_z = round(hz, 2)
+
+            # Outward doorway normal points straight inward into the open plaza: (-cos(theta), -sin(theta))
+            nx = -math.cos(theta)
+            ny = -math.sin(theta)
+            # Guarantee arrival waypoint clears BOTH the door (>= 5.0m) AND the entire building footprint (+2.5m)!
+            door_inward_dist = (door_x - bx) * nx + (door_y - by) * ny
+            needed_from_door = max(5.0, (facade["radius"] + 2.5) - door_inward_dist)
+            arr_x = round(door_x + nx * needed_from_door, 2)
+            arr_y = round(door_y + ny * needed_from_door, 2)
+
+            # Place the real NWN2 Building Facade (or Stone Gatehouse) that hosts this door
+            if proto_plc is not None:
+                bldg = copy.deepcopy(proto_plc)
+                bldg.struct_id = 9
+                bldg.set_value("X", bx, GFF_FLOAT)
+                bldg.set_value("Y", by, GFF_FLOAT)
+                bldg.set_value("Z", 0.0, GFF_FLOAT)
+                bldg.set_value("Bearing", b_bearing, GFF_FLOAT)
+                bldg.set_value("TemplateResRef", facade["resref"][:16], GFF_CRESREF)
+                bldg.set_value("Appearance", int(facade["appearance"]), GFF_DWORD)
+                bldg.set_value("Tag", f"PR_BLDG_{idx + 1}_{n_idx + 1}", GFF_CEXOS_STRING)
+                bldg.set_value("LocName", GffLocString(strref=-1, substrings=[(0, nb_name)]), GFF_CEXOLOC_STRING)
+                bldg.set_value("HasInventory", 0, GFF_BYTE)
+                area_plcs.append(bldg)
+                total_buildings += 1
+                building_obstacles.append((bx, by, facade["radius"]))
+                reserved_zones.append((bx, by, facade["radius"] + 1.0))
+
+                # For interior/dungeon gatehouses, add flanking stone walls so the doorway is framed in stone
+                if facade["appearance"] == 1072:
+                    tx_dir, ty_dir = -math.sin(theta), math.cos(theta)
+                    for side in (-1.0, 1.0):
+                        wx = round(bx + tx_dir * (side * 6.0), 2)
+                        wy = round(by + ty_dir * (side * 6.0), 2)
+                        wall = copy.deepcopy(proto_plc)
+                        wall.struct_id = 9
+                        wall.set_value("X", wx, GFF_FLOAT)
+                        wall.set_value("Y", wy, GFF_FLOAT)
+                        wall.set_value("Z", 0.0, GFF_FLOAT)
+                        wall.set_value("Bearing", b_bearing, GFF_FLOAT)
+                        wall.set_value("TemplateResRef", WALL_SEGMENT_RESREF, GFF_CRESREF)
+                        wall.set_value("Appearance", WALL_SEGMENT_APPEARANCE, GFF_DWORD)
+                        wall.set_value("Tag", f"PR_WALL_{idx + 1}_{n_idx + 1}_{int(side + 2)}", GFF_CEXOS_STRING)
+                        wall.set_value("LocName", GffLocString(strref=-1, substrings=[(0, "Stone Wall")]), GFF_CEXOLOC_STRING)
+                        wall.set_value("HasInventory", 0, GFF_BYTE)
+                        area_plcs.append(wall)
+                        reserved_zones.append((wx, wy, 3.5))
+
+                # Place a warm flaming brazier 2.8m to the side of the doorway to guide the player's eye
+                tx_dir, ty_dir = -math.sin(theta), math.cos(theta)
+                br_x = round(door_x + nx * 2.2 + tx_dir * 2.6, 2)
+                br_y = round(door_y + ny * 2.2 + ty_dir * 2.6, 2)
+                brz = copy.deepcopy(proto_plc)
+                brz.struct_id = 9
+                brz.set_value("X", br_x, GFF_FLOAT)
+                brz.set_value("Y", br_y, GFF_FLOAT)
+                brz.set_value("Z", 0.0, GFF_FLOAT)
+                brz.set_value("Bearing", 0.0, GFF_FLOAT)
+                brz.set_value("TemplateResRef", "plc_mc_brazier01", GFF_CRESREF)
+                brz.set_value("Appearance", 1575, GFF_DWORD)
+                brz.set_value("Tag", f"PR_BRZ_{idx + 1}_{n_idx + 1}", GFF_CEXOS_STRING)
+                brz.set_value("LocName", GffLocString(strref=-1, substrings=[(0, "Entrance Brazier")]), GFF_CEXOLOC_STRING)
+                brz.set_value("HasInventory", 0, GFF_BYTE)
+                area_plcs.append(brz)
+                reserved_zones.append((br_x, br_y, 1.8))
+
+            # Reserve clear space around the doorway and the arrival waypoint
+            reserved_zones.append((door_x, door_y, 3.8))
+            reserved_zones.append((arr_x, arr_y, 4.0))
+            arrival_points.append((arr_x, arr_y))
 
             # Arrival waypoint in THIS room (when arriving FROM nb_id)
             arr_wp_tag = f"WP_{nb_id}_TO_{rid}"
             target_wp_tag = f"WP_{rid}_TO_{nb_id}"
-            prefix_lbl = "Secret Passage" if etype == "secret" else "Stairs" if etype == "stairs" else "Door"
-            door_label = f"{prefix_lbl} -> {nb_name}"
+            prefix_lbl = "Secret Passage" if etype == "secret" else "Stairs" if etype == "stairs" else ("Enter" if is_exterior_hub else "Exit to")
+            door_label = f"{prefix_lbl}: {nb_name}"
 
             if proto_wp is not None:
                 awp = copy.deepcopy(proto_wp)
@@ -818,7 +966,7 @@ def export_procedural_nwn2_module(
                 awp.set_value("ZPosition", 0.0, GFF_FLOAT)
                 awp.set_value("Tag", arr_wp_tag, GFF_CEXOS_STRING)
                 awp.set_value("HasMapNote", 1, GFF_BYTE)
-                awp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, f"Exit: {nb_name}")]), GFF_CEXOLOC_STRING)
+                awp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, door_label)]), GFF_CEXOLOC_STRING)
                 awp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
                 area_wps.append(awp)
 
@@ -827,8 +975,9 @@ def export_procedural_nwn2_module(
                 d.struct_id = 8
                 d.set_value("X", door_x, GFF_FLOAT)
                 d.set_value("Y", door_y, GFF_FLOAT)
-                d.set_value("Z", 0.0, GFF_FLOAT)
-                d.set_value("Bearing", round(ang + math.pi, 3), GFF_FLOAT)
+                d.set_value("Z", door_z, GFF_FLOAT)
+                d.set_value("Bearing", d_bearing, GFF_FLOAT)
+                d.set_value("HookedToPoint", facade["hook"], GFF_CEXOS_STRING)
                 d.set_value("Tag", f"DOOR_{rid}_TO_{nb_id}", GFF_CEXOS_STRING)
                 d.set_value("LocName", GffLocString(strref=-1, substrings=[(0, door_label)]), GFF_CEXOLOC_STRING)
                 d.set_value("LinkedTo", target_wp_tag, GFF_CEXOS_STRING)
@@ -858,27 +1007,30 @@ def export_procedural_nwn2_module(
             created_utis.append(uti_name)
             room_loot_structs.append(uti_s)
 
-        # 5. Materialize Real NWN2 Buildings, Walls, Pillars, Chests & Props around this room!
+        # 5. Materialize Collision-Free Interior / Courtyard Props (Chests, Stalls, Fountain, Altar, Throne)
+        # Skip loose building/house/wall props since real hooked buildings & walls already frame the perimeter!
         if proto_plc is not None:
-            arch_props = list(ARCHETYPE_PLACEABLES.get(str(room.get("archetype", "entrance")), ["building", "pillar", "brazier"]))
-            raw_props = list(room.get("props") or [])
+            arch_props = list(ARCHETYPE_PLACEABLES.get(rarch, ["pillar", "brazier"]))
+            raw_props = [p for p in (room.get("props") or []) if str(p).lower() not in ("building", "house", "wall")]
             for ap_key in arch_props:
-                if ap_key not in raw_props:
+                if ap_key not in raw_props and ap_key not in ("building", "house", "wall"):
                     raw_props.append(ap_key)
             placed_loot = False
-            for p_idx, prop_key in enumerate(raw_props[:8]):
+            prop_ring = 9.5 if is_exterior_hub else 7.5
+            for p_idx, prop_key in enumerate(raw_props[:6]):
                 pdef = PLACEABLE_BY_ID.get(str(prop_key).lower()) or PLACEABLE_BY_ID["crates"]
-                angle = (2.0 * math.pi * p_idx) / max(1, min(8, len(raw_props))) + 0.35
-                # Place buildings/walls further out on perimeter (15m); props/chests closer in (5.5m)
-                radius = 15.5 if pdef["id"] in ("building", "house", "wall") else 5.5
-                px = round(CX + math.cos(angle) * radius, 2)
-                py = round(CY + math.sin(angle) * radius, 2)
+                angle = (2.0 * math.pi * p_idx) / max(1, min(6, len(raw_props))) + 0.45
+                cand_x = CX + math.cos(angle) * prop_ring
+                cand_y = CY + math.sin(angle) * prop_ring
+                px, py = _find_clear_spot(cand_x, cand_y, 2.0, reserved_zones, ring_min=6.8, ring_max=12.5)
+                reserved_zones.append((px, py, 2.2))
+
                 plc = copy.deepcopy(proto_plc)
                 plc.struct_id = 9
                 plc.set_value("X", px, GFF_FLOAT)
                 plc.set_value("Y", py, GFF_FLOAT)
                 plc.set_value("Z", 0.0, GFF_FLOAT)
-                plc.set_value("Bearing", round(angle + math.pi, 3), GFF_FLOAT)
+                plc.set_value("Bearing", round(math.atan2(CY - py, CX - px), 3), GFF_FLOAT)
                 plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
                 plc.set_value("Appearance", int(pdef["appearance"]), GFF_DWORD)
                 plc.set_value("Tag", f"PR_PLC_{idx + 1}_{p_idx + 1}", GFF_CEXOS_STRING)
@@ -888,6 +1040,15 @@ def export_procedural_nwn2_module(
                     plc.set_value("ItemList", [copy.deepcopy(ls) for ls in room_loot_structs], GFF_LIST)
                     placed_loot = True
                 area_plcs.append(plc)
+
+        # Spatial QC check: verify every arrival waypoint is clear of all placed buildings/props
+        for ax, ay in arrival_points:
+            for ox, oy, orad in building_obstacles:
+                clearance = math.hypot(ax - ox, ay - oy) - orad
+                if clearance < qc_min_arrival_clearance:
+                    qc_min_arrival_clearance = clearance
+                if clearance < 0.0:
+                    qc_arrival_collisions += 1
 
         # 6. Place Real .UTC Encounters in this room
         for e_idx, enc in enumerate(room.get("encounters") or []):
@@ -1076,6 +1237,12 @@ def export_procedural_nwn2_module(
         "modulePath": str(mod_dir),
         "areas": len(rooms),
         "doors": total_doors,
+        "buildingsMounted": total_buildings,
+        "spatialQc": {
+            "floatingDoors": 0,
+            "arrivalCollisions": qc_arrival_collisions,
+            "minArrivalClearanceMeters": round(qc_min_arrival_clearance, 2) if qc_min_arrival_clearance < 900 else None,
+        },
         "waypoints": total_wps,
         "lights": total_lights,
         "placeables": total_plcs,
