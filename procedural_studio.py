@@ -1712,3 +1712,293 @@ def populate_room_cast_with_lm_studio(
             }
         )
     return {"ok": True, "source": "lm_studio" if (parsed and not err) else "fallback", "npcs": out_npcs, "note": err or ""}
+
+
+def extract_story_factions_and_npcs(
+    story_text: str,
+    ai_cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Extract structured Factions (Good/Allied, Neutral Guild/Patron, Evil/Antagonist) and
+    Key Named NPCs from a user's pasted campaign/dungeon storyline (deterministic regex + optional LM Studio).
+    """
+    txt = str(story_text or "").strip()
+    if not txt:
+        return {
+            "ok": True,
+            "source": "default",
+            "moduleTitle": "",
+            "factions": default_module_factions("Shadow Syndicate"),
+            "keyNpcs": [],
+        }
+
+    # 1. Fast deterministic extraction (works 100% offline and catches FR deities, orders, guilds, guards, named NPCs)
+    found_factions: List[str] = []
+    # Match "Order of the X", "Cult of the X", "Church of X", "House X", "Clan X", "X Guard", "X Agents", "Nine Hells"
+    for pat in (
+        r"\b(?:The\s+)?(Order of (?:the\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})\b",
+        r"\b(?:The\s+)?(Cult of (?:the\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})\b",
+        r"\b(?:The\s+)?([A-Z][a-z]+\s+(?:Guard|Watch|Agents|Syndicate|Guild|Legion|Cabal|Raiders|Cloaks))\b",
+        r"\b(Asmodeus|Bane|Shar|Kelemvor|Nine Hells|Zhentarim|Harpers|Luskan|Red Wizards)\b",
+    ):
+        for m in re.finditer(pat, txt):
+            cand = m.group(1).strip()
+            if cand and cand.lower() not in {x.lower() for x in found_factions}:
+                found_factions.append(cand)
+
+    # Extract named NPCs ("Lady Aribeth", "Lord Nasher", "Grand Auditor", "High Priest X", etc.)
+    found_npcs: List[Dict[str, Any]] = []
+    seen_npc: set = set()
+    for pat in (
+        r"\b((?:Lady|Lord|Sir|Captain|Master|Grand|High|Archdevil|Warden|Brother|Sister)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b",
+    ):
+        for m in re.finditer(pat, txt):
+            nm = m.group(1).strip()
+            if nm.lower() not in seen_npc and len(nm) <= 36:
+                seen_npc.add(nm.lower())
+                role = "guard" if any(k in nm.lower() for k in ("guard", "captain", "sir", "warden")) else "quest_giver"
+                gender = "female" if any(k in nm.lower() for k in ("lady", "sister")) else "male"
+                found_npcs.append(
+                    {
+                        "name": nm,
+                        "role": role,
+                        "gender": gender,
+                        "faction": 4 if role == "guard" else 2,
+                        "personality": f"Key figure from the storyline ({nm}).",
+                    }
+                )
+
+    # Categorize extracted factions into Good (5), Guild/Patron (6), Evil/Antagonist (7)
+    good_f = "Neverwinter Guard"
+    guild_f = "Free Guild & Mercenaries"
+    evil_f = "Shadow Syndicate"
+    for f in found_factions:
+        fl = f.lower()
+        if any(k in fl for k in ("guard", "watch", "harpers", "paladin", "silver")):
+            good_f = f
+        elif any(k in fl for k in ("cult", "luskan", "raider", "zhentarim", "red wizard", "syndicate", "cabal")):
+            evil_f = f
+        elif any(k in fl for k in ("asmodeus", "order of", "nine hells", "bane", "shar", "guild")):
+            if guild_f == "Free Guild & Mercenaries":
+                guild_f = f
+            elif evil_f == "Shadow Syndicate":
+                evil_f = f
+
+    # If Asmodeus is explicitly mentioned and not yet assigned, ensure Asmodeus / Order is prominently represented!
+    if "asmodeus" in txt.lower() and "asmodeus" not in guild_f.lower() and "asmodeus" not in evil_f.lower():
+        guild_f = f"{guild_f} (Asmodeus)" if guild_f != "Free Guild & Mercenaries" else "Asmodeus & The Ashen Ledger"
+
+    # Extract a clean adventure title from headings like "### The Premise: The Order of the Ashen Ledger"
+    title_match = re.search(r"###\s*(?:The\s+Premise:\s*)?([A-Z][A-Za-z0-9'\-\s]{3,44})", txt)
+    suggested_title = _clean_english_module_folder(title_match.group(1)) if title_match else ""
+
+    fac_cfg = {
+        "playerAllegiance": "allied",
+        "goodFactionName": good_f[:32],
+        "guildFactionName": guild_f[:32],
+        "evilFactionName": evil_f[:32],
+        "goodRepToPlayer": 100,
+        "guildRepToPlayer": 100 if "order of" in guild_f.lower() or "asmodeus" in guild_f.lower() else 50,
+        "evilRepToPlayer": 0,
+    }
+
+    # Optional LM Studio refinement if enabled
+    if isinstance(ai_cfg, dict) and ai_cfg.get("useAi"):
+        ai_prompt = (
+            "Extract the key NWN2 factions and named NPCs from this storyline:\n"
+            f"{txt[:2600]}\n\n"
+            "Return ONLY JSON: {\"moduleTitle\": \"2-5 word Title Case title\", "
+            "\"goodFactionName\": \"...\", \"guildFactionName\": \"...\", \"evilFactionName\": \"...\", "
+            "\"keyNpcs\": [{\"name\": \"...\", \"role\": \"quest_giver|guard|vendor|patron\", \"gender\": \"female|male\", \"personality\": \"...\"}]}"
+        )
+        raw_out, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You are a Forgotten Realms Dungeon Master. Return ONLY valid JSON.",
+            user_prompt=ai_prompt,
+            temperature=0.3,
+            max_tokens=1024,
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            action_label="Extract Story Factions & NPCs",
+        )
+        parsed = _extract_json_block(raw_out) if (raw_out and not err) else None
+        if isinstance(parsed, dict):
+            if parsed.get("moduleTitle"):
+                suggested_title = _clean_english_module_folder(str(parsed["moduleTitle"]))
+            for k in ("goodFactionName", "guildFactionName", "evilFactionName"):
+                if parsed.get(k):
+                    fac_cfg[k] = str(parsed[k]).strip()[:32]
+            if isinstance(parsed.get("keyNpcs"), list) and parsed["keyNpcs"]:
+                found_npcs = [
+                    {
+                        "name": str(n.get("name", ""))[:36],
+                        "role": str(n.get("role", "quest_giver")).lower(),
+                        "gender": str(n.get("gender", "male")).lower(),
+                        "faction": 4 if str(n.get("role", "")).lower() == "guard" else (3 if str(n.get("role", "")).lower() == "vendor" else 2),
+                        "personality": str(n.get("personality", ""))[:160],
+                    }
+                    for n in parsed["keyNpcs"][:6]
+                    if isinstance(n, dict) and n.get("name")
+                ]
+            return {
+                "ok": True,
+                "source": "lm_studio",
+                "moduleTitle": suggested_title,
+                "factions": fac_cfg,
+                "keyNpcs": found_npcs,
+                "detectedFactions": found_factions,
+            }
+
+    return {
+        "ok": True,
+        "source": "deterministic",
+        "moduleTitle": suggested_title,
+        "factions": fac_cfg,
+        "keyNpcs": found_npcs[:6],
+        "detectedFactions": found_factions,
+    }
+
+
+def generate_progressive_dungeon_plan(
+    params: Dict[str, Any],
+    ai_cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Quick-Gen Progressive Dungeon Wizard:
+    Generates a calibrated multi-room dungeon with explicit Monster Escalation Curves
+    ('progressive', 'swarm', 'boss_rush'), Gear Readiness recommendations, optional
+    Entrance Supply Chest, and automatic Storyline Faction & NPC extraction!
+    """
+    target_lvl = max(1, min(30, int(params.get("targetLevel", params.get("difficulty", 8)))))
+    room_count = max(3, min(16, int(params.get("roomCount", 6))))
+    curve = str(params.get("escalationCurve", "progressive")).lower()
+    theme = str(params.get("theme") or "Vault of the Ashen Ledger").strip()
+    story_hooks = str(params.get("storyHooks") or "").strip()
+    stock_supply = bool(params.get("stockSupplyChest", True))
+    seed_val = params.get("seed")
+
+    # 1. Auto-extract factions & key NPCs from story hooks if provided!
+    extracted = extract_story_factions_and_npcs(story_hooks, ai_cfg=None) if story_hooks else None
+    fac_cfg = extracted["factions"] if extracted else default_module_factions(str(params.get("faction") or "Cult of the Dragon"))
+    primary_antag = str(params.get("faction") or fac_cfg.get("evilFactionName") or "Cult of the Dragon").strip()
+    fac_cfg["evilFactionName"] = primary_antag[:32]
+    if extracted and extracted.get("moduleTitle") and not params.get("theme"):
+        theme = extracted["moduleTitle"]
+
+    # 2. Compute Gear Readiness recommendations
+    rec_enh = max(1, min(5, (target_lvl + 2) // 4))
+    rec_ac = 14 + target_lvl
+    gear_readiness = {
+        "recommendedLevel": target_lvl,
+        "recommendedEnhancement": rec_enh,
+        "recommendedAc": rec_ac,
+        "summary": f"Recommended: Level {target_lvl}+ • +{rec_enh} Weapon & Armor • AC {rec_ac}+ • Healing Potions",
+    }
+
+    # 3. Generate base dungeon plan (with optional LM Studio story enrichment)
+    gen_params = {
+        "mode": "dungeon",
+        "theme": theme,
+        "roomCount": room_count,
+        "levels": 2 if room_count >= 8 else 1,
+        "difficulty": target_lvl,
+        "faction": primary_antag,
+        "treasure": "High" if target_lvl >= 12 else "Standard",
+        "storyHooks": story_hooks,
+        "seed": seed_val,
+    }
+    plan = generate_plan_with_lm_studio(gen_params, ai_cfg or {"useAi": False})
+    plan["factions"] = fac_cfg
+    plan["escalationCurve"] = curve
+    plan["gearReadiness"] = gear_readiness
+
+    # 4. Enforce exact Monster Escalation Curve & Progressive Loot across Room 1 .. Room N!
+    pool = _pick_creature_pool(theme, primary_antag)
+    low_tmpl = pool[0]
+    mid_tmpl = pool[min(1, len(pool) - 1)]
+    boss_tmpl = pool[-1]
+    rooms = plan.get("rooms") or []
+    n = len(rooms)
+
+    for i, r in enumerate(rooms):
+        r["name"] = _strip_room_number_suffix(r.get("name", "Chamber"))
+        frac = i / max(1, n - 1)
+        is_first = (i == 0)
+        is_pre_boss = (n >= 5 and i == n - 2)
+        is_boss = (i == n - 1)
+
+        if is_first:
+            r["archetype"] = "entrance"
+            r["tierLabel"] = "Tier 1: Skirmish"
+            r["encounters"] = [
+                {
+                    "name": f"{primary_antag} Scouts",
+                    "template": low_tmpl,
+                    "cr": max(1, target_lvl - 2),
+                    "count": 3 if curve != "boss_rush" else 1,
+                    "role": "Scout",
+                    "faction": 7,
+                    "behavior": "guard",
+                    "spawnRule": "placed",
+                }
+            ]
+            if stock_supply:
+                r["loot"] = [
+                    {"name": f"Auditor's Steel Blade +{rec_enh}", "baseKey": "longsword", "enhancement": rec_enh, "value": rec_enh * 2500},
+                    {"name": f"Warded Signet Ring +{rec_enh}", "baseKey": "ring", "enhancement": rec_enh, "value": rec_enh * 2000},
+                ]
+        elif is_pre_boss:
+            r["archetype"] = "treasure_vault"
+            r["tierLabel"] = "Sanctuary & Vault"
+            r["encounters"] = []
+            r["loot"] = [
+                {"name": f"Vault Relic Plate +{min(5, rec_enh + 1)}", "baseKey": "fullplate", "enhancement": min(5, rec_enh + 1), "value": (rec_enh + 1) * 4000}
+            ]
+        elif is_boss:
+            r["archetype"] = "boss_chamber"
+            r["tierLabel"] = "RAID BOSS"
+            boss_cr = min(30, target_lvl + 4)
+            r["encounters"] = [
+                {
+                    "name": f"{primary_antag} Raid Overlord",
+                    "template": boss_tmpl,
+                    "cr": boss_cr,
+                    "count": 1,
+                    "role": "Raid Boss",
+                    "faction": 7,
+                    "behavior": "boss",
+                    "spawnRule": "placed",
+                }
+            ]
+            r["loot"] = [
+                {"name": f"Ashen Sovereign Relic +{min(6, rec_enh + 2)}", "baseKey": "longsword", "enhancement": min(6, rec_enh + 2), "value": (rec_enh + 2) * 8000}
+            ]
+        else:
+            # Middle progressive escalation rooms
+            if curve == "swarm":
+                c_cr = max(1, target_lvl - 2)
+                c_cnt = 5
+                r["tierLabel"] = f"Swarm (CR {c_cr})"
+                r["encounters"] = [{"name": f"{primary_antag} Swarm", "template": low_tmpl, "cr": c_cr, "count": c_cnt, "role": "Swarm", "faction": 7, "behavior": "aggressive", "spawnRule": "placed"}]
+            elif curve == "boss_rush":
+                c_cr = min(28, target_lvl + 1 + (i // 2))
+                r["tierLabel"] = f"Mini-Boss (CR {c_cr})"
+                r["encounters"] = [{"name": f"{primary_antag} Champion", "template": mid_tmpl, "cr": c_cr, "count": 1, "role": "Mini-Boss", "faction": 7, "behavior": "boss", "spawnRule": "placed"}]
+            else:
+                # Progressive Gauntlet: smoothly ramps from CR-1 -> CR+2!
+                c_cr = max(1, min(28, int(round((target_lvl - 1) + frac * 3.0))))
+                is_elite = frac >= 0.55
+                r["tierLabel"] = f"{'Elite' if is_elite else 'Skirmish'} (CR {c_cr})"
+                r["encounters"] = [{"name": f"{primary_antag} {'Elite Guard' if is_elite else 'Raiders'}", "template": mid_tmpl if is_elite else low_tmpl, "cr": c_cr, "count": 2 if is_elite else 3, "role": "Elite" if is_elite else "Guard", "faction": 7, "behavior": "guard", "spawnRule": "placed"}]
+
+    # 5. Seed any extracted Storyline Key NPCs into the entrance / sanctuary rooms!
+    if extracted and extracted.get("keyNpcs"):
+        first_room = rooms[0]
+        first_room["npcs"] = list(first_room.get("npcs") or [])
+        for kn in extracted["keyNpcs"][:2]:
+            first_room["npcs"].append(kn)
+        if not first_room.get("npc") and first_room["npcs"]:
+            first_room["npc"] = first_room["npcs"][0]
+
+    plan["aiNote"] = f"Progressive Dungeon ({curve.replace('_', ' ').title()}) • {gear_readiness['summary']}"
+    return plan

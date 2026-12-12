@@ -52,7 +52,53 @@ function ensureSpatialGrid(plan, forceAuto = false) {
   const N = selSize;
   const mid = Math.floor(N / 2);
   const tiles = {};
-  // Paint a coherent Main Street + Cross-Street + 3x3 Central Town Plaza
+  const rooms = plan.rooms || [];
+  const buildings = [];
+  const props = [];
+
+  if (String(plan.mode || "dungeon").toLowerCase() === "dungeon") {
+    // True 2D Dungeon Floorplan Grid: serpentine chambers connected by painted stone corridors!
+    const cols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(Math.max(1, rooms.length)))));
+    const stepX = Math.max(2, Math.floor((N - 2) / cols));
+    const rowsCnt = Math.max(1, Math.ceil(rooms.length / cols));
+    const stepY = Math.max(2, Math.floor((N - 2) / Math.max(1, rowsCnt)));
+    let prevPos = null;
+    rooms.forEach((r, idx) => {
+      const gy = Math.floor(idx / cols);
+      const rawGx = idx % cols;
+      const gx = gy % 2 === 0 ? rawGx : cols - 1 - rawGx;
+      const col = Math.max(1, Math.min(N - 2, 1 + gx * stepX));
+      const row = Math.max(1, Math.min(N - 2, 1 + gy * stepY));
+      const facing = gy % 2 === 0 ? "E" : "W";
+      buildings.push({
+        id: `bldg_${idx + 1}`,
+        roomId: r.id,
+        name: r.name || `Chamber ${idx + 1}`,
+        archetype: r.archetype || "combat_arena",
+        tierLabel: r.tierLabel || "",
+        col,
+        row,
+        facing,
+      });
+      // Paint stone corridor path connecting previous chamber to this chamber
+      if (prevPos) {
+        let cx = prevPos[0], cy = prevPos[1];
+        while (cx !== col) {
+          cx += cx < col ? 1 : -1;
+          tiles[`${cx},${cy}`] = "plaza";
+        }
+        while (cy !== row) {
+          cy += cy < row ? 1 : -1;
+          tiles[`${cx},${cy}`] = "plaza";
+        }
+      }
+      prevPos = [col, row];
+    });
+    plan.spatialGrid = { size: N, cellMeters: 10.0, tiles, buildings, props };
+    return plan.spatialGrid;
+  }
+
+  // City / Exterior Mode: Paint a coherent Main Street + Cross-Street + 3x3 Central Town Plaza
   for (let i = 1; i < N - 1; i++) {
     tiles[`${i},${mid}`] = "road";
     tiles[`${mid},${i}`] = "road";
@@ -62,12 +108,10 @@ function ensureSpatialGrid(plan, forceAuto = false) {
       tiles[`${mid + dx},${mid + dy}`] = "plaza";
     }
   }
-  // Scenic treeline corners on larger grids
   for (const [tc, tr] of [[0, 0], [1, 0], [0, 1], [N - 1, 0], [N - 2, 0], [N - 1, 1], [0, N - 1], [N - 1, N - 1]]) {
     tiles[`${tc},${tr}`] = "trees";
   }
 
-  // Place buildings from plan.rooms neatly facing the Main Street / Plaza (no overlap, clear doorways!)
   const slotDefs = [
     [mid - 2, Math.max(1, mid - 2), "S"],
     [Math.min(N - 2, mid + 2), Math.max(1, mid - 2), "S"],
@@ -78,8 +122,6 @@ function ensureSpatialGrid(plan, forceAuto = false) {
     [mid - 1, Math.max(1, mid - 3), "S"],
     [mid + 1, Math.min(N - 2, mid + 3), "N"],
   ];
-  const rooms = plan.rooms || [];
-  const buildings = [];
   const bldgRooms = rooms.length > 1 ? rooms.slice(1) : rooms;
   bldgRooms.forEach((r, idx) => {
     const slot = slotDefs[idx % slotDefs.length];
@@ -97,11 +139,11 @@ function ensureSpatialGrid(plan, forceAuto = false) {
     delete tiles[`${col},${row}`];
   });
 
-  const props = [
+  props.push(
     { col: mid, row: mid, propId: "fountain" },
     { col: Math.max(1, mid - 1), row: mid, propId: "stall" },
-    { col: Math.min(N - 2, mid + 1), row: mid, propId: "brazier" },
-  ];
+    { col: Math.min(N - 2, mid + 1), row: mid, propId: "brazier" }
+  );
 
   plan.spatialGrid = { size: N, cellMeters: 10.0, tiles, buildings, props };
   return plan.spatialGrid;
@@ -628,9 +670,83 @@ function collectAiConfig(forceAi) {
   };
 }
 
+function renderRealityBlueprintSummary(plan) {
+  const box = pEl("procRealitySummary");
+  if (!box || !plan) return;
+  const rooms = plan.rooms || [];
+  const mode = String(plan.mode || "dungeon").toLowerCase();
+  const shellNames = {
+    tavern: "Timber Tavern Interior",
+    armory: "Watch Armory Interior",
+    library: "Arcane Study Interior",
+    wizard_lab: "Arcane Study Interior",
+    shrine: "Sacred Temple Interior",
+    rest_sanctuary: "Town House Interior",
+    house: "Town House Interior",
+    throne_room: "Castle Keep Hall",
+    boss_chamber: "Castle Keep Boss Hall",
+    treasure_vault: "Vaulted Warehouse",
+  };
+  const lines = [];
+  if (plan.gearReadiness?.summary) {
+    lines.push(`⚔ ${plan.gearReadiness.summary}`);
+  }
+  if (plan.factions) {
+    const f = plan.factions;
+    lines.push(`⚑ Factions (repute.FAC): Good="${f.goodFactionName}" (${f.goodRepToPlayer}) • Guild="${f.guildFactionName}" (${f.guildRepToPlayer}) • Evil="${f.evilFactionName}" (${f.evilRepToPlayer}) • Commoners=Neutral(50)`);
+  }
+  rooms.forEach((r, idx) => {
+    const isExt = mode === "city" && (idx === 0 || r.archetype === "entrance" || r.archetype === "market_plaza");
+    const shell = isExt ? "Temperate Exterior Square" : (shellNames[r.archetype] || "Stone Crypt Interior");
+    const encs = (r.encounters || []).map((e) => `${e.count || 1}× ${e.name} (CR ${e.cr})`).join(", ");
+    const cast = Array.isArray(r.npcs) && r.npcs.length ? r.npcs : (r.npc && r.npc.name ? [r.npc] : []);
+    const castStr = cast.length ? ` • Cast: ${cast.map((n) => n.name).join(", ")}` : "";
+    const tierStr = r.tierLabel ? ` [${r.tierLabel}]` : "";
+    const encStr = encs ? ` • Foes: ${encs}` : "";
+    lines.push(`  Area ${idx + 1} (${r.name})${tierStr} → ${shell}${encStr}${castStr}`);
+  });
+  box.textContent = lines.join("\n");
+}
+
+function applyFactionsToUi(fac) {
+  if (!fac) return;
+  if (pEl("procPlayerAllegiance") && fac.playerAllegiance) pEl("procPlayerAllegiance").value = fac.playerAllegiance;
+  if (pEl("procFacGoodName") && fac.goodFactionName) pEl("procFacGoodName").value = fac.goodFactionName;
+  if (pEl("procFacGuildName") && fac.guildFactionName) pEl("procFacGuildName").value = fac.guildFactionName;
+  if (pEl("procFacEvilName") && fac.evilFactionName) pEl("procFacEvilName").value = fac.evilFactionName;
+  if (pEl("procFacGoodRep") && fac.goodRepToPlayer != null) pEl("procFacGoodRep").value = String(fac.goodRepToPlayer >= 70 ? 100 : fac.goodRepToPlayer <= 20 ? 0 : 50);
+  if (pEl("procFacGuildRep") && fac.guildRepToPlayer != null) pEl("procFacGuildRep").value = String(fac.guildRepToPlayer >= 70 ? 100 : fac.guildRepToPlayer <= 20 ? 0 : 50);
+  if (pEl("procFacEvilRep") && fac.evilRepToPlayer != null) pEl("procFacEvilRep").value = String(fac.evilRepToPlayer >= 70 ? 100 : fac.evilRepToPlayer <= 20 ? 0 : 50);
+}
+
+function applyPlanToFullStudioUi(plan, folderOverride = "") {
+  procState.plan = plan;
+  procState.underlayImg = null;
+  if (plan.mode) {
+    procState.mode = String(plan.mode).toLowerCase();
+    document.querySelectorAll("[data-proc-mode]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.procMode === procState.mode);
+    });
+    pEl("procSingleArchRow")?.classList.toggle("hidden", procState.mode !== "room");
+  }
+  pEl("procModuleFolder").value = folderOverride || plan.moduleFolder || plan.moduleName || "";
+  if (plan.theme) pEl("procTheme").value = plan.theme;
+  if (plan.faction) pEl("procFaction").value = plan.faction;
+  if (plan.storyHooks) pEl("procHooks").value = plan.storyHooks;
+  applyFactionsToUi(plan.factions);
+  ensureSpatialGrid(plan, !plan.spatialGrid || !(plan.spatialGrid.buildings || []).length);
+  procState.selectedRoomId = plan.rooms?.[0]?.id || null;
+  pEl("procAiNote").textContent = plan.aiNote || `Loaded "${plan.moduleName || folderOverride}"`;
+  renderSelectedRoomInspector();
+  renderRealityBlueprintSummary(plan);
+  syncPlanJsonView();
+  drawProcMap();
+}
+
 function syncPlanJsonView() {
   if (procState.plan) {
     pEl("procRawJson").value = JSON.stringify(procState.plan, null, 2);
+    renderRealityBlueprintSummary(procState.plan);
   }
 }
 
@@ -677,19 +793,8 @@ async function generateProceduralPlan(keepLocked = false, useAiOverride) {
     clearTimeout(step2Timer);
 
     setAiProgress(3, 5, "Validating room graph JSON & narrative names...", "working");
-    procState.plan = res.plan;
-    procState.underlayImg = null;
-    pEl("procModuleFolder").value = res.plan.moduleFolder || res.plan.moduleName || "Forged Adventure";
-    pEl("procAiNote").textContent = res.plan.aiNote || `Generated via ${res.plan.generator}`;
-
     setAiProgress(4, 5, "Arranging Spatial Quadrant Grid & doorway clearances...", "working");
-    ensureSpatialGrid(procState.plan, true);
-    syncPlanJsonView();
-    if (res.plan.rooms && res.plan.rooms.length) {
-      procState.selectedRoomId = res.plan.rooms[0].id;
-    }
-    renderSelectedRoomInspector();
-    drawProcMap();
+    applyPlanToFullStudioUi(res.plan);
 
     await refreshAiConsole();
     const tpsStr = pEl("procAiBannerTps")?.textContent || "";
@@ -1074,13 +1179,9 @@ async function loadProceduralModulesList() {
       row.querySelector(".mod-load-btn")?.addEventListener("click", async () => {
         try {
           const res = await apiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(m.folder)}`);
-          procState.plan = res.plan;
-          procState.selectedRoomId = procState.plan.rooms?.[0]?.id || null;
-          pEl("procModuleFolder").value = m.folder;
-          renderSelectedRoomInspector();
-          syncPlanJsonView();
-          drawProcMap();
-          showToast(`Loaded "${m.folder}" into the 2D Map Maker!`);
+          applyPlanToFullStudioUi(res.plan, m.folder);
+          setAiProgress(5, 5, `Loaded "${m.folder}" (${res.plan.rooms?.length || 0} areas) into Spatial Grid & Reality Blueprint.`, "done");
+          showToast(`Loaded "${m.folder}" into the 2D Spatial Editor!`);
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1182,6 +1283,108 @@ function bindProceduralEvents() {
     ensureSpatialGrid(procState.plan, true);
     syncPlanJsonView();
     drawProcMap();
+  });
+
+  // Story-to-Factions & Key NPCs Extractor
+  pEl("procExtractStoryBtn")?.addEventListener("click", async () => {
+    const story = pEl("procHooks").value.trim();
+    if (!story) {
+      showToast("Paste your campaign/dungeon storyline into Story Hooks first!", true);
+      return;
+    }
+    const btn = pEl("procExtractStoryBtn");
+    btn.disabled = true;
+    setAiProgress(1, 3, "Extracting factions, deities & key NPCs from storyline...", "working");
+    try {
+      const res = await apiPost("/api/procedural/extract-story", {
+        story,
+        aiConfig: collectAiConfig(),
+      });
+      if (res.moduleTitle && !pEl("procTheme").value.trim()) {
+        pEl("procTheme").value = res.moduleTitle;
+        pEl("procModuleFolder").value = res.moduleTitle;
+      }
+      if (res.factions) {
+        applyFactionsToUi(res.factions);
+        if (res.factions.evilFactionName) pEl("procFaction").value = res.factions.evilFactionName;
+        if (procState.plan) procState.plan.factions = res.factions;
+      }
+      if (res.keyNpcs && res.keyNpcs.length && procState.plan?.rooms?.length) {
+        const r0 = procState.plan.rooms[0];
+        r0.npcs = Array.isArray(r0.npcs) ? r0.npcs : [];
+        for (const kn of res.keyNpcs) {
+          if (!r0.npcs.some((x) => x.name === kn.name)) r0.npcs.push(kn);
+        }
+        if (!r0.npc && r0.npcs.length) r0.npc = r0.npcs[0];
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      }
+      await refreshAiConsole();
+      setAiProgress(3, 3, `Extracted Factions (${res.factions?.goodFactionName} / ${res.factions?.guildFactionName} / ${res.factions?.evilFactionName}) & ${(res.keyNpcs || []).length} key NPC(s)!`, "done");
+      showToast(`Extracted factions & ${(res.keyNpcs || []).length} key NPC(s) from storyline!`);
+    } catch (err) {
+      logClientAiError("Extract Story", err);
+      setAiProgress(1, 3, `Error: ${err.message}`, "error");
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Quick-Gen Progressive Dungeon Wizard
+  const updateWizReadiness = () => {
+    const lvl = Math.max(1, Math.min(30, parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8));
+    const enh = Math.max(1, Math.min(5, Math.floor((lvl + 2) / 4)));
+    const ac = 14 + lvl;
+    if (pEl("wizGearReadiness")) {
+      pEl("wizGearReadiness").textContent = `Recommended: Level ${lvl}+ • +${enh} Weapon & Armor • AC ${ac}+ • Healing Potions`;
+    }
+  };
+  pEl("wizTargetLvl")?.addEventListener("input", updateWizReadiness);
+  pEl("procUseHeroLvlBtn")?.addEventListener("click", () => {
+    const curLvlTxt = document.getElementById("heroCurrentLevel")?.textContent || "8";
+    const lvl = Math.max(1, Math.min(30, parseInt(curLvlTxt, 10) || 8));
+    if (pEl("wizTargetLvl")) pEl("wizTargetLvl").value = String(lvl);
+    updateWizReadiness();
+    showToast(`Set Dungeon Wizard target level to Hero Level ${lvl}!`);
+  });
+
+  pEl("wizGenerateBtn")?.addEventListener("click", async () => {
+    const btn = pEl("wizGenerateBtn");
+    btn.disabled = true;
+    const aiCfg = collectAiConfig();
+    setAiProgress(1, 5, "Running Quick-Gen Progressive Dungeon Wizard...", "working");
+    let t2 = setTimeout(() => {
+      setAiProgress(2, 5, aiCfg.useAi ? "LM Studio crafting dungeon chambers & extracting story factions..." : "Calibrating progressive CR tiers & Raid Boss...", "working");
+    }, 450);
+    try {
+      const res = await apiPost("/api/procedural/quick-dungeon", {
+        params: {
+          targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
+          roomCount: parseInt(pEl("wizScope")?.value || "7", 10) || 7,
+          escalationCurve: pEl("wizCurve")?.value || "progressive",
+          stockSupplyChest: Boolean(pEl("wizSupplyChest")?.checked),
+          theme: pEl("procTheme").value.trim(),
+          faction: pEl("procFaction").value.trim(),
+          storyHooks: pEl("procHooks").value.trim(),
+          seed: pEl("procSeed").value.trim() || null,
+        },
+        aiConfig: aiCfg,
+      });
+      clearTimeout(t2);
+      setAiProgress(4, 5, "Mapping progressive chambers onto 2D Dungeon Grid...", "working");
+      applyPlanToFullStudioUi(res.plan);
+      await refreshAiConsole();
+      setAiProgress(5, 5, `Quick-Gen Ready: "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} progressive chambers → Raid Boss)!`, "done");
+      showToast(`Generated "${res.plan.moduleName}"! Inspect the 2D Dungeon Grid & Reality Blueprint, then click Export.`);
+    } catch (err) {
+      clearTimeout(t2);
+      logClientAiError("Quick-Gen Dungeon", err);
+      setAiProgress(2, 5, `Error: ${err.message}`, "error");
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   pEl("procNewBlankBtn")?.addEventListener("click", () => startNewBlankModule(false));

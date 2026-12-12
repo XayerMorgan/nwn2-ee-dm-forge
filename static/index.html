@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.8.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v1.9.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1001,8 +1001,46 @@
                     </div>
                   </div>
                   <div class="field-row"><label for="procSeed">Deterministic Seed (Optional)</label><input type="text" id="procSeed" class="forge-input" placeholder="e.g. 42069 or leave blank" /></div>
-                  <div class="field-row"><label for="procHooks">Story Hooks &amp; Key Set Pieces</label><textarea id="procHooks" rows="2" class="forge-input" placeholder="e.g. Recover the lost anvil of Clan Battlehammer before the lich completes the ritual."></textarea></div>
+                  <div class="field-row">
+                    <label for="procHooks" style="display:flex; justify-content:space-between; align-items:center;">
+                      <span>Story Hooks / Paste Full Campaign Storyline</span>
+                      <button type="button" id="procExtractStoryBtn" class="pill-btn" style="padding:2px 8px; font-size:11px; border-color:var(--gold);">✦ Extract Factions &amp; NPCs</button>
+                    </label>
+                    <textarea id="procHooks" rows="3" class="forge-input" placeholder="Paste your story (e.g. Order of the Ashen Ledger / Asmodeus / Cult of the Dragon) and click Extract Factions &amp; NPCs..."></textarea>
+                  </div>
                   <button id="procGenerateBtn" type="button" class="btn-gold" style="width:100%;">✦ Generate Room Graph Plan</button>
+                </article>
+
+                <!-- Quick-Gen Progressive Dungeon Wizard -->
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>⚔ Quick-Gen Progressive Dungeon Wizard</h3>
+                    <button type="button" id="procUseHeroLvlBtn" class="pill-btn" title="Copy level from your active Character Forge hero">Use Hero Lvl</button>
+                  </div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="wizTargetLvl">Party Lvl</label><input type="number" id="wizTargetLvl" min="1" max="30" value="8" class="forge-input" /></div>
+                    <div class="field-row">
+                      <label for="wizScope">Scope</label>
+                      <select id="wizScope" class="forge-input">
+                        <option value="4">Delve (4)</option>
+                        <option value="7" selected>Classic (7)</option>
+                        <option value="12">Raid (12)</option>
+                      </select>
+                    </div>
+                    <div class="field-row">
+                      <label for="wizCurve">Monsters</label>
+                      <select id="wizCurve" class="forge-input">
+                        <option value="progressive" selected>Progressive → Boss</option>
+                        <option value="swarm">Little / Swarm</option>
+                        <option value="boss_rush">Epic Boss Rush</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="wizGearReadiness" class="card-note" style="margin:2px 0 8px; color:var(--gold-bright);">Recommended: Level 8+ • +2 Weapon &amp; Armor • AC 22+ • Healing Potions</div>
+                  <label class="checkbox-inline" style="font-size:12px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                    <input type="checkbox" id="wizSupplyChest" checked /> Stock Entrance Supply Chest with tier-matched forged gear
+                  </label>
+                  <button id="wizGenerateBtn" type="button" class="btn-gold" style="width:100%;">⚔ Quick-Gen Progressive Dungeon</button>
                 </article>
 
                 <article class="forge-card">
@@ -1142,6 +1180,10 @@
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12px; color:var(--text-dim); flex-wrap:wrap; gap:8px;">
                     <span id="procGridCoordsLbl">Quadrant: — • NWN2 World: —</span>
                     <span id="procSpatialQcBadge" class="tag-safe">✓ Spatial QC: 0 Collisions</span>
+                  </div>
+                  <!-- Module Reality Blueprint Summary (Exact 1-to-1 view of what exports to NWN2:EE) -->
+                  <div id="procRealitySummary" class="insp-desc" style="margin-top:10px; max-height:140px; font-size:12px; line-height:1.55;">
+                    No areas planned yet. Use the <strong>Quick-Gen Dungeon Wizard</strong>, click <strong>Generate</strong>, or load a saved module to inspect its exact NWN2 areas, shells, escalation tiers, and cast.
                   </div>
                 </article>
 

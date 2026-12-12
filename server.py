@@ -77,7 +77,9 @@ from procedural_studio import (
     delete_nwn2_module,
     duplicate_nwn2_module,
     export_procedural_nwn2_module,
+    extract_story_factions_and_npcs,
     generate_plan_with_lm_studio,
+    generate_progressive_dungeon_plan,
     get_ai_transactions,
     list_nwn2_modules,
     load_module_procedural_plan,
@@ -148,7 +150,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.9.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -1315,6 +1317,19 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 theme = str(body.get("theme", ""))
                 ai_cfg = body.get("aiConfig", {})
                 self.send_json(populate_room_cast_with_lm_studio(room, prompt, theme, ai_cfg))
+                return
+
+            if route == "/api/procedural/extract-story":
+                story_text = str(body.get("story", ""))
+                ai_cfg = body.get("aiConfig", {})
+                self.send_json(extract_story_factions_and_npcs(story_text, ai_cfg=ai_cfg))
+                return
+
+            if route == "/api/procedural/quick-dungeon":
+                params = body.get("params", {})
+                ai_cfg = body.get("aiConfig", {})
+                plan = generate_progressive_dungeon_plan(params, ai_cfg=ai_cfg)
+                self.send_json({"ok": True, "plan": plan})
                 return
 
             if route == "/api/creatures/save":
