@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.3.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.3.1</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1441,6 +1441,21 @@
                   </div>
                 </article>
               </section>
+
+              <!-- ALWAYS-VISIBLE BASIC AI / NON-AI QUICK BAR UNDER THE LCARS WORKSPACE -->
+              <footer id="procBottomAiBar" class="lcars-bottom-ai-bar" aria-label="Basic AI and Offline Mode Controls">
+                <div class="bottom-ai-toggle-group" role="group" aria-label="Generation Mode">
+                  <button type="button" id="procModeAiBtn" class="bottom-mode-btn active" title="Use LM Studio / OpenAI-compatible AI">⚡ AI Mode</button>
+                  <button type="button" id="procModeOfflineBtn" class="bottom-mode-btn" title="100% Offline Deterministic Engine (No AI required)">⚙ Offline (No AI)</button>
+                </div>
+                <div id="procBottomAiDesc" class="bottom-ai-desc">
+                  <strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.
+                </div>
+                <div class="bottom-ai-actions">
+                  <button type="button" id="procBottomTestAiBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">⚡ Connect AI</button>
+                  <button type="button" class="pill-btn" data-module="settings">⚙ Advanced AI &amp; Mic</button>
+                </div>
+              </footer>
 
             </div>
           </div>

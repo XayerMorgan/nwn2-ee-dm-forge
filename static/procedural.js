@@ -522,7 +522,25 @@ async function refreshAiConsole() {
     const data = await apiGet("/api/procedural/logs");
     const logs = (data.logs || []).concat(procState.clientErrors || []);
     const box = pEl("procAiConsole");
-    if (!box) return;
+    // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
+  const bottomBar = pEl("procBottomAiBar");
+  const bottomDesc = pEl("procBottomAiDesc");
+  const aiBtn = pEl("procModeAiBtn");
+  const offBtn = pEl("procModeOfflineBtn");
+  if (bottomBar) bottomBar.classList.toggle("offline-mode", !useAi);
+  if (aiBtn) aiBtn.classList.toggle("active", useAi);
+  if (offBtn) offBtn.classList.toggle("active", !useAi);
+  if (bottomDesc) {
+    if (_aiConnected && useAi) {
+      bottomDesc.innerHTML = `<strong>✓ AI Connected (${escapeHtml(model)}):</strong> AI Story Writing, Story-to-Factions, Room Cast &amp; Dialogue are ready.`;
+    } else if (!useAi) {
+      bottomDesc.innerHTML = `<strong>⚙ Offline Mode (No AI):</strong> Deterministic Progressive Dungeons, 2D Map Painter, Real Interiors, Vendors &amp; Factions work 100% offline.`;
+    } else {
+      bottomDesc.innerHTML = `<strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.`;
+    }
+  }
+
+  if (!box) return;
     if (!logs.length) {
       box.textContent = "No AI transactions recorded yet. Click Test & Models, Generate Plan, or AI Generate Dialogue.";
       pEl("procLastTpsBadge").textContent = "— tok/s";
@@ -630,6 +648,24 @@ function updateAiCapabilityNotice() {
     if (dot) { dot.className = "status-dot offline"; dot.title = "LM Studio Not Connected"; }
     if (homeAi) { homeAi.textContent = "Not Connected"; homeAi.className = "tel-val warn"; }
     if (studioAi) { studioAi.textContent = "AI: Not Connected"; studioAi.className = "tag-warn"; }
+  }
+
+  // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
+  const bottomBar = pEl("procBottomAiBar");
+  const bottomDesc = pEl("procBottomAiDesc");
+  const aiBtn = pEl("procModeAiBtn");
+  const offBtn = pEl("procModeOfflineBtn");
+  if (bottomBar) bottomBar.classList.toggle("offline-mode", !useAi);
+  if (aiBtn) aiBtn.classList.toggle("active", useAi);
+  if (offBtn) offBtn.classList.toggle("active", !useAi);
+  if (bottomDesc) {
+    if (_aiConnected && useAi) {
+      bottomDesc.innerHTML = `<strong>✓ AI Connected (${escapeHtml(model)}):</strong> AI Story Writing, Story-to-Factions, Room Cast &amp; Dialogue are ready.`;
+    } else if (!useAi) {
+      bottomDesc.innerHTML = `<strong>⚙ Offline Mode (No AI):</strong> Deterministic Progressive Dungeons, 2D Map Painter, Real Interiors, Vendors &amp; Factions work 100% offline.`;
+    } else {
+      bottomDesc.innerHTML = `<strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.`;
+    }
   }
 
   if (!box) return;
@@ -987,6 +1023,8 @@ async function generateProceduralPlan(keepLocked = false, useAiOverride) {
       `Generated "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} areas) • ${res.plan.generator === "lm_studio" ? "LM Studio" : "Deterministic"} ${tpsStr !== "— tok/s" ? "• " + tpsStr : ""}`,
       "done"
     );
+    goToLcarsStage(3);
+    showToast(`Generated "${res.plan.moduleName}" — moved to Stage 03: 2D Dungeon Map!`);
   } catch (err) {
     clearTimeout(step2Timer);
     logClientAiError("Generate Plan", err);
@@ -1328,6 +1366,24 @@ async function exportProceduralModule() {
 
 async function loadProceduralModulesList() {
   const box = pEl("procModuleList");
+  // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
+  const bottomBar = pEl("procBottomAiBar");
+  const bottomDesc = pEl("procBottomAiDesc");
+  const aiBtn = pEl("procModeAiBtn");
+  const offBtn = pEl("procModeOfflineBtn");
+  if (bottomBar) bottomBar.classList.toggle("offline-mode", !useAi);
+  if (aiBtn) aiBtn.classList.toggle("active", useAi);
+  if (offBtn) offBtn.classList.toggle("active", !useAi);
+  if (bottomDesc) {
+    if (_aiConnected && useAi) {
+      bottomDesc.innerHTML = `<strong>✓ AI Connected (${escapeHtml(model)}):</strong> AI Story Writing, Story-to-Factions, Room Cast &amp; Dialogue are ready.`;
+    } else if (!useAi) {
+      bottomDesc.innerHTML = `<strong>⚙ Offline Mode (No AI):</strong> Deterministic Progressive Dungeons, 2D Map Painter, Real Interiors, Vendors &amp; Factions work 100% offline.`;
+    } else {
+      bottomDesc.innerHTML = `<strong>⚡ AI Mode (Not Connected):</strong> Click <strong>Connect AI</strong> to reach LM Studio, or switch to <strong>Offline (No AI)</strong> for instant deterministic dungeons.`;
+    }
+  }
+
   if (!box) return;
   try {
     const data = await apiGet("/api/procedural/modules");
@@ -1415,11 +1471,14 @@ function goToLcarsStage(stageNum) {
     if (sn === n) pill.setAttribute("aria-current", "step");
     else pill.removeAttribute("aria-current");
   });
-  if (activeSec) {
+  const scroller = document.querySelector("#proceduralStudioStage .crafter-scroll");
+  if (scroller) {
+    scroller.scrollTo({ top: 0, behavior: "smooth" });
+  } else if (activeSec) {
     activeSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   if (n === 3) {
-    setTimeout(() => drawProcMap(), 40);
+    setTimeout(() => drawProcMap(), 50);
   }
 }
 
@@ -1509,6 +1568,22 @@ function bindProceduralEvents() {
   loadVoiceMicrophones();
   pEl("procUseAi")?.addEventListener("change", updateAiCapabilityNotice);
   pEl("procLmModel")?.addEventListener("change", updateAiCapabilityNotice);
+  pEl("procModeAiBtn")?.addEventListener("click", () => {
+    const cb = pEl("procUseAi");
+    if (cb) cb.checked = true;
+    updateAiCapabilityNotice();
+  });
+  pEl("procModeOfflineBtn")?.addEventListener("click", () => {
+    const cb = pEl("procUseAi");
+    if (cb) cb.checked = false;
+    updateAiCapabilityNotice();
+    showToast("⚙ Switched to 100% Offline Deterministic Mode (No AI required).");
+  });
+  pEl("procBottomTestAiBtn")?.addEventListener("click", () => {
+    const cb = pEl("procUseAi");
+    if (cb) cb.checked = true;
+    testLmStudioConnection();
+  });
   updateAiCapabilityNotice();
 
   // Stage 01: AI Story Writer from 1-Sentence Seed
