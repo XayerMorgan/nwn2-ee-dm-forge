@@ -234,15 +234,18 @@ async function initItemCrafter() {
 }
 
 function bindCrafterEvents() {
-  // Module switching (Character Forge <-> Item Crafter)
+  // Module switching (Character Forge <-> Item Crafter <-> Creature Tuner)
   document.querySelectorAll(".suite-pill[data-module]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mod = btn.dataset.module;
       document.querySelectorAll(".suite-pill[data-module]").forEach((b) => b.classList.toggle("active", b === btn));
-      const isCrafter = mod === "item-crafter";
-      cEl("characterForgeStage").classList.toggle("hidden", isCrafter);
-      cEl("itemCrafterStage").classList.toggle("hidden", !isCrafter);
-      if (isCrafter) initItemCrafter();
+      cEl("characterForgeStage").classList.toggle("hidden", mod !== "character-forge");
+      cEl("itemCrafterStage").classList.toggle("hidden", mod !== "item-crafter");
+      cEl("creatureTunerStage").classList.toggle("hidden", mod !== "creature-tuner");
+      if (mod === "item-crafter") initItemCrafter();
+      if (mod === "creature-tuner" && typeof window.initCreatureTuner === "function") {
+        window.initCreatureTuner();
+      }
     });
   });
 

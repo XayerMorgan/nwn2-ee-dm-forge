@@ -55,9 +55,18 @@ from nwn2_data import (
     XP_TABLE,
     level_for_xp,
 )
-from mdb_loader import ASSET_INDEX, get_character_3d_model, get_item_3d_model, render_tinted_texture_png
+from mdb_loader import ASSET_INDEX, get_character_3d_model, get_creature_3d_model, get_item_3d_model, render_tinted_texture_png
 from item_catalog import ITEM_CATALOG
 from item_crafter import ENCHANTMENT_DEFS, FORGE_BASE_ITEMS, build_forged_item_struct, list_custom_utis, save_custom_uti
+from creature_tuner import (
+    CREATURE_CATALOG,
+    ENCOUNTER_PRESETS,
+    FACTIONS,
+    list_module_folders,
+    list_utcs_in_dir,
+    save_utc_file,
+    utc_to_dict,
+)
 
 def _detect_static_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -118,11 +127,13 @@ NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
 CUSTOM_ITEMS_DIR = TOOL_DIR / "custom_items"
+CUSTOM_CREATURES_DIR = TOOL_DIR / "custom_creatures"
 SAVES_DIR = NWN2_ROOT / "saves"
 ALLOWED_VAULTS = ("localvault", "dmvault", "servervault")
 
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 CUSTOM_ITEMS_DIR.mkdir(parents=True, exist_ok=True)
+CUSTOM_CREATURES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def safe_vault_file(vault: str, filename: str) -> Path:
@@ -1000,6 +1011,66 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json(get_item_3d_model(ic, mt, p1, p2, p3))
                 return
 
+            if route == "/api/3d/creature":
+                app_id = int(qs.get("appearance", ["6"])[0])
+                race = int(qs.get("race", ["6"])[0])
+                subrace = int(qs.get("subrace", ["17"])[0])
+                gender = int(qs.get("gender", ["0"])[0])
+                head = int(qs.get("head", ["1"])[0])
+                hair = int(qs.get("hair", ["1"])[0])
+                model_stem = CREATURE_CATALOG.get_appearance_model_stem(app_id)
+                self.send_json(get_creature_3d_model(app_id, model_stem, race, subrace, gender, head, hair))
+                return
+
+            if route == "/api/creatures/meta":
+                mods = list_module_folders(NWN2_ROOT)
+                self.send_json(
+                    {
+                        "factions": FACTIONS,
+                        "presets": ENCOUNTER_PRESETS,
+                        "modules": mods,
+                        "customCreatures": list_utcs_in_dir(CUSTOM_CREATURES_DIR, "custom", "custom_creatures"),
+                    }
+                )
+                return
+
+            if route == "/api/creatures/catalog":
+                q = qs.get("q", [""])[0]
+                sort_by = qs.get("sort", ["cr_asc"])[0]
+                self.send_json(CREATURE_CATALOG.search(query=q, sort_by=sort_by, limit=80))
+                return
+
+            if route == "/api/creatures/module":
+                mod = qs.get("module", [""])[0]
+                if not mod or "/" in mod or "\\" in mod or ".." in mod:
+                    raise ValueError("Invalid module name.")
+                mod_dir = (NWN2_ROOT / "modules" / mod).resolve()
+                self.send_json({"module": mod, "creatures": list_utcs_in_dir(mod_dir, "module", mod)})
+                return
+
+            if route == "/api/creatures/load":
+                stype = qs.get("sourceType", ["template"])[0]
+                sname = qs.get("sourceName", [""])[0]
+                fname = qs.get("file", [""])[0]
+                if stype == "template":
+                    gff = CREATURE_CATALOG.load_template_gff(fname)
+                    self.send_json({"creature": utc_to_dict(gff.root, source_type="template", source_name="bestiary", file_name=f"{fname}.utc")})
+                elif stype == "module":
+                    if not sname or "/" in sname or "\\" in sname or ".." in sname or "/" in fname or "\\" in fname or ".." in fname:
+                        raise ValueError("Invalid module or filename.")
+                    p = (NWN2_ROOT / "modules" / sname / fname).resolve()
+                    gff = parse_gff(p.read_bytes())
+                    self.send_json({"creature": utc_to_dict(gff.root, source_type="module", source_name=sname, file_name=p.name)})
+                elif stype == "custom":
+                    if "/" in fname or "\\" in fname or ".." in fname:
+                        raise ValueError("Invalid filename.")
+                    p = (CUSTOM_CREATURES_DIR / fname).resolve()
+                    gff = parse_gff(p.read_bytes())
+                    self.send_json({"creature": utc_to_dict(gff.root, source_type="custom", source_name="custom_creatures", file_name=p.name)})
+                else:
+                    raise ValueError(f"Unknown creature sourceType: {stype}")
+                return
+
             if route == "/api/character":
                 source_type = qs.get("sourceType", ["vault"])[0]
                 if source_type == "save":
@@ -1082,6 +1153,54 @@ class ForgeHandler(BaseHTTPRequestHandler):
                             "backups": list_vault_backups(vault, filename),
                         }
                     )
+                return
+
+            if route == "/api/creatures/save":
+                target_type = str(body.get("targetType", "module"))  # "module" or "custom"
+                target_module = str(body.get("targetModule", "")).strip()
+                source_type = str(body.get("sourceType", "template"))
+                source_name = str(body.get("sourceName", ""))
+                source_file = str(body.get("sourceFile", "c_goblin"))
+                payload = body.get("creature", {})
+
+                # Load base GFF to preserve all untouched NWN2 engine fields
+                if source_type == "module" and source_name and source_file:
+                    base_p = (NWN2_ROOT / "modules" / source_name / source_file).resolve()
+                    base_gff = parse_gff(base_p.read_bytes())
+                elif source_type == "custom" and source_file:
+                    base_p = (CUSTOM_CREATURES_DIR / source_file).resolve()
+                    base_gff = parse_gff(base_p.read_bytes())
+                else:
+                    stem = Path(source_file).stem.lower()
+                    try:
+                        base_gff = CREATURE_CATALOG.load_template_gff(stem)
+                    except Exception:
+                        base_gff = CREATURE_CATALOG.load_template_gff("c_goblin")
+
+                if target_type == "module":
+                    if not target_module or "/" in target_module or "\\" in target_module or ".." in target_module:
+                        raise ValueError("Please select a valid target module folder.")
+                    target_dir = (NWN2_ROOT / "modules" / target_module).resolve()
+                else:
+                    target_dir = CUSTOM_CREATURES_DIR
+
+                dest, bak = save_utc_file(target_dir, BACKUP_DIR, base_gff, payload)
+                saved_dict = utc_to_dict(
+                    base_gff.root,
+                    source_type=target_type,
+                    source_name=target_module if target_type == "module" else "custom_creatures",
+                    file_name=dest.name,
+                )
+                self.send_json(
+                    {
+                        "ok": True,
+                        "savedFile": dest.name,
+                        "savedPath": str(dest),
+                        "backupFile": bak,
+                        "creature": saved_dict,
+                        "customCreatures": list_utcs_in_dir(CUSTOM_CREATURES_DIR, "custom", "custom_creatures"),
+                    }
+                )
                 return
 
             if route == "/api/crafter/save-library":

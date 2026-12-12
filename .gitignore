@@ -1,7 +1,9 @@
 # Keep personal character & save backups out of Git
 backups/
 custom_items/
+custom_creatures/
 item_catalog_cache.json
+creature_catalog_cache.json
 __pycache__/
 *.pyc
 *.pyo

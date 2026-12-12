@@ -969,6 +969,18 @@ code {
   align-items: start;
 }
 
+.creature-studio-grid {
+  display: grid;
+  grid-template-columns: 410px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+[data-cr-tab].active {
+  border-color: var(--gold-bright);
+  background: rgba(217, 174, 95, 0.28);
+}
+
 .pill-x {
   margin-left: 5px;
   border: none;
@@ -979,7 +991,7 @@ code {
 }
 
 @media (max-width: 1040px) {
-  .crafter-grid { grid-template-columns: 1fr; }
+  .crafter-grid, .creature-studio-grid { grid-template-columns: 1fr; }
 }
 
 .tab-pane.active {

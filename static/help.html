@@ -62,6 +62,7 @@
       <button class="help-tab" data-pane="server">Server Vault</button>
       <button class="help-tab" data-pane="saves">Saved Games</button>
       <button class="help-tab" data-pane="crafter">Item Crafter</button>
+      <button class="help-tab" data-pane="creatures">Creature Tuner</button>
     </div>
 
     <!-- LOCAL VAULT -->
@@ -160,6 +161,21 @@
         </ol>
       </article>
     </section>
+    <!-- CREATURE TUNER -->
+    <section id="pane-creatures" class="help-pane">
+      <article class="help-card">
+        <h2>Creature Creator &amp; NPC Tuner (Module 3 — <code>.utc</code> Forge)</h2>
+        <p>Clone and tune any of <strong>493 NWN2 EE creature blueprints</strong> (Dragons, Balors, Liches, Orcs, Skeletons, Golems, Guards) or edit existing module NPCs with <strong>Live 3D Preview</strong> and one-click Boss Scaling.</p>
+        <h3>How to Create &amp; Spawn a Custom Creature</h3>
+        <ol>
+          <li>Click <strong>Creature Tuner</strong> in the top navigation bar.</li>
+          <li>Pick a starting creature from <strong>Bestiary</strong>, <strong>Module</strong>, or <strong>My Bestiary</strong>.</li>
+          <li>Use the <strong>Quick Encounter / Boss Scaler</strong> (Minion CR 1 → Epic Raid Boss CR 20) or fine-tune Name, ResRef, Faction, HP, AC, Attributes, Scale, Voice, Conversation <code>.dlg</code>, Flags, and AI Scripts.</li>
+          <li>Pick your target module folder (e.g. <code>Fighting Arena</code>) and click <strong>⚔ Save .utc to Module</strong> — or click <strong>Save to My Bestiary</strong> to store a reusable <code>.utc</code>.</li>
+          <li>Spawn it in-game using the displayed <code>CreateObject(...)</code> NWScript line or place it in the NWN2 Toolset!</li>
+        </ol>
+      </article>
+    </section>
   </div>
 
   <script>
@@ -169,7 +185,7 @@
     }
     document.querySelectorAll(".help-tab").forEach((btn) => btn.addEventListener("click", () => activate(btn.dataset.pane)));
     const h = (window.location.hash || "").replace("#", "");
-    if (["local", "dm", "server", "saves", "crafter"].includes(h)) activate(h);
+    if (["local", "dm", "server", "saves", "crafter", "creatures"].includes(h)) activate(h);
   </script>
 </body>
 </html>

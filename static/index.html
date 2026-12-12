@@ -39,8 +39,8 @@
           <button id="openHelpHeaderBtn" class="suite-pill guide-pill" title="Open Mode Help (Local, DM, Server, Saves)">
             ? Mode Help ↗
           </button>
-          <button class="suite-pill locked" title="Planned Module 3: .utc Creature & NPC Tuner" disabled>
-            Creature Tuner <span class="soon-tag">Soon</span>
+          <button class="suite-pill" data-module="creature-tuner">
+            <span class="pill-dot"></span>Creature Tuner
           </button>
         </nav>
       </div>
@@ -757,6 +757,150 @@
             </div>
           </div>
         </div>
+        <!-- MODULE 3: CREATURE CREATOR & NPC TUNER -->
+        <div id="creatureTunerStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="crafter-header">
+              <div>
+                <h2>Creature Creator &amp; NPC Tuner (<code>.utc</code> Forge)</h2>
+                <p class="brand-sub">Clone &amp; tune any of 493 NWN2 EE monsters or edit module NPCs — then save directly into <code>modules/</code> for instant Toolset &amp; NWScript spawning.</p>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <select id="crTargetModule" class="forge-input" style="width:185px;" title="Target NWN2 Module folder"></select>
+                <button id="crSaveCustomBtn" class="btn-secondary" type="button">Save to My Bestiary</button>
+                <button id="crSaveModuleBtn" class="btn-gold" type="button">⚔ Save .utc to Module</button>
+              </div>
+            </div>
+
+            <div class="creature-studio-grid">
+              <!-- Left Column: Bestiary & Module NPC Browser + Live 3D -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>Live 3D Creature Preview</h3>
+                    <span class="tag-gold" id="crBestiaryCount">Loading...</span>
+                  </div>
+                  <div class="preview3d-stage" style="height: 270px;">
+                    <canvas id="creature3dCanvas"></canvas>
+                    <div class="preview3d-hint">Drag to rotate • Scroll to zoom</div>
+                  </div>
+                  <div id="creature3dStatus" class="preview3d-status" style="margin-top:8px;">Ready</div>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Blueprint Source</h3>
+                    <div class="quick-pills" style="margin:0;">
+                      <button type="button" class="pill-btn active" data-cr-tab="bestiary">Bestiary</button>
+                      <button type="button" class="pill-btn" data-cr-tab="module">Module</button>
+                      <button type="button" class="pill-btn" data-cr-tab="custom">My Bestiary</button>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:8px; margin-bottom:10px;">
+                    <input type="text" id="crSearchInput" class="forge-input" placeholder="Search Dragon, Balor, Orc, Lich, Skeleton..." />
+                    <select id="crSortSelect" class="forge-input" style="width:125px;">
+                      <option value="cr_asc">CR Low→High</option>
+                      <option value="cr_desc">CR High→Low</option>
+                      <option value="name">Name A–Z</option>
+                    </select>
+                  </div>
+                  <div id="crSourceList" class="inv-grid" style="max-height: 290px;"></div>
+                </article>
+              </div>
+
+              <!-- Right Column: Creature & NPC Tuner Workbench -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <!-- Quick Encounter Difficulty Scaler -->
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>Quick Encounter / Boss Scaler</h3>
+                    <span class="tag-gold">One-Click Tune</span>
+                  </div>
+                  <div id="crPresetRow" class="quick-pills" style="margin-top:0;"></div>
+                  <div style="margin-top:10px; font-size:12px; color:var(--text-muted);">
+                    NWScript Spawn: <code id="crSpawnSnippet">CreateObject(OBJECT_TYPE_CREATURE, "dm_creature", GetLocation(oWP));</code>
+                  </div>
+                </article>
+
+                <!-- Identity, Faction & Appearance -->
+                <article class="forge-card">
+                  <div class="card-header"><h3>Identity, Faction &amp; Appearance</h3></div>
+                  <div class="mini-grid">
+                    <div class="field-row"><label for="crFirstName">First Name / Title</label><input type="text" id="crFirstName" class="forge-input" /></div>
+                    <div class="field-row"><label for="crLastName">Last Name (Optional)</label><input type="text" id="crLastName" class="forge-input" /></div>
+                    <div class="field-row"><label for="crResRef">TemplateResRef (max 16 chars)</label><input type="text" id="crResRef" maxlength="16" class="forge-input" /></div>
+                    <div class="field-row"><label for="crTag">Tag</label><input type="text" id="crTag" class="forge-input" /></div>
+                    <div class="field-row"><label for="crFaction">Faction / Hostility</label><select id="crFaction" class="forge-input"></select></div>
+                    <div class="field-row"><label for="crCR">Challenge Rating (CR)</label><input type="number" id="crCR" step="0.5" min="0" max="100" class="forge-input" /></div>
+                  </div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="crAppearance">Appearance ID</label><input type="number" id="crAppearance" min="0" max="65535" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScale">Model Scale (0.25–3.5)</label><input type="number" id="crScale" step="0.05" min="0.25" max="3.5" class="forge-input" /></div>
+                    <div class="field-row"><label for="crGender">Gender</label><select id="crGender" class="forge-input"><option value="0">Male</option><option value="1">Female</option></select></div>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row"><label for="crConversation">Conversation (.dlg ResRef)</label><input type="text" id="crConversation" maxlength="32" class="forge-input" placeholder="e.g. arena_captain" /></div>
+                    <div class="field-row">
+                      <label for="crVoice">Voice Set</label>
+                      <div style="display:flex; gap:6px;">
+                        <select id="crVoice" class="forge-input" style="flex:1;"></select>
+                        <button type="button" id="crPreviewVoiceBtn" class="pill-btn" title="Preview Voice">🔊</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:6px;">
+                    <label class="checkbox-inline"><input type="checkbox" id="crFlagPlot" /> Plot (Unkillable)</label>
+                    <label class="checkbox-inline"><input type="checkbox" id="crFlagImmortal" /> Immortal (1 HP Min)</label>
+                    <label class="checkbox-inline"><input type="checkbox" id="crFlagLootable" checked /> Lootable Corpse</label>
+                    <label class="checkbox-inline"><input type="checkbox" id="crFlagDisarmable" checked /> Disarmable</label>
+                  </div>
+                </article>
+
+                <!-- Combat & Attributes -->
+                <article class="forge-card">
+                  <div class="card-header"><h3>Combat Stats, Class &amp; Attributes</h3></div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="crClassId">Primary Class</label><select id="crClassId" class="forge-input"></select></div>
+                    <div class="field-row"><label for="crClassLevel">Class Level</label><input type="number" id="crClassLevel" min="1" max="40" class="forge-input" /></div>
+                    <div class="field-row"><label for="crMaxHp">Max HP</label><input type="number" id="crMaxHp" min="1" max="32767" class="forge-input" /></div>
+                    <div class="field-row"><label for="crNatAc">Natural AC</label><input type="number" id="crNatAc" min="0" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crBab">Base Attack Bonus</label><input type="number" id="crBab" min="0" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crGold">Gold Drop (gp)</label><input type="number" id="crGold" min="0" class="forge-input" /></div>
+                    <div class="field-row"><label for="crFort">Fortitude Save</label><input type="number" id="crFort" class="forge-input" /></div>
+                    <div class="field-row"><label for="crRef">Reflex Save</label><input type="number" id="crRef" class="forge-input" /></div>
+                    <div class="field-row"><label for="crWill">Will Save</label><input type="number" id="crWill" class="forge-input" /></div>
+                  </div>
+                  <div class="divider"></div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="crStatStr">STR</label><input type="number" id="crStatStr" min="1" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crStatDex">DEX</label><input type="number" id="crStatDex" min="1" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crStatCon">CON</label><input type="number" id="crStatCon" min="1" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crStatInt">INT</label><input type="number" id="crStatInt" min="1" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crStatWis">WIS</label><input type="number" id="crStatWis" min="1" max="255" class="forge-input" /></div>
+                    <div class="field-row"><label for="crStatCha">CHA</label><input type="number" id="crStatCha" min="1" max="255" class="forge-input" /></div>
+                  </div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="crDesc">Examine Description</label>
+                    <textarea id="crDesc" rows="2" class="forge-input forge-textarea"></textarea>
+                  </div>
+                </article>
+
+                <!-- Collapsible AI Scripts -->
+                <details class="forge-card advanced-box">
+                  <summary><span>AI &amp; Event Scripts (<code>nw_c2_default*</code>)</span><span class="tag-safe">Optional</span></summary>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="crScriptHb">OnHeartbeat</label><input type="text" id="crScriptHb" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScriptNotice">OnPerception</label><input type="text" id="crScriptNotice" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScriptAttacked">OnAttacked</label><input type="text" id="crScriptAttacked" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScriptDeath">OnDeath</label><input type="text" id="crScriptDeath" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScriptDialogue">OnConversation</label><input type="text" id="crScriptDialogue" class="forge-input" /></div>
+                    <div class="field-row"><label for="crScriptSpawn">OnSpawn</label><input type="text" id="crScriptSpawn" class="forge-input" /></div>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </div>
@@ -820,5 +964,7 @@
   <script type="module" src="preview3d.js"></script>
   <script type="module" src="item3d.js"></script>
   <script src="crafter.js"></script>
+  <script type="module" src="creature3d.js"></script>
+  <script src="creature_tuner.js"></script>
 </body>
 </html>

@@ -437,6 +437,68 @@ def get_item_3d_model(
     }
 
 
+def get_creature_3d_model(
+    appearance_id: int,
+    model_stem: str = "",
+    race: int = 6,
+    subrace: int = 17,
+    gender: int = 0,
+    head_id: int = 1,
+    hair_id: int = 1,
+) -> Dict[str, Any]:
+    """Load real NWN2 EE 3D .mdb meshes for either a playable humanoid OR a monster creature."""
+    ASSET_INDEX.ensure_indexed()
+    if not ASSET_INDEX.data_dir:
+        return {"available": False, "meshes": [], "loadedFiles": []}
+
+    # Playable humanoid appearances use our full Head + Eyes + Hair + Body loader
+    if int(appearance_id) in APPEARANCE_PREFIX:
+        return get_character_3d_model(
+            race=race,
+            subrace=subrace,
+            appearance=appearance_id,
+            gender=gender,
+            head_id=head_id,
+            hair_id=hair_id,
+            fhair_id=0,
+            include_body=True,
+        )
+
+    # Monster / NPC creatures: search for matching c_<model>* body & head .mdb files
+    stem = (model_stem or "").strip().lower()
+    if not stem:
+        return {"available": False, "meshes": [], "loadedFiles": []}
+
+    # Strip trailing digits/underscores to match c_<creature>_* parts
+    base = stem.rstrip("_")
+    candidates = [
+        k for k in ASSET_INDEX.models
+        if (k == base or k.startswith(base + "_") or k.startswith(base + "0"))
+        and not any(bad in k for bad in ("_l01", "_l02", "_l03", "skel", "wing", "tail", "dead"))
+    ]
+    # Prefer body + head meshes (cap to 4 parts so dragons/golems stay snappy)
+    body_hits = sorted([k for k in candidates if "body" in k or k == base])[:2]
+    head_hits = sorted([k for k in candidates if "head" in k])[:1]
+    chosen = body_hits + head_hits
+    if not chosen:
+        chosen = sorted(candidates)[:3]
+
+    all_meshes: List[Dict[str, Any]] = []
+    loaded_files: List[str] = []
+    for k in chosen:
+        raw = ASSET_INDEX.read_mdb(k)
+        if raw:
+            part_tag = "head" if "head" in k else "body"
+            all_meshes.extend(parse_mdb_meshes(raw, part_tag, fhair_id=0))
+            loaded_files.append(f"{k}.mdb")
+
+    return {
+        "available": len(all_meshes) > 0,
+        "loadedFiles": loaded_files,
+        "meshes": all_meshes,
+    }
+
+
 def _parse_hex(h: str) -> Tuple[float, float, float]:
     s = h.strip().lstrip("#")
     if len(s) != 6:
