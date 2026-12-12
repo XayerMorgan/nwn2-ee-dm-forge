@@ -1,0 +1,906 @@
+"""
+NWN2 EE Procedural Module Studio — Phase 1 Engine (Module 4 of NWN2 EE DM Forge).
+
+Features:
+- OpenAI-compatible LM Studio client (default http://192.168.4.152:1234/v1,
+  with localhost http://127.0.0.1:1234/v1 preset and full parameter control).
+- Three procedural modes: Dungeon, City/Settlement, and Standalone Room Archetypes.
+- Structured Intermediate Representation (Room Graph JSON) with room locking,
+  iterative natural-language refinement, and deterministic seeded fallback.
+- Real NWN2:EE playable module exporter (modules/<ModuleName>/ with valid .IFO,
+  .ARE, .GIT, .GIC, .TRN/.TRX, Waypoints, Lights, .UTC creatures, .UTI loot,
+  procedural_plan.json, and ai_profiles.json).
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime
+import json
+import math
+import os
+import random
+import re
+import shutil
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections import deque
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from creature_tuner import CREATURE_CATALOG, save_utc_file
+from gff import (
+    GFF_BYTE,
+    GFF_CEXOLOC_STRING,
+    GFF_CEXOS_STRING,
+    GFF_CRESREF,
+    GFF_FLOAT,
+    GFF_INT,
+    GFF_LIST,
+    GFF_STRUCT,
+    GFF_VOID,
+    GffField,
+    GffFile,
+    GffLocString,
+    GffStruct,
+    parse_gff,
+    serialize_gff,
+)
+from item_crafter import build_forged_item_struct
+from procedural_tools import (
+    ARCHETYPE_PLACEABLES,
+    BEHAVIORS,
+    PLACEABLE_BY_ID,
+    PLACEABLE_CATALOG,
+    SPAWN_RULES,
+    build_default_dialogue_tree,
+    compile_dialogue_tree_to_dlg,
+)
+
+DEFAULT_LM_ENDPOINTS = [
+    {"label": "LAN LM Studio (192.168.4.152)", "url": "http://192.168.4.152:1234/v1"},
+    {"label": "Localhost LM Studio (127.0.0.1)", "url": "http://127.0.0.1:1234/v1"},
+]
+
+DEFAULT_SYSTEM_PROMPT = (
+    "You are an expert Neverwinter Nights 2: Enhanced Edition Dungeon Master and level designer. "
+    "Output ONLY valid JSON matching the requested room-graph schema. Do not include markdown fences "
+    "or explanatory prose outside the JSON object."
+)
+
+# Room Archetype Library with NWN2 lighting, music, ambience, and encounter style rules
+ROOM_ARCHETYPES: List[Dict[str, Any]] = [
+    {"id": "entrance", "name": "Entrance Hall", "mode": "both", "color": "#5f8ca8", "lightColor": "#ffd8a8", "flicker": 1, "musicDay": 103, "ambient": 15, "density": "medium", "props": ["Torch Sconces", "Stone Pillars", "Banner", "Signpost"]},
+    {"id": "combat_arena", "name": "Combat Arena", "mode": "dungeon", "color": "#b84040", "lightColor": "#ff9e64", "flicker": 1, "musicDay": 40, "ambient": 14, "density": "low", "props": ["Weapon Racks", "Brazier", "Broken Pillars", "Barricade"]},
+    {"id": "boss_chamber", "name": "Boss Chamber", "mode": "dungeon", "color": "#8f1d24", "lightColor": "#ff5959", "flicker": 1, "musicDay": 40, "ambient": 14, "density": "medium", "props": ["Obsidian Dais", "Ritual Brazier", "Throne", "Banner"]},
+    {"id": "treasure_vault", "name": "Treasure Vault", "mode": "dungeon", "color": "#d9ae5f", "lightColor": "#ffe484", "flicker": 0, "musicDay": 21, "ambient": 15, "density": "high", "props": ["Gilded Chest", "Gold Piles", "Display Case", "Locked Strongbox"]},
+    {"id": "trap_corridor", "name": "Trap Corridor", "mode": "dungeon", "color": "#c9852e", "lightColor": "#ffb36b", "flicker": 1, "musicDay": 21, "ambient": 14, "density": "low", "props": ["Pressure Plates", "Rubble", "Wall Sconce", "Skeletal Remains"]},
+    {"id": "shrine", "name": "Shrine / Temple", "mode": "both", "color": "#6aa8d6", "lightColor": "#cceeff", "flicker": 0, "musicDay": 103, "ambient": 15, "density": "medium", "props": ["Altar", "Candles", "Statue", "Prayer Benches"]},
+    {"id": "library", "name": "Arcane Library", "mode": "both", "color": "#7b68b8", "lightColor": "#d2b8ff", "flicker": 0, "musicDay": 21, "ambient": 15, "density": "high", "props": ["Bookshelves", "Lectern", "Scroll Rack", "Study Desk"]},
+    {"id": "wizard_lab", "name": "Wizard's Laboratory", "mode": "both", "color": "#9b59b6", "lightColor": "#c39bd3", "flicker": 1, "musicDay": 21, "ambient": 14, "density": "high", "props": ["Alchemy Table", "Arcane Circle", "Crystal Orb", "Potion Shelves"]},
+    {"id": "prison", "name": "Prison Cell Block", "mode": "dungeon", "color": "#64707d", "lightColor": "#9ab3c9", "flicker": 1, "musicDay": 21, "ambient": 14, "density": "medium", "props": ["Iron Bars", "Chains", "Straw Cot", "Guard Table"]},
+    {"id": "armory", "name": "Armory & Barracks", "mode": "both", "color": "#8c6d46", "lightColor": "#ffd194", "flicker": 1, "musicDay": 103, "ambient": 15, "density": "high", "props": ["Weapon Racks", "Armor Stands", "Anvil", "Footlockers"]},
+    {"id": "tavern", "name": "Tavern Common Room", "mode": "city", "color": "#c98a3b", "lightColor": "#ffca7a", "flicker": 1, "musicDay": 103, "ambient": 15, "density": "high", "props": ["Bar Counter", "Kegs", "Tables & Chairs", "Hearth"]},
+    {"id": "market_plaza", "name": "Market Plaza", "mode": "city", "color": "#3a8f63", "lightColor": "#fff1cc", "flicker": 0, "musicDay": 103, "ambient": 15, "density": "high", "props": ["Market Stalls", "Crates", "Stone Well", "Lantern Posts"]},
+    {"id": "throne_room", "name": "Throne / Keep Hall", "mode": "city", "color": "#b8860b", "lightColor": "#ffe6a3", "flicker": 0, "musicDay": 103, "ambient": 15, "density": "medium", "props": ["High Throne", "Tapestries", "Marble Columns", "Braziers"]},
+    {"id": "rest_sanctuary", "name": "Rest Sanctuary", "mode": "both", "color": "#4ea885", "lightColor": "#b8f2d8", "flicker": 0, "musicDay": 103, "ambient": 15, "density": "low", "props": ["Campfire", "Bedrolls", "Supply Crates", "Healing Font"]},
+]
+
+ARCHETYPE_BY_ID = {a["id"]: a for a in ROOM_ARCHETYPES}
+
+THEME_CREATURE_POOLS = {
+    "undead": ["c_skeleton", "c_skeleton7", "c_lich", "c_demilich"],
+    "dwarven": ["c_goblin", "c_orc", "c_orcchief", "c_claygolem"],
+    "cave": ["c_goblin", "c_orc", "c_felltroll", "c_blackdragon"],
+    "sewer": ["c_goblin", "c_drowned", "c_felltroll", "c_orc"],
+    "elemental": ["c_claygolem", "c_stonegolem", "c_balor", "c_reddragon"],
+    "city": ["c_halforc", "c_drow", "c_orc", "c_orccleric"],
+}
+
+
+# Ring buffer of recent LM Studio AI transactions for live diagnostics
+AI_TRANSACTION_LOG: deque = deque(maxlen=60)
+
+
+def record_ai_transaction(entry: Dict[str, Any]) -> None:
+    AI_TRANSACTION_LOG.appendleft(
+        {
+            "timestamp": datetime.datetime.now().strftime("%H:%M:%S"),
+            **entry,
+        }
+    )
+
+
+def get_ai_transactions() -> List[Dict[str, Any]]:
+    return list(AI_TRANSACTION_LOG)
+
+
+def clear_ai_transactions() -> None:
+    AI_TRANSACTION_LOG.clear()
+
+
+def test_lm_studio(base_url: str, api_key: str = "lm-studio", timeout: float = 6.0) -> Dict[str, Any]:
+    url = base_url.rstrip("/") + "/models"
+    t0 = time.perf_counter()
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key or 'lm-studio'}"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        dt = round(time.perf_counter() - t0, 2)
+        models = [m.get("id") for m in data.get("data", []) if m.get("id")]
+        record_ai_transaction(
+            {
+                "action": "Test Connection",
+                "status": "OK",
+                "endpoint": base_url,
+                "model": ", ".join(models[:3]) or "(none)",
+                "durationSec": dt,
+                "promptTokens": 0,
+                "completionTokens": 0,
+                "tokensPerSec": 0.0,
+                "error": "",
+                "detail": f"Found {len(models)} loaded model(s).",
+            }
+        )
+        return {"ok": True, "url": base_url, "models": models}
+    except Exception as exc:
+        dt = round(time.perf_counter() - t0, 2)
+        record_ai_transaction(
+            {
+                "action": "Test Connection",
+                "status": "ERROR",
+                "endpoint": base_url,
+                "model": "",
+                "durationSec": dt,
+                "promptTokens": 0,
+                "completionTokens": 0,
+                "tokensPerSec": 0.0,
+                "error": str(exc),
+                "detail": f"GET {url} failed.",
+            }
+        )
+        return {"ok": False, "url": base_url, "models": [], "error": str(exc)}
+
+
+def call_lm_studio_chat(
+    *,
+    base_url: str,
+    model: str,
+    system_prompt: str,
+    user_prompt: str,
+    temperature: float = 0.7,
+    max_tokens: int = 2400,
+    stop: Optional[List[str]] = None,
+    api_key: str = "lm-studio",
+    timeout: float = 180.0,
+    action_label: str = "AI Chat",
+) -> Tuple[Optional[str], Optional[str]]:
+    url = base_url.rstrip("/") + "/chat/completions"
+    t0 = time.perf_counter()
+    payload: Dict[str, Any] = {
+        "model": model or "local-model",
+        "messages": [
+            {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": float(temperature),
+        "max_tokens": int(max_tokens),
+    }
+    if stop:
+        cleaned = [s for s in stop if s]
+        if cleaned:
+            payload["stop"] = cleaned
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key or 'lm-studio'}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_body = resp.read().decode("utf-8", errors="replace")
+            body = json.loads(raw_body)
+        dt = max(0.01, time.perf_counter() - t0)
+        msg = body["choices"][0]["message"]
+        text = msg.get("content") or msg.get("reasoning_content") or ""
+        usage = body.get("usage") or {}
+        ptok = int(usage.get("prompt_tokens") or 0)
+        ctok = int(usage.get("completion_tokens") or max(1, len(text) // 4))
+        tps = round(ctok / dt, 1)
+        used_model = body.get("model") or model or "local-model"
+        record_ai_transaction(
+            {
+                "action": action_label,
+                "status": "OK",
+                "endpoint": base_url,
+                "model": used_model,
+                "durationSec": round(dt, 2),
+                "promptTokens": ptok,
+                "completionTokens": ctok,
+                "tokensPerSec": tps,
+                "error": "",
+                "detail": text[:240].replace("\n", " "),
+            }
+        )
+        return text, None
+    except urllib.error.HTTPError as exc:
+        dt = round(time.perf_counter() - t0, 2)
+        err_body = ""
+        try:
+            err_body = exc.read().decode("utf-8", errors="replace")[:400]
+        except Exception:
+            pass
+        err_msg = f"HTTP {exc.code} {exc.reason}: {err_body or str(exc)}"
+        record_ai_transaction(
+            {
+                "action": action_label,
+                "status": "ERROR",
+                "endpoint": base_url,
+                "model": model or "local-model",
+                "durationSec": dt,
+                "promptTokens": 0,
+                "completionTokens": 0,
+                "tokensPerSec": 0.0,
+                "error": err_msg,
+                "detail": f"POST {url} returned HTTP {exc.code}",
+            }
+        )
+        return None, err_msg
+    except Exception as exc:
+        dt = round(time.perf_counter() - t0, 2)
+        err_msg = f"{type(exc).__name__}: {exc}"
+        record_ai_transaction(
+            {
+                "action": action_label,
+                "status": "ERROR",
+                "endpoint": base_url,
+                "model": model or "local-model",
+                "durationSec": dt,
+                "promptTokens": 0,
+                "completionTokens": 0,
+                "tokensPerSec": 0.0,
+                "error": err_msg,
+                "detail": f"POST {url} failed after {dt}s",
+            }
+        )
+        return None, err_msg
+
+
+def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
+    if not raw_text:
+        return None
+    s = raw_text.strip()
+    # Strip ```json ... ``` fences if present
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, flags=re.DOTALL)
+    if m:
+        s = m.group(1)
+    else:
+        first = s.find("{")
+        last = s.rfind("}")
+        if first != -1 and last > first:
+            s = s[first : last + 1]
+    try:
+        obj = json.loads(s)
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def _pick_creature_pool(theme: str, faction: str) -> List[str]:
+    low = f"{theme} {faction}".lower()
+    for key, pool in THEME_CREATURE_POOLS.items():
+        if key in low:
+            return pool
+    return ["c_goblin", "c_orc", "c_skeleton", "c_orcchief"]
+
+
+def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Deterministic seeded procedural room-graph generator (also serves as LM Studio fallback)."""
+    mode = str(params.get("mode", "dungeon"))
+    theme = str(params.get("theme", "Ruined Dwarven Fortress")).strip() or "Ruined Dwarven Fortress"
+    room_count = max(1, min(18, int(params.get("roomCount", 7))))
+    levels = max(1, min(3, int(params.get("levels", 1))))
+    difficulty = max(1, min(20, int(params.get("difficulty", 5))))
+    faction = str(params.get("faction", "Ironfang Raiders")).strip() or "Ironfang Raiders"
+    treasure = str(params.get("treasure", "Standard")).strip()
+    hooks = str(params.get("storyHooks", "")).strip()
+    seed_val = str(params.get("seed", "")).strip()
+    seed_int = int(seed_val) if seed_val.isdigit() else (sum(ord(c) for c in (seed_val or theme)) + room_count * 31)
+    rng = random.Random(seed_int)
+
+    locked_by_id = {r["id"]: r for r in (locked_rooms or []) if r.get("locked")}
+
+    if mode == "room":
+        room_count = 1
+        chosen_arch = str(params.get("archetype", "tavern"))
+        archetypes_seq = [chosen_arch if chosen_arch in ARCHETYPE_BY_ID else "tavern"]
+    elif mode == "city":
+        city_pool = ["market_plaza", "tavern", "shrine", "armory", "throne_room", "library", "wizard_lab", "rest_sanctuary"]
+        archetypes_seq = ["entrance"] + [rng.choice(city_pool) for _ in range(max(0, room_count - 1))]
+    else:
+        dung_pool = ["combat_arena", "trap_corridor", "armory", "prison", "library", "shrine", "wizard_lab", "rest_sanctuary", "treasure_vault"]
+        archetypes_seq = ["entrance"]
+        for i in range(1, room_count):
+            if i == room_count - 1 and room_count >= 3:
+                archetypes_seq.append("boss_chamber")
+            elif i == room_count - 2 and room_count >= 4:
+                archetypes_seq.append("treasure_vault")
+            else:
+                archetypes_seq.append(rng.choice(dung_pool))
+
+    pool = _pick_creature_pool(theme, faction)
+    rooms: List[Dict[str, Any]] = []
+    edges: List[Dict[str, Any]] = []
+
+    # Place rooms cleanly on a serpentine (snake) grid so sequential corridors never cross diagonally
+    cols = max(2, math.ceil(math.sqrt(room_count)))
+    rows_cnt = max(1, math.ceil(room_count / cols))
+    for i in range(room_count):
+        rid = f"room_{i + 1}"
+        if rid in locked_by_id:
+            rooms.append(copy.deepcopy(locked_by_id[rid]))
+            continue
+
+        aid = archetypes_seq[i]
+        arch = ARCHETYPE_BY_ID.get(aid, ROOM_ARCHETYPES[0])
+        lvl_num = 1 + (i * levels) // max(1, room_count)
+        gy = i // cols
+        raw_gx = i % cols
+        # Serpentine order: even rows left->right, odd rows right->left
+        gx = raw_gx if (gy % 2 == 0) else (cols - 1 - raw_gx)
+        # Evenly spread across safe NWN2 walkable bounds (X: 165..235, Y: 112..178)
+        nwn_x = round(165.0 + (gx / max(1, cols - 1)) * 70.0, 1) if cols > 1 else 200.0
+        nwn_y = round(114.0 + (gy / max(1, rows_cnt - 1)) * 62.0, 1) if rows_cnt > 1 else 145.0
+
+        encounters = []
+        if aid in ("combat_arena", "boss_chamber", "trap_corridor", "prison", "armory"):
+            is_boss = aid == "boss_chamber"
+            cr = min(20, difficulty + (3 if is_boss else 0))
+            tmpl = pool[-1] if is_boss else rng.choice(pool[:-1] or pool)
+            encounters.append(
+                {
+                    "name": f"{faction} {'Overlord' if is_boss else 'Vanguard'}",
+                    "template": tmpl,
+                    "cr": cr,
+                    "count": 1 if is_boss else rng.randint(2, 3),
+                    "role": "Boss" if is_boss else "Guard",
+                    "faction": 1,
+                    "behavior": "boss" if is_boss else "guard",
+                    "spawnRule": "placed",
+                }
+            )
+
+        loot = []
+        if aid in ("treasure_vault", "boss_chamber", "armory", "wizard_lab", "library"):
+            tier_bonus = 1 if treasure == "Low" else 3 if treasure == "Standard" else 5
+            loot.append(
+                {
+                    "name": f"{theme.split()[0]} Relic +{tier_bonus}",
+                    "baseKey": rng.choice(["longsword", "ring", "amulet", "fullplate", "towershield"]),
+                    "enhancement": tier_bonus,
+                    "value": tier_bonus * 3500,
+                }
+            )
+
+        rooms.append(
+            {
+                "id": rid,
+                "name": f"{arch['name']} ({i + 1})" if i > 0 else f"{theme} — {arch['name']}",
+                "archetype": aid,
+                "level": lvl_num,
+                "locked": False,
+                "x": nwn_x,
+                "y": nwn_y,
+                "gridX": gx,
+                "gridY": gy,
+                "description": f"A {theme.lower()} {arch['name'].lower()} shaped by {faction}.",
+                "lighting": {"color": arch["lightColor"], "intensity": 1.0, "flicker": bool(arch["flicker"])},
+                "audio": {"musicDay": arch["musicDay"], "musicBattle": 40, "ambient": arch["ambient"]},
+                "props": list(ARCHETYPE_PLACEABLES.get(aid, ["brazier", "crates"])),
+                "encounters": encounters,
+                "loot": loot,
+                "npc": (
+                    {
+                        "name": f"{faction} Emissary" if aid in ("tavern", "market_plaza", "shrine", "throne_room") else f"{theme.split()[0]} Chronicler",
+                        "personality": f"Cautious local tied to {theme}",
+                        "speakingStyle": "Measured, dramatic Forgotten Realms cadence",
+                        "faction": 2,
+                        "behavior": "quest_giver",
+                        "dialogue": build_default_dialogue_tree(
+                            f"{faction} Emissary" if aid in ("tavern", "market_plaza", "shrine", "throne_room") else f"{theme.split()[0]} Chronicler",
+                            f"{arch['name']} ({i + 1})",
+                            theme,
+                            faction,
+                            hooks,
+                        ),
+                    }
+                    if aid in ("entrance", "tavern", "market_plaza", "shrine", "throne_room")
+                    else None
+                ),
+            }
+        )
+
+    # Guarantee zero overlapping nodes via pairwise repulsion relaxation (preserves locked rooms)
+    min_dist = 18.0
+    for _ in range(12):
+        for i in range(len(rooms)):
+            for j in range(i + 1, len(rooms)):
+                dx = rooms[j]["x"] - rooms[i]["x"]
+                dy = rooms[j]["y"] - rooms[i]["y"]
+                dist = math.hypot(dx, dy)
+                if dist < min_dist:
+                    if dist < 0.01:
+                        dx, dy, dist = 1.0, 0.5, 1.12
+                    push = (min_dist - dist) * 0.55
+                    ux, uy = dx / dist, dy / dist
+                    if not rooms[i].get("locked"):
+                        rooms[i]["x"] = round(max(160.0, min(240.0, rooms[i]["x"] - ux * push)), 1)
+                        rooms[i]["y"] = round(max(108.0, min(182.0, rooms[i]["y"] - uy * push)), 1)
+                    if not rooms[j].get("locked"):
+                        rooms[j]["x"] = round(max(160.0, min(240.0, rooms[j]["x"] + ux * push)), 1)
+                        rooms[j]["y"] = round(max(108.0, min(182.0, rooms[j]["y"] + uy * push)), 1)
+
+    # Connect rooms sequentially + occasional loops / secret doors
+    for i in range(len(rooms) - 1):
+        same_lvl = rooms[i]["level"] == rooms[i + 1]["level"]
+        conn_type = "stairs" if not same_lvl else ("secret" if rooms[i + 1]["archetype"] == "treasure_vault" else "corridor")
+        edges.append({"from": rooms[i]["id"], "to": rooms[i + 1]["id"], "type": conn_type})
+    if len(rooms) >= 5:
+        edges.append({"from": rooms[1]["id"], "to": rooms[-2]["id"], "type": "secret"})
+
+    module_slug = "".join(ch for ch in theme.lower().replace(" ", "_") if ch.isalnum() or ch == "_")[:24] or "procedural_adventure"
+    return {
+        "schemaVersion": "1.0",
+        "generator": "deterministic_fallback",
+        "mode": mode,
+        "moduleName": f"{theme} ({mode.title()})",
+        "moduleFolder": f"Proc_{module_slug}",
+        "theme": theme,
+        "difficulty": difficulty,
+        "levels": levels,
+        "faction": faction,
+        "treasure": treasure,
+        "seed": seed_int,
+        "storyHooks": hooks or f"Uncover the secrets of {theme} and confront {faction}.",
+        "rooms": rooms,
+        "edges": edges,
+    }
+
+
+def generate_plan_with_lm_studio(
+    params: Dict[str, Any],
+    ai_cfg: Dict[str, Any],
+    locked_rooms: Optional[List[Dict[str, Any]]] = None,
+    feedback: str = "",
+) -> Dict[str, Any]:
+    """Ask LM Studio for a structured room-graph JSON plan; merge locked rooms and fall back cleanly on error."""
+    base_plan = generate_deterministic_plan(params, locked_rooms=locked_rooms)
+    if not ai_cfg.get("useAi", True):
+        base_plan["aiNote"] = "Generated in Deterministic Seeded mode (AI disabled)."
+        return base_plan
+
+    locked_ids = [r["id"] for r in (locked_rooms or []) if r.get("locked")]
+    prompt = (
+        f"Design a Neverwinter Nights 2: Enhanced Edition {params.get('mode', 'dungeon')} plan.\n"
+        f"Theme: {params.get('theme')}\n"
+        f"Rooms: {params.get('roomCount', 7)}, Levels: {params.get('levels', 1)}, Difficulty CR: {params.get('difficulty', 5)}\n"
+        f"Primary Faction: {params.get('faction')}, Treasure: {params.get('treasure')}\n"
+        f"Story Hooks: {params.get('storyHooks', '')}\n"
+        f"{('User Refinement Feedback: ' + feedback + chr(10)) if feedback else ''}"
+        f"{('Keep these locked room IDs unchanged: ' + ', '.join(locked_ids) + chr(10)) if locked_ids else ''}"
+        f"Valid archetype IDs: {[a['id'] for a in ROOM_ARCHETYPES]}\n"
+        "Return ONLY JSON with keys: moduleName (string), storyHooks (string), rooms (array of objects with "
+        "id, name, archetype, level, description, props (string[]), encounters (array of {name, cr, count, role}), "
+        "loot (array of {name, baseKey, enhancement, value}), npc ({name, personality, speakingStyle} or null))."
+    )
+
+    text, err = call_lm_studio_chat(
+        base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+        model=str(ai_cfg.get("model", "")),
+        system_prompt=str(ai_cfg.get("systemPrompt", DEFAULT_SYSTEM_PROMPT)),
+        user_prompt=prompt,
+        temperature=float(ai_cfg.get("temperature", 0.7)),
+        max_tokens=int(ai_cfg.get("maxTokens", 2400)),
+        stop=ai_cfg.get("stop") or [],
+        api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+        action_label=f"Plan {str(params.get('mode', 'dungeon')).title()}",
+    )
+
+    if err or not text:
+        base_plan["aiNote"] = f"LM Studio unreachable ({err}) — used Deterministic Seeded Planner."
+        return base_plan
+
+    parsed = _extract_json_block(text)
+    if not parsed or not isinstance(parsed.get("rooms"), list) or not parsed["rooms"]:
+        base_plan["aiNote"] = "LM Studio returned non-JSON output — recovered cleanly with Deterministic Planner."
+        return base_plan
+
+    # Deterministically validate & overlay AI plan onto safe NWN2 coordinates/schema
+    locked_map = {r["id"]: r for r in (locked_rooms or []) if r.get("locked")}
+    pool = _pick_creature_pool(str(params.get("theme", "")), str(params.get("faction", "")))
+
+    merged_rooms: List[Dict[str, Any]] = []
+    for idx, base_r in enumerate(base_plan["rooms"]):
+        rid = base_r["id"]
+        if rid in locked_map:
+            merged_rooms.append(copy.deepcopy(locked_map[rid]))
+            continue
+        ai_r = parsed["rooms"][idx] if idx < len(parsed["rooms"]) and isinstance(parsed["rooms"][idx], dict) else {}
+        aid = str(ai_r.get("archetype", base_r["archetype"]))
+        if aid not in ARCHETYPE_BY_ID:
+            aid = base_r["archetype"]
+        arch = ARCHETYPE_BY_ID[aid]
+
+        encs = []
+        for e in (ai_r.get("encounters") or base_r["encounters"]):
+            if isinstance(e, dict) and e.get("name"):
+                encs.append(
+                    {
+                        "name": str(e["name"])[:48],
+                        "template": str(e.get("template") or (pool[-1] if aid == "boss_chamber" else pool[0])),
+                        "cr": max(1, min(25, int(e.get("cr", params.get("difficulty", 5))))),
+                        "count": max(1, min(6, int(e.get("count", 1)))),
+                        "role": str(e.get("role", "Enemy")),
+                    }
+                )
+
+        loots = []
+        for l in (ai_r.get("loot") or base_r["loot"]):
+            if isinstance(l, dict) and l.get("name"):
+                loots.append(
+                    {
+                        "name": str(l["name"])[:48],
+                        "baseKey": str(l.get("baseKey", "longsword")),
+                        "enhancement": max(1, min(8, int(l.get("enhancement", 2)))),
+                        "value": max(100, int(l.get("value", 2500))),
+                    }
+                )
+
+        merged_rooms.append(
+            {
+                **base_r,
+                "name": str(ai_r.get("name") or base_r["name"])[:64],
+                "archetype": aid,
+                "description": str(ai_r.get("description") or base_r["description"])[:400],
+                "lighting": {"color": arch["lightColor"], "intensity": 1.0, "flicker": bool(arch["flicker"])},
+                "audio": {"musicDay": arch["musicDay"], "musicBattle": 40, "ambient": arch["ambient"]},
+                "props": [str(p) for p in (ai_r.get("props") or arch["props"])][:8],
+                "encounters": encs,
+                "loot": loots,
+                "npc": ai_r.get("npc") if isinstance(ai_r.get("npc"), dict) else base_r.get("npc"),
+            }
+        )
+
+    base_plan["generator"] = "lm_studio"
+    base_plan["moduleName"] = str(parsed.get("moduleName") or base_plan["moduleName"])[:64]
+    base_plan["storyHooks"] = str(parsed.get("storyHooks") or base_plan["storyHooks"])[:600]
+    base_plan["rooms"] = merged_rooms
+    base_plan["aiNote"] = f"Planned live by LM Studio ({ai_cfg.get('model') or 'loaded model'}) + validated by deterministic NWN2 geometry engine."
+    return base_plan
+
+
+def export_procedural_nwn2_module(
+    nwn2_root: Path,
+    backup_dir: Path,
+    plan: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Materialize a validated Room Graph JSON into a playable NWN2:EE directory module
+    under `modules/<moduleFolder>/` with valid .IFO, .ARE, .GIT, .GIC, .TRN/.TRX,
+    labeled Map-Note Waypoints, Room Lights, forged .UTC creatures, forged .UTI loot,
+    procedural_plan.json, and ai_profiles.json.
+    """
+    raw_folder = str(plan.get("moduleFolder") or "Proc_Adventure").strip()
+    clean_folder = "".join(ch for ch in raw_folder if ch.isalnum() or ch in ("_", "-", " "))[:36].strip() or "Proc_Adventure"
+    mod_dir = (nwn2_root / "modules" / clean_folder).resolve()
+    if mod_dir.parent != (nwn2_root / "modules").resolve():
+        raise ValueError("Invalid module folder name.")
+
+    # Locate a clean pre-baked NWN2 EE area shell (Fighting Arena) to guarantee valid walkable .TRX/.TRN
+    shell_dir = nwn2_root / "modules" / "Fighting Arena"
+    if not (shell_dir / "module.ifo").is_file() or not (shell_dir / "area1.ARE").is_file():
+        raise FileNotFoundError("Base NWN2 EE module shell (modules/Fighting Arena) not found.")
+
+    mod_dir.mkdir(parents=True, exist_ok=True)
+    for base_fn in ("module.ifo", "area1.ARE", "area1.GIT", "area1.GIC", "area1.TRN", "area1.trx"):
+        src = shell_dir / base_fn
+        if src.is_file():
+            shutil.copy2(src, mod_dir / base_fn)
+
+    rooms = plan.get("rooms") or []
+    first_room = rooms[0] if rooms else {"x": 200.0, "y": 136.0, "name": "Entrance", "audio": {"musicDay": 103, "musicBattle": 40, "ambient": 15}}
+
+    # 1. Update module.ifo (Mod_Name, Mod_Description, Mod_Entry_X/Y/Z)
+    ifo_path = mod_dir / "module.ifo"
+    ifo = parse_gff(ifo_path.read_bytes())
+    ifo.root.set_value("Mod_Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
+    ifo.root.set_value("Mod_Description", GffLocString(strref=-1, substrings=[(0, str(plan.get("storyHooks", "")))]), GFF_CEXOLOC_STRING)
+    ifo.root.set_value("Mod_Entry_Area", "area1", GFF_CRESREF)
+    ifo.root.set_value("Mod_Entry_X", float(first_room.get("x", 200.0)), GFF_FLOAT)
+    ifo.root.set_value("Mod_Entry_Y", float(first_room.get("y", 136.0)), GFF_FLOAT)
+    ifo.root.set_value("Mod_Entry_Z", 0.0, GFF_FLOAT)
+    ifo_path.write_bytes(serialize_gff(ifo))
+
+    # 2. Update area1.ARE (Area Name)
+    are_path = mod_dir / "area1.ARE"
+    are = parse_gff(are_path.read_bytes())
+    are.root.set_value("Name", GffLocString(strref=-1, substrings=[(0, str(plan.get("moduleName", clean_folder)))]), GFF_CEXOLOC_STRING)
+    are_path.write_bytes(serialize_gff(are))
+
+    # 3. Update area1.GIT (AreaProperties Music/Ambience + Room Map-Note Waypoints + Room Lights)
+    git_path = mod_dir / "area1.GIT"
+    git = parse_gff(git_path.read_bytes())
+    ap = git.root.get("AreaProperties")
+    if isinstance(ap, GffStruct):
+        audio0 = first_room.get("audio") or {}
+        ap.set_value("MusicDay", int(audio0.get("musicDay", 103)), GFF_INT)
+        ap.set_value("MusicBattle", int(audio0.get("musicBattle", 40)), GFF_INT)
+        ap.set_value("AmbientSndDay", int(audio0.get("ambient", 15)), GFF_INT)
+        ap.set_value("AmbientSndNight", int(audio0.get("ambient", 14)), GFF_INT)
+
+    # Clone prototype waypoint, light, & placeable structs from Fighting Arena so all NWN2 engine fields stay valid
+    orig_wps = git.root.get("WaypointList", []) or []
+    orig_lights = git.root.get("LightList", []) or []
+    orig_plcs = git.root.get("Placeable List", []) or []
+    proto_wp = copy.deepcopy(orig_wps[0]) if orig_wps else None
+    proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
+    proto_plc = copy.deepcopy(orig_plcs[0]) if orig_plcs else None
+
+    new_wps: List[GffStruct] = []
+    new_lights: List[GffStruct] = []
+    new_plcs: List[GffStruct] = []
+    new_creatures: List[GffStruct] = []
+    created_utcs: List[str] = []
+    created_utis: List[str] = []
+    created_dlgs: List[str] = []
+    ai_profiles: List[Dict[str, Any]] = []
+    dynamic_spawns: List[Tuple[str, str, int, str]] = []  # (resref, wp_tag, count, rule)
+
+    for idx, room in enumerate(rooms):
+        rx = float(room.get("x", 200.0))
+        ry = float(room.get("y", 136.0))
+        rname = str(room.get("name", f"Room {idx + 1}"))
+        rtag = f"PROC_WP_{idx + 1}"
+
+        if proto_wp is not None:
+            wp = copy.deepcopy(proto_wp)
+            wp.set_value("XPosition", rx, GFF_FLOAT)
+            wp.set_value("YPosition", ry, GFF_FLOAT)
+            wp.set_value("ZPosition", 0.0, GFF_FLOAT)
+            wp.set_value("Tag", rtag, GFF_CEXOS_STRING)
+            wp.set_value("HasMapNote", 1, GFF_BYTE)
+            wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+            wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
+            wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
+            new_wps.append(wp)
+
+        if proto_light is not None:
+            lt = copy.deepcopy(proto_light)
+            lt.set_value("XPosition", rx, GFF_FLOAT)
+            lt.set_value("YPosition", ry, GFF_FLOAT)
+            lt.set_value("ZPosition", 2.4, GFF_FLOAT)
+            lt.set_value("Flicker", 1 if (room.get("lighting") or {}).get("flicker") else 0, GFF_BYTE)
+            lt.set_value("IsOn", 1, GFF_BYTE)
+            new_lights.append(lt)
+
+        # Generate real .UTI loot blueprints first so we can place them directly inside room treasure chests!
+        room_loot_structs: List[GffStruct] = []
+        for l_idx, lt_item in enumerate(room.get("loot") or []):
+            enh = max(1, min(10, int(lt_item.get("enhancement", 2))))
+            uti_s = build_forged_item_struct(
+                {
+                    "baseKey": str(lt_item.get("baseKey", "longsword")),
+                    "name": str(lt_item.get("name", "Ancient Relic")),
+                    "description": f"Discovered in {rname} ({plan.get('theme', '')}).",
+                    "tag": f"PR_LOOT_{idx + 1}_{l_idx + 1}",
+                    "cost": int(lt_item.get("value", enh * 3000)),
+                    "enchantments": [{"id": "enhancement", "subtype": 0, "value": enh}],
+                }
+            )
+            uti_name = f"pr_loot_{idx + 1}_{l_idx + 1}.uti"
+            (mod_dir / uti_name).write_bytes(serialize_gff(GffFile("UTI ", "V3.2", uti_s)))
+            created_utis.append(uti_name)
+            room_loot_structs.append(uti_s)
+
+        # Materialize real NWN2 Placeables (non-blocking ring around room center)
+        if proto_plc is not None:
+            raw_props = room.get("props") or ARCHETYPE_PLACEABLES.get(str(room.get("archetype", "entrance")), ["brazier"])
+            placed_loot = False
+            for p_idx, prop_key in enumerate(raw_props[:6]):
+                pdef = PLACEABLE_BY_ID.get(str(prop_key).lower()) or PLACEABLE_BY_ID["crates"]
+                angle = (2.0 * math.pi * p_idx) / max(1, min(6, len(raw_props)))
+                px = round(rx + math.cos(angle) * 3.8, 2)
+                py = round(ry + math.sin(angle) * 3.8, 2)
+                plc = copy.deepcopy(proto_plc)
+                plc.struct_id = 9
+                plc.set_value("X", px, GFF_FLOAT)
+                plc.set_value("Y", py, GFF_FLOAT)
+                plc.set_value("Z", 0.0, GFF_FLOAT)
+                plc.set_value("TemplateResRef", pdef["resref"][:16], GFF_CRESREF)
+                plc.set_value("Tag", f"PR_PLC_{idx + 1}_{p_idx + 1}", GFF_CEXOS_STRING)
+                plc.set_value("LocName", GffLocString(strref=-1, substrings=[(0, pdef["name"])]), GFF_CEXOLOC_STRING)
+                plc.set_value("HasInventory", int(pdef["hasInventory"]), GFF_BYTE)
+                if pdef["hasInventory"] and room_loot_structs and not placed_loot:
+                    plc.set_value("ItemList", [copy.deepcopy(ls) for ls in room_loot_structs], GFF_LIST)
+                    placed_loot = True
+                new_plcs.append(plc)
+
+        # Generate real .UTC creature blueprints + place directly into .GIT Creature List OR NWScript spawn rules
+        for e_idx, enc in enumerate(room.get("encounters") or []):
+            tmpl = str(enc.get("template") or "c_goblin")
+            try:
+                base_gff = CREATURE_CATALOG.load_template_gff(tmpl)
+            except Exception:
+                base_gff = CREATURE_CATALOG.load_template_gff("c_goblin")
+            resref = f"pr_{idx + 1}_{e_idx + 1}"
+            cr = int(enc.get("cr", plan.get("difficulty", 5)))
+            faction_id = int(enc.get("faction", 1))
+            behavior = str(enc.get("behavior", "guard"))
+            spawn_rule = str(enc.get("spawnRule", "placed"))
+            count = max(1, min(6, int(enc.get("count", 1))))
+
+            dest_utc, _ = save_utc_file(
+                mod_dir,
+                backup_dir,
+                base_gff,
+                {
+                    "firstName": str(enc.get("name", "Dungeon Foe")),
+                    "lastName": "",
+                    "resref": resref,
+                    "tag": resref.upper(),
+                    "faction": faction_id,
+                    "cr": float(cr),
+                    "classLevel": max(1, cr),
+                    "maxHp": max(15, cr * 16),
+                    "naturalAc": max(1, cr // 2),
+                    "bab": max(1, cr),
+                    "description": f"{behavior.title()} encounter in {rname}.",
+                },
+            )
+            created_utcs.append(dest_utc.name)
+
+            if spawn_rule == "placed":
+                for c_i in range(count):
+                    c_struct = copy.deepcopy(base_gff.root)
+                    c_struct.struct_id = 4
+                    ang = (2.0 * math.pi * c_i) / max(1, count)
+                    c_struct.set_value("XPosition", round(rx + math.cos(ang) * 2.2, 2), GFF_FLOAT)
+                    c_struct.set_value("YPosition", round(ry + math.sin(ang) * 2.2, 2), GFF_FLOAT)
+                    c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
+                    c_struct.set_value("XOrientation", 0.0, GFF_FLOAT)
+                    c_struct.set_value("YOrientation", 1.0, GFF_FLOAT)
+                    new_creatures.append(c_struct)
+            else:
+                dynamic_spawns.append((resref, rtag, count, spawn_rule))
+
+        # Generate real .DLG + .UTC + .GIT placement for room NPCs!
+        npc = room.get("npc")
+        if isinstance(npc, dict) and npc.get("name"):
+            npc_resref = f"pr_npc_{idx + 1}"
+            dlg_tree = npc.get("dialogue") or build_default_dialogue_tree(
+                npc["name"], rname, str(plan.get("theme", "")), str(plan.get("faction", "")), str(plan.get("storyHooks", ""))
+            )
+            dlg_bytes = compile_dialogue_tree_to_dlg(dlg_tree)
+            dlg_name = f"{npc_resref}.dlg"
+            (mod_dir / dlg_name).write_bytes(dlg_bytes)
+            created_dlgs.append(dlg_name)
+
+            try:
+                npc_base = CREATURE_CATALOG.load_template_gff("c_halforc")
+            except Exception:
+                npc_base = CREATURE_CATALOG.load_template_gff("c_goblin")
+            dest_npc, _ = save_utc_file(
+                mod_dir,
+                backup_dir,
+                npc_base,
+                {
+                    "firstName": str(npc["name"]),
+                    "lastName": "",
+                    "resref": npc_resref,
+                    "tag": npc_resref.upper(),
+                    "faction": int(npc.get("faction", 2)),
+                    "conversation": npc_resref,
+                    "cr": 3.0,
+                    "classLevel": 3,
+                    "maxHp": 45,
+                    "appearance": 6,
+                    "race": 6,
+                    "subrace": 17,
+                    "description": str(npc.get("personality", "")),
+                    "flags": {"plot": True, "immortal": False, "lootable": False, "disarmable": False},
+                },
+            )
+            created_utcs.append(dest_npc.name)
+
+            npc_git = copy.deepcopy(npc_base.root)
+            npc_git.struct_id = 4
+            npc_git.set_value("XPosition", round(rx + 1.5, 2), GFF_FLOAT)
+            npc_git.set_value("YPosition", round(ry - 1.5, 2), GFF_FLOAT)
+            npc_git.set_value("ZPosition", 0.0, GFF_FLOAT)
+            npc_git.set_value("XOrientation", 0.0, GFF_FLOAT)
+            npc_git.set_value("YOrientation", 1.0, GFF_FLOAT)
+            new_creatures.append(npc_git)
+
+            ai_profiles.append(
+                {
+                    "id": npc_resref,
+                    "name": npc["name"],
+                    "dlgFile": dlg_name,
+                    "utcFile": dest_npc.name,
+                    "roomId": room.get("id"),
+                    "roomName": rname,
+                    "faction": int(npc.get("faction", 2)),
+                    "behavior": str(npc.get("behavior", "quest_giver")),
+                    "personality": npc.get("personality", ""),
+                    "speakingStyle": npc.get("speakingStyle", ""),
+                    "dialogue": dlg_tree,
+                    "knowledgeBoundaries": f"Knows about {rname} and {plan.get('theme')}.",
+                    "relationships": {},
+                    "memory": [],
+                }
+            )
+
+    if new_wps:
+        git.root.set_value("WaypointList", new_wps, GFF_LIST)
+    if new_lights:
+        git.root.set_value("LightList", new_lights, GFF_LIST)
+    if new_plcs:
+        git.root.set_value("Placeable List", new_plcs, GFF_LIST)
+    if new_creatures:
+        git.root.set_value("Creature List", new_creatures, GFF_LIST)
+    git_path.write_bytes(serialize_gff(git))
+
+    # Generate proc_spawn.nss NWScript for dynamic / ambush / wave spawning rules
+    nss_lines = [
+        "// Auto-generated by NWN2 EE DM Forge Procedural Studio",
+        "// Attach to Area OnEnter for dynamic/wave encounter spawning",
+        "void main() {",
+        "    if (GetLocalInt(OBJECT_SELF, \"PROC_SPAWNED\")) return;",
+        "    SetLocalInt(OBJECT_SELF, \"PROC_SPAWNED\", 1);",
+    ]
+    for resref, wptag, cnt, rule in dynamic_spawns:
+        nss_lines.append(f"    // Rule: {rule} ({cnt}x {resref} at {wptag})")
+        nss_lines.append(f"    object oWP_{resref} = GetWaypointByTag(\"{wptag}\");")
+        nss_lines.append(f"    if (GetIsObjectValid(oWP_{resref})) {{")
+        for _ in range(cnt):
+            nss_lines.append(f"        CreateObject(OBJECT_TYPE_CREATURE, \"{resref}\", GetLocation(oWP_{resref}));")
+        nss_lines.append("    }")
+    nss_lines.append("}")
+    (mod_dir / "proc_spawn.nss").write_text("\n".join(nss_lines), encoding="utf-8")
+
+    # 4. Save structured plan JSON + AI Continuity Profiles JSON alongside the module
+    (mod_dir / "procedural_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    (mod_dir / "ai_profiles.json").write_text(
+        json.dumps(
+            {
+                "moduleName": plan.get("moduleName"),
+                "theme": plan.get("theme"),
+                "storyHooks": plan.get("storyHooks"),
+                "generatedAt": datetime.datetime.now().isoformat(),
+                "npcs": ai_profiles,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    return {
+        "ok": True,
+        "moduleFolder": clean_folder,
+        "modulePath": str(mod_dir),
+        "waypoints": len(new_wps),
+        "lights": len(new_lights),
+        "placeables": len(new_plcs),
+        "placedCreatures": len(new_creatures),
+        "creatures": created_utcs,
+        "items": created_utis,
+        "dialogues": created_dlgs,
+        "aiProfiles": len(ai_profiles),
+    }

@@ -67,6 +67,25 @@ from creature_tuner import (
     save_utc_file,
     utc_to_dict,
 )
+from procedural_studio import (
+    DEFAULT_LM_ENDPOINTS,
+    DEFAULT_SYSTEM_PROMPT,
+    ROOM_ARCHETYPES,
+    _extract_json_block,
+    call_lm_studio_chat,
+    clear_ai_transactions,
+    export_procedural_nwn2_module,
+    generate_plan_with_lm_studio,
+    get_ai_transactions,
+    test_lm_studio,
+)
+from procedural_tools import (
+    BEHAVIORS,
+    PLACEABLE_CATALOG,
+    SPAWN_RULES,
+    build_default_dialogue_tree,
+    import_image_to_room_graph,
+)
 
 def _detect_static_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -1022,6 +1041,30 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json(get_creature_3d_model(app_id, model_stem, race, subrace, gender, head, hair))
                 return
 
+            if route == "/api/procedural/meta":
+                self.send_json(
+                    {
+                        "endpoints": DEFAULT_LM_ENDPOINTS,
+                        "defaultSystemPrompt": DEFAULT_SYSTEM_PROMPT,
+                        "archetypes": ROOM_ARCHETYPES,
+                        "placeables": PLACEABLE_CATALOG,
+                        "spawnRules": SPAWN_RULES,
+                        "behaviors": BEHAVIORS,
+                        "factions": FACTIONS,
+                    }
+                )
+                return
+
+            if route == "/api/procedural/test-lm":
+                url = qs.get("url", [DEFAULT_LM_ENDPOINTS[0]["url"]])[0]
+                api_key = qs.get("apiKey", ["lm-studio"])[0]
+                self.send_json(test_lm_studio(url, api_key=api_key))
+                return
+
+            if route == "/api/procedural/logs":
+                self.send_json({"logs": get_ai_transactions()})
+                return
+
             if route == "/api/creatures/meta":
                 mods = list_module_folders(NWN2_ROOT)
                 self.send_json(
@@ -1153,6 +1196,71 @@ class ForgeHandler(BaseHTTPRequestHandler):
                             "backups": list_vault_backups(vault, filename),
                         }
                     )
+                return
+
+            if route == "/api/procedural/generate":
+                params = body.get("params", {})
+                ai_cfg = body.get("aiConfig", {})
+                locked_rooms = body.get("lockedRooms", [])
+                feedback = str(body.get("feedback", ""))
+                plan = generate_plan_with_lm_studio(params, ai_cfg, locked_rooms=locked_rooms, feedback=feedback)
+                self.send_json({"ok": True, "plan": plan})
+                return
+
+            if route == "/api/procedural/import-image":
+                img_b64 = str(body.get("imageData", ""))
+                theme = str(body.get("theme", "Imported Sketch Dungeon"))
+                diff = int(body.get("difficulty", 5))
+                faction = str(body.get("faction", "Shadow Raiders"))
+                plan = import_image_to_room_graph(img_b64, theme=theme, difficulty=diff, faction=faction)
+                self.send_json({"ok": True, "plan": plan})
+                return
+
+            if route == "/api/procedural/logs/clear":
+                clear_ai_transactions()
+                self.send_json({"ok": True, "logs": []})
+                return
+
+            if route == "/api/procedural/generate-dialogue":
+                npc_name = str(body.get("npcName", "Dungeon Guide"))
+                room_name = str(body.get("roomName", "Entrance Hall"))
+                theme = str(body.get("theme", "Forgotten Ruins"))
+                faction = str(body.get("faction", "Ironfang Raiders"))
+                hooks = str(body.get("storyHooks", ""))
+                personality = str(body.get("personality", "Cautious local"))
+                ai_cfg = body.get("aiConfig", {})
+
+                fallback = build_default_dialogue_tree(npc_name, room_name, theme, faction, hooks)
+                if not ai_cfg.get("useAi", True):
+                    self.send_json({"ok": True, "source": "deterministic", "dialogue": fallback})
+                    return
+
+                prompt = (
+                    f"Write a Neverwinter Nights 2 NPC dialogue tree for {npc_name} located in {room_name} ({theme}).\n"
+                    f"Personality: {personality}. Local faction: {faction}. Story hook: {hooks}\n"
+                    "Return ONLY JSON: {\"greeting\": string, \"branches\": [{\"player\": string, \"npc\": string, \"end\": bool}]} with 4 branches (last branch Farewell with end:true)."
+                )
+                txt, err = call_lm_studio_chat(
+                    base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+                    model=str(ai_cfg.get("model", "")),
+                    system_prompt=DEFAULT_SYSTEM_PROMPT,
+                    user_prompt=prompt,
+                    temperature=float(ai_cfg.get("temperature", 0.7)),
+                    max_tokens=1200,
+                    api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+                    action_label=f"AI Dialogue ({npc_name})",
+                )
+                parsed = _extract_json_block(txt or "") if not err else None
+                if parsed and parsed.get("greeting") and isinstance(parsed.get("branches"), list):
+                    self.send_json({"ok": True, "source": "lm_studio", "dialogue": parsed})
+                else:
+                    self.send_json({"ok": True, "source": "fallback", "dialogue": fallback, "note": err or "Fallback template used"})
+                return
+
+            if route == "/api/procedural/export":
+                plan = body.get("plan", {})
+                result = export_procedural_nwn2_module(NWN2_ROOT, BACKUP_DIR, plan)
+                self.send_json(result)
                 return
 
             if route == "/api/creatures/save":

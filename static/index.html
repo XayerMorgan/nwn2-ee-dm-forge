@@ -42,6 +42,9 @@
           <button class="suite-pill" data-module="creature-tuner">
             <span class="pill-dot"></span>Creature Tuner
           </button>
+          <button class="suite-pill" data-module="procedural-studio">
+            <span class="pill-dot"></span>Procedural Studio
+          </button>
         </nav>
       </div>
     </header>
@@ -901,6 +904,200 @@
             </div>
           </div>
         </div>
+        <!-- MODULE 4: AI PROCEDURAL MODULE STUDIO -->
+        <div id="proceduralStudioStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="crafter-header">
+              <div>
+                <h2>AI Procedural Module Studio (NWN2:EE)</h2>
+                <p class="brand-sub">Generate Dungeons, Cities &amp; Modular Rooms via <strong>LM Studio</strong> (OpenAI-compatible) + Deterministic NWN2 Geometry, edit &amp; lock rooms on the 2D Map Maker, and export playable <code>modules/</code>.</p>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <input type="text" id="procModuleFolder" class="forge-input" style="width:210px;" value="Proc_ruined_dwarven_fortress" title="Target folder under modules/" />
+                <button id="procExportBtn" class="btn-gold" type="button">⚔ Export Playable NWN2 Module</button>
+              </div>
+            </div>
+
+            <!-- LM Studio Backend Bar -->
+            <article class="forge-card" style="border-color: var(--border-gold); margin-bottom: 16px;">
+              <div class="card-header">
+                <h3>LM Studio OpenAI-Compatible Backend</h3>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <span id="procLmStatus" class="tag-gold">Not Tested</span>
+                  <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="procUseAi" checked /> Use AI Planner</label>
+                </div>
+              </div>
+              <div class="proc-lm-bar">
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" />
+                  <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio">LAN .152</button>
+                  <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
+                  <button type="button" id="procTestLmBtn" class="pill-btn">Test &amp; Models</button>
+                </div>
+                <select id="procLmModel" class="forge-input"><option value="">Auto / Loaded Model</option></select>
+                <div style="display:flex; gap:8px;">
+                  <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" title="Temperature" style="width:82px;" />
+                  <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="2400" class="forge-input" title="Max Tokens" style="width:96px;" />
+                </div>
+              </div>
+              <details style="margin-top:8px;">
+                <summary style="font-size:12px; color:var(--gold); cursor:pointer;">Advanced AI Controls (System Prompt, API Key, Stop Sequences)</summary>
+                <div class="mini-grid" style="margin-top:8px;">
+                  <div class="field-row"><label for="procLmKey">API Key / Token</label><input type="text" id="procLmKey" value="lm-studio" class="forge-input" /></div>
+                  <div class="field-row"><label for="procStopSeq">Stop Sequences (comma-separated)</label><input type="text" id="procStopSeq" placeholder="e.g. ```, END_JSON" class="forge-input" /></div>
+                </div>
+                <div class="field-row" style="margin-bottom:0;"><label for="procSystemPrompt">System Prompt</label><textarea id="procSystemPrompt" rows="2" class="forge-input"></textarea></div>
+              </details>
+            </article>
+
+            <div class="creature-studio-grid">
+              <!-- Left: Procedural Generation Controls -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <article class="forge-card">
+                  <div class="card-header">
+                    <h3>Generation Mode</h3>
+                    <div class="quick-pills" style="margin:0;">
+                      <button type="button" class="pill-btn active" data-proc-mode="dungeon">Dungeon</button>
+                      <button type="button" class="pill-btn" data-proc-mode="city">City</button>
+                      <button type="button" class="pill-btn" data-proc-mode="room">Single Room</button>
+                    </div>
+                  </div>
+                  <div class="field-row"><label for="procTheme">Theme / Setting</label><input type="text" id="procTheme" class="forge-input" value="Ruined Dwarven Fortress" /></div>
+                  <div class="field-row hidden" id="procSingleArchRow"><label for="procSingleArch">Room Archetype</label><select id="procSingleArch" class="forge-input"></select></div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="procRoomCount">Rooms</label><input type="number" id="procRoomCount" min="1" max="18" value="7" class="forge-input" /></div>
+                    <div class="field-row"><label for="procLevels">Levels</label><input type="number" id="procLevels" min="1" max="3" value="1" class="forge-input" /></div>
+                    <div class="field-row"><label for="procDifficulty">CR</label><input type="number" id="procDifficulty" min="1" max="20" value="5" class="forge-input" /></div>
+                  </div>
+                  <div class="mini-grid">
+                    <div class="field-row"><label for="procFaction">Primary Faction</label><input type="text" id="procFaction" class="forge-input" value="Ironfang Raiders" /></div>
+                    <div class="field-row">
+                      <label for="procTreasure">Treasure Tier</label>
+                      <select id="procTreasure" class="forge-input">
+                        <option value="Low">Low</option>
+                        <option value="Standard" selected>Standard</option>
+                        <option value="High">High / Epic</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field-row"><label for="procSeed">Deterministic Seed (Optional)</label><input type="text" id="procSeed" class="forge-input" placeholder="e.g. 42069 or leave blank" /></div>
+                  <div class="field-row"><label for="procHooks">Story Hooks &amp; Key Set Pieces</label><textarea id="procHooks" rows="2" class="forge-input" placeholder="e.g. Recover the lost anvil of Clan Battlehammer before the lich completes the ritual."></textarea></div>
+                  <button id="procGenerateBtn" type="button" class="btn-gold" style="width:100%;">✦ Generate Room Graph Plan</button>
+                </article>
+
+                <article class="forge-card">
+                  <div class="card-header"><h3>Iterative Refinement</h3></div>
+                  <div class="field-row"><label for="procFeedback">Natural-Language Feedback (keeps 🔒 locked rooms)</label><textarea id="procFeedback" rows="2" class="forge-input" placeholder="e.g. Make the boss room an undead throne room and add a secret vault."></textarea></div>
+                  <button id="procRegenUnlockedBtn" type="button" class="pill-btn" style="width:100%; padding:9px;">↻ Regenerate Unlocked Rooms</button>
+                </article>
+              </div>
+
+              <!-- Right: Interactive 2D Visual Map Maker + Selected Room Inspector -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>2D Map Maker &amp; Creation Palette</h3>
+                    <span class="tag-safe" id="procAiNote">Ready</span>
+                  </div>
+                  <div class="quick-pills" style="margin: 0 0 10px 0; align-items:center;">
+                    <button type="button" class="pill-btn active" data-map-tool="select">✋ Select / Drag</button>
+                    <button type="button" class="pill-btn" data-map-tool="add_room">+ Add Room</button>
+                    <button type="button" class="pill-btn" data-map-tool="connect_corridor">🔗 Connect Corridor</button>
+                    <button type="button" class="pill-btn" data-map-tool="connect_secret">✦ Secret Door</button>
+                    <button type="button" class="pill-btn" data-map-tool="delete_room">✕ Delete Room</button>
+                    <button type="button" id="procAutoTidyBtn" class="pill-btn" title="Rationalize and evenly space all rooms to eliminate overlaps">⊞ Auto-Tidy</button>
+                    <label class="pill-btn" style="cursor:pointer; border-color:var(--gold);">
+                      🖼 Import Map Image
+                      <input type="file" id="procImportImgInput" accept="image/png,image/jpeg,image/webp,image/bmp" style="display:none;" />
+                    </label>
+                    <button type="button" id="procMapHelpBtn" class="pill-btn" title="Image Import Specs &amp; Nano Banana Prompts">? Map Guide ↗</button>
+                  </div>
+                  <div class="preview3d-stage" style="height: 360px;">
+                    <canvas id="procMapCanvas" style="width:100%; height:100%; display:block; cursor:pointer;"></canvas>
+                    <div class="preview3d-hint" id="procMapHint">Solid = Corridor • Dashed Gold = Secret Door • Blue = Stairs • 🔒 = Locked</div>
+                  </div>
+                </article>
+
+                <article class="forge-card" id="procRoomInspector">
+                  <div class="card-header">
+                    <h3>Selected Room — Placeables, Spawning, Behavior &amp; NPC Dialogue</h3>
+                    <button type="button" id="procLockRoomBtn" class="pill-btn">🔓 Lock Room</button>
+                  </div>
+                  <div class="mini-grid three-col">
+                    <div class="field-row"><label for="procEditName">Room Name</label><input type="text" id="procEditName" class="forge-input" /></div>
+                    <div class="field-row"><label for="procEditArch">Archetype</label><select id="procEditArch" class="forge-input"></select></div>
+                    <div class="field-row"><label for="procEditLevel">Level</label><input type="number" id="procEditLevel" min="1" max="5" class="forge-input" /></div>
+                  </div>
+                  <div style="display:flex; gap:16px; align-items:center; margin-bottom:10px;">
+                    <label class="swatch-field" style="max-width:110px;"><span>Light Color</span><input type="color" id="procEditLight" /></label>
+                    <label class="checkbox-inline"><input type="checkbox" id="procEditFlicker" /> Torch Flicker</label>
+                  </div>
+                  <div class="field-row"><label for="procEditDesc">Room Description</label><textarea id="procEditDesc" rows="2" class="forge-input forge-textarea"></textarea></div>
+
+                  <!-- Room Placeables Palette -->
+                  <div class="divider"></div>
+                  <div class="field-row">
+                    <label>Room Placeables (Materialized into <code>area1.GIT</code>)</label>
+                    <div style="display:flex; gap:6px;">
+                      <select id="procAddPlaceableSel" class="forge-input" style="flex:1;"></select>
+                      <button type="button" id="procAddPlaceableBtn" class="pill-btn">+ Add Prop</button>
+                    </div>
+                    <div id="procRoomPropsPills" class="insp-props" style="margin-top:6px;"></div>
+                  </div>
+
+                  <!-- Creature Spawning Rules, Behavior & Factions -->
+                  <div class="divider"></div>
+                  <div class="field-row">
+                    <label>Creature Encounters, Factions, Behavior &amp; Spawning Rules</label>
+                    <div class="mini-grid three-col">
+                      <input type="text" id="procEncName" class="forge-input" placeholder="Creature Name (e.g. Crypt Guard)" />
+                      <select id="procEncFaction" class="forge-input"></select>
+                      <select id="procEncBehavior" class="forge-input"></select>
+                    </div>
+                    <div class="mini-grid three-col" style="margin-top:6px;">
+                      <select id="procEncSpawnRule" class="forge-input"></select>
+                      <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" title="CR" placeholder="CR" />
+                      <button type="button" id="procAddEncBtn" class="pill-btn">+ Add Encounter</button>
+                    </div>
+                    <div id="procRoomEncList" class="insp-props" style="margin-top:6px;"></div>
+                  </div>
+
+                  <!-- AI NPC Dialogue Tree Generator (.dlg) -->
+                  <div class="divider"></div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label style="align-items:center;">
+                      <span>Room NPC &amp; AI Dialogue Tree (Compiles to <code>.dlg</code>)</span>
+                      <button type="button" id="procGenDlgBtn" class="pill-btn">✦ AI Generate Dialogue</button>
+                    </label>
+                    <div class="mini-grid" style="margin-bottom:6px;">
+                      <input type="text" id="procNpcName" class="forge-input" placeholder="NPC Name (leave blank for none)" />
+                      <input type="text" id="procNpcPersonality" class="forge-input" placeholder="Personality / Role" />
+                    </div>
+                    <div id="procDlgPreview" class="insp-desc" style="max-height:160px; font-size:13px;">No NPC dialogue in this room yet. Enter an NPC Name and click <strong>✦ AI Generate Dialogue</strong>.</div>
+                  </div>
+                </article>
+
+                <details class="forge-card advanced-box">
+                  <summary><span>Structured Intermediate Plan JSON (Advanced)</span><span class="tag-safe">Schema v1.0</span></summary>
+                  <textarea id="procRawJson" rows="10" class="forge-input" style="font-family:Consolas,monospace; font-size:11.5px;" readonly></textarea>
+                </details>
+
+                <!-- AI Transaction & Diagnostics Console -->
+                <article class="forge-card" style="border-color: var(--border-gold);">
+                  <div class="card-header">
+                    <h3>AI Transaction &amp; Diagnostics Console (LM Studio)</h3>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <span id="procLastTpsBadge" class="tag-gold">— tok/s</span>
+                      <button type="button" id="procCopyLogBtn" class="pill-btn" title="Copy full AI log &amp; errors to clipboard">📋 Copy Log / Error</button>
+                      <button type="button" id="procClearLogBtn" class="pill-btn">Clear</button>
+                    </div>
+                  </div>
+                  <div id="procAiConsole" class="insp-desc" style="font-family:Consolas,monospace; font-size:11.5px; max-height:220px; line-height:1.5;">No AI transactions recorded yet. Click Test &amp; Models, Generate Plan, or AI Generate Dialogue.</div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </div>
@@ -966,5 +1163,6 @@
   <script src="crafter.js"></script>
   <script type="module" src="creature3d.js"></script>
   <script src="creature_tuner.js"></script>
+  <script src="procedural.js"></script>
 </body>
 </html>

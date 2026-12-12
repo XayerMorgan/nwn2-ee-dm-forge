@@ -63,6 +63,7 @@
       <button class="help-tab" data-pane="saves">Saved Games</button>
       <button class="help-tab" data-pane="crafter">Item Crafter</button>
       <button class="help-tab" data-pane="creatures">Creature Tuner</button>
+      <button class="help-tab" data-pane="procedural">Procedural &amp; Map Import</button>
     </div>
 
     <!-- LOCAL VAULT -->
@@ -176,16 +177,51 @@
         </ol>
       </article>
     </section>
+    <!-- PROCEDURAL & IMAGE IMPORT -->
+    <section id="pane-procedural" class="help-pane">
+      <article class="help-card">
+        <h2>Procedural Studio &amp; Image-to-Room-Graph Import Guide</h2>
+        <p>Upload any clean top-down dungeon or city schematic (<code>.png</code> / <code>.jpg</code>) and DM Forge detects up to <strong>12 distinct rooms</strong>, builds a connected NWN2 Room Graph, and overlays your image as a translucent guide on the 2D Map Maker.</p>
+        <h3>Optimal Image Specs for Best Scanning</h3>
+        <ul>
+          <li><strong>Best Aspect Ratio:</strong> <code>16:9</code> Landscape (e.g. <code>1280×720</code> or <code>1600×900</code>) or <code>4:3</code> (<code>1200×900</code>). Avoid tall <code>9:16</code> portrait images.</li>
+          <li><strong>Style &amp; Contrast:</strong> Flat 2D top-down architectural silhouette — <strong>solid white rooms on pure black</strong> (or solid black rooms on pure white) with clear wall gaps separating each room.</li>
+          <li><strong>Avoid:</strong> Text labels, gridlines, furniture clutter, parchment textures, or isometric 3D angles (those merge or break room blobs).</li>
+        </ul>
+      </article>
+
+      <article class="help-card" style="border-color: var(--border-gold);">
+        <h2>Ready-to-Copy Nano Banana / AI Image Prompts</h2>
+        <h3>1. Classic Multi-Room Dungeon (16:9 Landscape)</h3>
+        <div class="callout" id="promptDungeon" style="font-family:Consolas,monospace; font-size:12px;">Clean flat 2D top-down architectural dungeon floorplan schematic, 16:9 landscape aspect ratio. Pure solid pitch-black background (#000000) with 8 distinct, separate pure-white (#FFFFFF) geometric room shapes (rectangles, octagons, and one large circular boss chamber on the right) evenly spaced with wide black gaps between every room. Minimalist high-contrast vector silhouette style. Strictly NO corridors touching rooms, NO text, NO numbers, NO grid lines, NO furniture, NO shading, NO parchment texture, NO borders.</div>
+        <button class="pill-btn" style="margin-top:8px;" onclick="copyPrompt('promptDungeon', this)">📋 Copy Dungeon Prompt</button>
+
+        <h3>2. City / Settlement District Layout (16:9 Landscape)</h3>
+        <div class="callout" id="promptCity" style="font-family:Consolas,monospace; font-size:12px;">Clean flat 2D top-down fantasy town district schematic, 16:9 landscape aspect ratio. Pure solid pitch-black background (#000000) with 9 distinct, separate pure-white (#FFFFFF) building and plaza footprints (one large central square market plaza surrounded by smaller rectangular taverns, temple, barracks, and keep halls) with clear black street gaps separating every shape. High-contrast minimalist vector mask. Strictly NO text, NO labels, NO trees, NO grid, NO shading, NO decorative borders.</div>
+        <button class="pill-btn" style="margin-top:8px;" onclick="copyPrompt('promptCity', this)">📋 Copy City Prompt</button>
+
+        <h3>3. Multi-Wing Fortress / Boss Lair (4:3 Landscape)</h3>
+        <div class="callout" id="promptFortress" style="font-family:Consolas,monospace; font-size:12px;">Clean flat 2D top-down fantasy fortress layout mask, 4:3 aspect ratio. Pure solid white background (#FFFFFF) with 7 distinct, separate solid pitch-black (#000000) room shapes arranged symmetrically (gatehouse at bottom-left, flanking guard wings, central hall, hidden vault alcove, and grand boss throne chamber at top-right) with clean white space separating every room. Minimalist architectural silhouette. Strictly NO text, NO icons, NO grid lines, NO furniture, NO texture.</div>
+        <button class="pill-btn" style="margin-top:8px;" onclick="copyPrompt('promptFortress', this)">📋 Copy Fortress Prompt</button>
+      </article>
+    </section>
   </div>
 
   <script>
+    function copyPrompt(elId, btn) {
+      const txt = document.getElementById(elId).textContent.trim();
+      navigator.clipboard?.writeText(txt);
+      const orig = btn.textContent;
+      btn.textContent = "✓ Copied!";
+      setTimeout(() => (btn.textContent = orig), 1800);
+    }
     function activate(pane) {
       document.querySelectorAll(".help-tab").forEach((b) => b.classList.toggle("active", b.dataset.pane === pane));
       document.querySelectorAll(".help-pane").forEach((p) => p.classList.toggle("active", p.id === `pane-${pane}`));
     }
     document.querySelectorAll(".help-tab").forEach((btn) => btn.addEventListener("click", () => activate(btn.dataset.pane)));
     const h = (window.location.hash || "").replace("#", "");
-    if (["local", "dm", "server", "saves", "crafter", "creatures"].includes(h)) activate(h);
+    if (["local", "dm", "server", "saves", "crafter", "creatures", "procedural"].includes(h)) activate(h);
   </script>
 </body>
 </html>

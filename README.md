@@ -28,6 +28,10 @@ A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory T
   - Forge custom weapons, shields, armor, rings, and amulets from 27 NWN2 EE base types with mix-and-match **Blade / Hilt / Pommel** 3D `.mdb` parts, 3-channel RGB tints, **17 verified enchantment types** (Enhancement `+1..+10`, Elemental Damage, Visual Weapon Glows, Keen, Haste, Ability/AC/Save Bonuses, True Seeing, Spell Resistance, etc.), a reusable **My Forged Items** library (`custom_items/`), and one-click **⚔ Send to Active Hero's Backpack** — [Guide](docs/item-crafter.md).
 - **Module 3 — Creature Creator & NPC Tuner (`.utc` Forge + Live 3D Creature Preview):**
   - Search & clone any of **493 NWN2 EE Bestiary blueprints** (Base, MotB, SoZ) or edit existing module NPCs with one-click **Encounter / Boss Scaling** (Minion CR 1 → Epic Raid Boss CR 20), Faction, Conversation `.dlg`, Voice Preview, Model Scale, AI Scripts, and direct `.utc` export into `modules/<module>/` with ready-to-use NWScript spawn code — [Guide](docs/creature-tuner.md).
+- **Module 4 — AI Procedural Module Studio (LM Studio + 2D Map Maker + `.dlg` Compiler):**
+  - Connects to any OpenAI-compatible **LM Studio** server (defaults to LAN `192.168.4.152:1234/v1` + `Localhost` preset, with Deterministic Seeded fallback) to generate **Dungeons**, **Cities**, and **Single Rooms**.
+  - Interactive **2D Map Maker & Creation Palette** (`Select/Drag`, `+ Add Room`, `Connect Corridor`, `Secret Door`, `Delete Room`, `⊞ Auto-Tidy`, `🔒 Lock Rooms`, and **🖼 Image-to-Room-Graph Import** with copy-ready Nano Banana prompts — [Guide](docs/image-import-guide.md)).
+  - Materializes real NWN2:EE modules (`modules/<ModuleName>/`) complete with `.IFO`, `.ARE`, `.GIT` (`Placeable List` + loot chests, `Creature List`, `WaypointList`, `LightList`), forged `.UTC`/`.UTI`, AI-generated **`.DLG` binary conversation trees**, `proc_spawn.nss`, and `ai_profiles.json`.
 - **Safety-First Automatic Backups:**
   - Every save, respec, inventory edit, or delete automatically writes a timestamped backup to `backups/` with one-click **Restore** inside the app.
 
@@ -77,6 +81,10 @@ python build_exe.py
 - [Saved Games Guide](docs/saved-games.md)
 - [Item Crafter Studio Guide](docs/item-crafter.md)
 - [Creature Creator & NPC Tuner Guide](docs/creature-tuner.md)
+- [Procedural Studio & Image Import Guide (with Nano Banana Prompts)](docs/image-import-guide.md)
+
+## License
+MIT License — see [LICENSE](LICENSE).
 
 ## Privacy & Safety
 - **100% local execution** — no telemetry, no cloud uploads, no external API calls.

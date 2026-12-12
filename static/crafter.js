@@ -234,7 +234,7 @@ async function initItemCrafter() {
 }
 
 function bindCrafterEvents() {
-  // Module switching (Character Forge <-> Item Crafter <-> Creature Tuner)
+  // Module switching (Character Forge <-> Item Crafter <-> Creature Tuner <-> Procedural Studio)
   document.querySelectorAll(".suite-pill[data-module]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mod = btn.dataset.module;
@@ -242,9 +242,13 @@ function bindCrafterEvents() {
       cEl("characterForgeStage").classList.toggle("hidden", mod !== "character-forge");
       cEl("itemCrafterStage").classList.toggle("hidden", mod !== "item-crafter");
       cEl("creatureTunerStage").classList.toggle("hidden", mod !== "creature-tuner");
+      cEl("proceduralStudioStage").classList.toggle("hidden", mod !== "procedural-studio");
       if (mod === "item-crafter") initItemCrafter();
       if (mod === "creature-tuner" && typeof window.initCreatureTuner === "function") {
         window.initCreatureTuner();
+      }
+      if (mod === "procedural-studio" && typeof window.initProceduralStudio === "function") {
+        window.initProceduralStudio();
       }
     });
   });

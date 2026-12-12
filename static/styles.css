@@ -976,9 +976,20 @@ code {
   align-items: start;
 }
 
-[data-cr-tab].active {
+[data-cr-tab].active, [data-proc-mode].active, [data-map-tool].active {
   border-color: var(--gold-bright);
   background: rgba(217, 174, 95, 0.28);
+}
+
+.proc-lm-bar {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 1040px) {
+  .proc-lm-bar { grid-template-columns: 1fr; }
 }
 
 .pill-x {
