@@ -606,6 +606,96 @@ async function initProceduralStudio() {
   }
 }
 
+let _aiConnected = false;
+
+function updateAiCapabilityNotice() {
+  const box = pEl("procAiCapabilityNotice");
+  if (!box) return;
+  const useAi = Boolean(pEl("procUseAi")?.checked);
+  const model = pEl("procLmModel")?.value || "loaded model";
+  if (_aiConnected && useAi) {
+    box.classList.add("connected");
+    box.innerHTML = `<span><strong>✓ AI Connected (${escapeHtml(model)}):</strong> Full AI Story Writing, Story-to-Factions Parsing, AI Room Cast Prompting, and AI Dialogue Generation are active.</span>`;
+  } else if (!useAi) {
+    box.classList.remove("connected");
+    box.innerHTML = `<span><strong>⚙ Offline Deterministic Mode (No AI):</strong> Character Forge, Item Crafter, Creature Tuner, 2D Dungeon Map Painter, Progressive Dungeon Generator, Real Indoor Shells, Vendors &amp; Factions all work 100% offline. Enable <strong>Use AI</strong> + connect <strong>LM Studio</strong> (or any OpenAI-compatible API + Key) to unlock custom AI Story Writing &amp; Dialogue.</span>`;
+  } else {
+    box.classList.remove("connected");
+    box.innerHTML = `<span><strong>⚡ AI Backend Not Connected Yet:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require a running <strong>LM Studio</strong> server (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Use AI</strong> for 100% offline Deterministic Dungeon Generation.</span>`;
+  }
+}
+
+let _speechRec = null;
+let _activeMicBtn = null;
+
+function stopVoiceDictation() {
+  if (_speechRec) {
+    try { _speechRec.stop(); } catch (_) {}
+    _speechRec = null;
+  }
+  if (_activeMicBtn) {
+    _activeMicBtn.classList.remove("listening");
+    _activeMicBtn.textContent = _activeMicBtn.dataset.origLabel || "🎙 Talk";
+    _activeMicBtn = null;
+  }
+}
+
+function toggleVoiceDictation(btn) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showToast("Voice dictation is not supported in this browser/webview. Use Chrome, Edge, or Windows Win+H voice typing.", true);
+    return;
+  }
+  if (_activeMicBtn === btn) {
+    stopVoiceDictation();
+    return;
+  }
+  stopVoiceDictation();
+  const targetEl = pEl(btn.dataset.micTarget);
+  if (!targetEl) return;
+
+  btn.dataset.origLabel = btn.textContent;
+  btn.classList.add("listening");
+  btn.textContent = "● Listening...";
+  _activeMicBtn = btn;
+
+  const rec = new SpeechRec();
+  rec.lang = "en-US";
+  rec.interimResults = false;
+  rec.continuous = true;
+  _speechRec = rec;
+
+  rec.onresult = (event) => {
+    let added = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) {
+        added += event.results[i][0].transcript;
+      }
+    }
+    if (added.trim()) {
+      const cur = targetEl.value.trim();
+      targetEl.value = cur ? `${cur} ${added.trim()}` : added.trim();
+      targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+  rec.onerror = (e) => {
+    if (e.error !== "aborted" && e.error !== "no-speech") {
+      showToast(`Microphone error (${e.error}) — check Windows microphone permissions or press Win+H.`, true);
+    }
+    stopVoiceDictation();
+  };
+  rec.onend = () => {
+    if (_activeMicBtn === btn) stopVoiceDictation();
+  };
+  try {
+    rec.start();
+    showToast("🎙 Listening — speak your dungeon idea, then click the mic button again to stop!");
+  } catch (err) {
+    stopVoiceDictation();
+    showToast(`Could not start microphone: ${err.message}`, true);
+  }
+}
+
 async function testLmStudioConnection() {
   const url = pEl("procLmUrl").value.trim();
   const apiKey = pEl("procLmKey").value.trim() || "lm-studio";
@@ -615,6 +705,7 @@ async function testLmStudioConnection() {
   try {
     const res = await apiGet(`/api/procedural/test-lm?url=${encodeURIComponent(url)}&apiKey=${encodeURIComponent(apiKey)}`);
     if (res.ok) {
+      _aiConnected = true;
       badge.textContent = `Online (${res.models.length} models)`;
       badge.className = "tag-safe";
       const mSel = pEl("procLmModel");
@@ -625,15 +716,20 @@ async function testLmStudioConnection() {
         o.textContent = m;
         mSel.appendChild(o);
       }
+      updateAiCapabilityNotice();
       showToast(`Connected to LM Studio at ${url}!`);
     } else {
+      _aiConnected = false;
       badge.textContent = "Offline (Fallback Ready)";
       badge.className = "tag-warn";
+      updateAiCapabilityNotice();
       showToast(`LM Studio unreachable: ${res.error}. Deterministic fallback active.`, true);
     }
   } catch (err) {
+    _aiConnected = false;
     badge.textContent = "Offline (Fallback Ready)";
     badge.className = "tag-warn";
+    updateAiCapabilityNotice();
     logClientAiError("Test Connection", err);
     showToast(err.message, true);
   } finally {
@@ -1311,12 +1407,23 @@ function bindProceduralEvents() {
     }
   });
 
+  // Push-to-Talk microphone buttons (Web Speech API)
+  document.querySelectorAll(".mic-btn[data-mic-target]").forEach((btn) => {
+    btn.addEventListener("click", () => toggleVoiceDictation(btn));
+  });
+  pEl("procUseAi")?.addEventListener("change", updateAiCapabilityNotice);
+  pEl("procLmModel")?.addEventListener("change", updateAiCapabilityNotice);
+  updateAiCapabilityNotice();
+
   // Stage 01: AI Story Writer from 1-Sentence Seed
   pEl("procWriteStoryBtn")?.addEventListener("click", async () => {
     const seed = pEl("procStorySeed")?.value.trim() || "An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter.";
     const btn = pEl("procWriteStoryBtn");
     btn.disabled = true;
     const aiCfg = collectAiConfig();
+    if (aiCfg.useAi && !_aiConnected) {
+      showToast("Connect LM Studio first (click 'Test & Models' above), or uncheck 'Use AI' for an offline story template.", true);
+    }
     setAiProgress(1, 3, aiCfg.useAi ? `LM Studio (${aiCfg.model || "loaded model"}) writing dungeon story...` : "Writing offline story premise...", "working");
     try {
       const res = await apiPost("/api/procedural/write-story", {

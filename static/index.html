@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.0.2</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.1.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -937,6 +937,11 @@
                   </div>
                 </div>
 
+                <!-- AI Requirement & Offline Capability Guardrail -->
+                <div id="procAiCapabilityNotice" class="ai-guard-banner">
+                  <span><strong>⚡ AI Backend Notice:</strong> Custom AI Story Writing, AI Cast Prompting &amp; AI Dialogue require <strong>LM Studio</strong> (local/LAN open-weights LLM) or an <strong>OpenAI-compatible API URL + Key</strong>. Click <strong>Test &amp; Models</strong> to connect — or uncheck <strong>Use AI</strong> to use the 100% offline Deterministic Dungeon &amp; 2D Map Forge.</span>
+                </div>
+
                 <!-- Live Step Progress Bar -->
                 <div id="procAiProgressBanner" class="ai-progress-banner" role="status" aria-live="polite" style="margin:10px 0 0 0;">
                   <div class="ai-progress-top">
@@ -1026,11 +1031,15 @@
                       <label for="procStorySeed">One-Sentence Dungeon Seed / Idea</label>
                       <input type="text" id="procStorySeed" class="forge-input" placeholder="e.g. An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter..." />
                     </div>
+                    <button type="button" id="procMicSeedBtn" class="pill-btn mic-btn" data-mic-target="procStorySeed" title="Click or hold to dictate your dungeon seed with your microphone">🎙 Talk</button>
                     <button type="button" id="procWriteStoryBtn" class="btn-gold" style="padding:10px 18px; white-space:nowrap;">✦ Write Story with AI</button>
                   </div>
 
                   <div class="field-row">
-                    <label for="procHooks">Dungeon Storyline (AI-Generated or Pasted)</label>
+                    <label for="procHooks" style="display:flex; justify-content:space-between; align-items:center;">
+                      <span>Dungeon Storyline (AI-Generated, Dictated, or Pasted)</span>
+                      <button type="button" id="procMicStoryBtn" class="pill-btn mic-btn" data-mic-target="procHooks" title="Dictate directly into your storyline">🎙 Push-to-Talk</button>
+                    </label>
                     <textarea id="procHooks" rows="7" class="forge-input" placeholder="Paste your storyline here (like The Order of the Ashen Ledger) or click 'Write Story with AI' above..."></textarea>
                   </div>
 
@@ -1283,6 +1292,7 @@
                         </div>
                         <div style="display:flex; gap:5px; margin-bottom:6px;">
                           <input type="text" id="procPopulatePrompt" class="forge-input" aria-label="AI populate cast prompt" placeholder="AI prompt: add 2 cultists or a vendor..." style="flex:1;" />
+                          <button type="button" id="procMicCastBtn" class="pill-btn mic-btn" data-mic-target="procPopulatePrompt" title="Dictate cast prompt">🎙</button>
                           <button type="button" id="procPopulateCastBtn" class="pill-btn" style="border-color:var(--gold);">✦ AI Add</button>
                         </div>
                         <div id="procRoomCastList" class="insp-props" style="margin-bottom:5px;"></div>

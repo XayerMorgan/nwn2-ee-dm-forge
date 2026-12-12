@@ -2107,6 +2107,31 @@ code {
   .lcars-3col, .lcars-2col { grid-template-columns: 1fr; }
 }
 
+/* AI Guardrail Notice & Push-to-Talk Mic Indicator */
+.ai-guard-banner {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(230, 184, 92, 0.38);
+  background: rgba(230, 184, 92, 0.09);
+  color: var(--text-main);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ai-guard-banner.connected {
+  border-color: rgba(69, 179, 173, 0.45);
+  background: rgba(69, 179, 173, 0.1);
+  color: #b2f5ea;
+}
+
+.mic-btn.listening {
+  border-color: var(--crimson-bright) !important;
+  background: rgba(230, 85, 94, 0.25) !important;
+  color: #ffb3b8 !important;
+  box-shadow: 0 0 12px rgba(230, 85, 94, 0.45);
+}
+
 @media (max-width: 960px) {
   html, body { overflow: auto; height: auto; }
   .app-shell { height: auto; min-height: 100vh; }
