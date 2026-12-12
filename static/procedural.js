@@ -1180,8 +1180,9 @@ async function loadProceduralModulesList() {
         try {
           const res = await apiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(m.folder)}`);
           applyPlanToFullStudioUi(res.plan, m.folder);
-          setAiProgress(5, 5, `Loaded "${m.folder}" (${res.plan.rooms?.length || 0} areas) into Spatial Grid & Reality Blueprint.`, "done");
-          showToast(`Loaded "${m.folder}" into the 2D Spatial Editor!`);
+          setAiProgress(5, 5, `Loaded "${m.folder}" (${res.plan.rooms?.length || 0} areas) into Stage 03 2D Map Editor.`, "done");
+          goToLcarsStage(3);
+          showToast(`Loaded "${m.folder}" into Stage 03 2D Map Editor!`);
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1216,7 +1217,116 @@ async function loadProceduralModulesList() {
   }
 }
 
+function goToLcarsStage(stageNum) {
+  const n = Number(stageNum) || 1;
+  document.querySelectorAll(".lcars-stage").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === `lcarsStage${n}`);
+  });
+  document.querySelectorAll(".lcars-step-pill[data-lcars-stage]").forEach((pill) => {
+    const sn = Number(pill.dataset.lcarsStage);
+    pill.classList.toggle("active", sn === n);
+    pill.classList.toggle("done", sn < n);
+  });
+  if (n === 3) {
+    setTimeout(() => drawProcMap(), 40);
+  }
+}
+
+async function runStoryExtraction(advanceToStage2 = false) {
+  const story = pEl("procHooks")?.value.trim() || "";
+  if (!story) {
+    if (advanceToStage2) {
+      goToLcarsStage(2);
+    } else {
+      showToast("Write or paste your dungeon storyline in Stage 01 first!", true);
+    }
+    return;
+  }
+  const btn = pEl("procExtractStoryBtn");
+  if (btn) btn.disabled = true;
+  setAiProgress(1, 3, "Parsing storyline for Title, Factions & Key NPCs...", "working");
+  try {
+    const res = await apiPost("/api/procedural/extract-story", {
+      story,
+      aiConfig: collectAiConfig(),
+    });
+    if (res.moduleTitle) {
+      if (!pEl("procTheme").value.trim()) pEl("procTheme").value = res.moduleTitle;
+      pEl("procModuleFolder").value = res.moduleTitle;
+    }
+    if (res.factions) {
+      applyFactionsToUi(res.factions);
+      if (res.factions.evilFactionName) pEl("procFaction").value = res.factions.evilFactionName;
+      if (procState.plan) procState.plan.factions = res.factions;
+    }
+    const npcBox = pEl("lcarsParsedNpcsBox");
+    if (npcBox) {
+      const npcs = res.keyNpcs || [];
+      npcBox.innerHTML = npcs.length
+        ? npcs.map((n) => `<span class="prop-pill">💬 ${escapeHtml(n.name)} <em style="opacity:0.75;">(${escapeHtml(n.role || "NPC")})</em></span>`).join("")
+        : `<span style="font-size:12px; color:var(--text-dim);">No named NPCs detected — Dungeon NPCs count will auto-populate cast.</span>`;
+    }
+    if (res.keyNpcs && res.keyNpcs.length && procState.plan?.rooms?.length) {
+      const r0 = procState.plan.rooms[0];
+      r0.npcs = Array.isArray(r0.npcs) ? r0.npcs : [];
+      for (const kn of res.keyNpcs) {
+        if (!r0.npcs.some((x) => x.name === kn.name)) r0.npcs.push(kn);
+      }
+      if (!r0.npc && r0.npcs.length) r0.npc = r0.npcs[0];
+      renderSelectedRoomInspector();
+      syncPlanJsonView();
+    }
+    await refreshAiConsole();
+    setAiProgress(3, 3, `Parsed "${res.moduleTitle || "Dungeon"}" • Factions: ${res.factions?.goodFactionName} / ${res.factions?.guildFactionName} / ${res.factions?.evilFactionName}`, "done");
+    if (advanceToStage2) goToLcarsStage(2);
+  } catch (err) {
+    logClientAiError("Extract Story", err);
+    setAiProgress(1, 3, `Error: ${err.message}`, "error");
+    showToast(err.message, true);
+    if (advanceToStage2) goToLcarsStage(2);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function bindProceduralEvents() {
+  // 4-Stage Fantasy LCARS Stepper Rail & Next/Back buttons
+  document.querySelectorAll(".lcars-step-pill[data-lcars-stage]").forEach((pill) => {
+    pill.addEventListener("click", () => goToLcarsStage(pill.dataset.lcarsStage));
+  });
+  document.querySelectorAll("[data-lcars-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => goToLcarsStage(btn.dataset.lcarsGoto));
+  });
+
+  // Stage 01: AI Story Writer from 1-Sentence Seed
+  pEl("procWriteStoryBtn")?.addEventListener("click", async () => {
+    const seed = pEl("procStorySeed")?.value.trim() || "An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter.";
+    const btn = pEl("procWriteStoryBtn");
+    btn.disabled = true;
+    const aiCfg = collectAiConfig();
+    setAiProgress(1, 3, aiCfg.useAi ? `LM Studio (${aiCfg.model || "loaded model"}) writing dungeon story...` : "Writing offline story premise...", "working");
+    try {
+      const res = await apiPost("/api/procedural/write-story", {
+        seed,
+        theme: pEl("procTheme")?.value.trim() || "",
+        aiConfig: aiCfg,
+      });
+      pEl("procHooks").value = res.story || "";
+      await refreshAiConsole();
+      setAiProgress(3, 3, `Story Genesis ready (${res.source === "lm_studio" ? "LM Studio" : "Offline Template"})! Click NEXT to parse factions & NPCs.`, "done");
+      showToast("Dungeon storyline generated! Review or edit, then click Next.");
+    } catch (err) {
+      logClientAiError("Write Story", err);
+      setAiProgress(1, 3, `Error: ${err.message}`, "error");
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Stage 01 -> Stage 02: Auto-Parse Story & Advance
+  pEl("lcarsNextTo2Btn")?.addEventListener("click", () => runStoryExtraction(true));
+
   pEl("procRefreshModsBtn")?.addEventListener("click", loadProceduralModulesList);
   pEl("procPresetLan")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://192.168.4.152:1234/v1"; });
   pEl("procPresetLocal")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://127.0.0.1:1234/v1"; });
@@ -1285,51 +1395,8 @@ function bindProceduralEvents() {
     drawProcMap();
   });
 
-  // Story-to-Factions & Key NPCs Extractor
-  pEl("procExtractStoryBtn")?.addEventListener("click", async () => {
-    const story = pEl("procHooks").value.trim();
-    if (!story) {
-      showToast("Paste your campaign/dungeon storyline into Story Hooks first!", true);
-      return;
-    }
-    const btn = pEl("procExtractStoryBtn");
-    btn.disabled = true;
-    setAiProgress(1, 3, "Extracting factions, deities & key NPCs from storyline...", "working");
-    try {
-      const res = await apiPost("/api/procedural/extract-story", {
-        story,
-        aiConfig: collectAiConfig(),
-      });
-      if (res.moduleTitle && !pEl("procTheme").value.trim()) {
-        pEl("procTheme").value = res.moduleTitle;
-        pEl("procModuleFolder").value = res.moduleTitle;
-      }
-      if (res.factions) {
-        applyFactionsToUi(res.factions);
-        if (res.factions.evilFactionName) pEl("procFaction").value = res.factions.evilFactionName;
-        if (procState.plan) procState.plan.factions = res.factions;
-      }
-      if (res.keyNpcs && res.keyNpcs.length && procState.plan?.rooms?.length) {
-        const r0 = procState.plan.rooms[0];
-        r0.npcs = Array.isArray(r0.npcs) ? r0.npcs : [];
-        for (const kn of res.keyNpcs) {
-          if (!r0.npcs.some((x) => x.name === kn.name)) r0.npcs.push(kn);
-        }
-        if (!r0.npc && r0.npcs.length) r0.npc = r0.npcs[0];
-        renderSelectedRoomInspector();
-        syncPlanJsonView();
-      }
-      await refreshAiConsole();
-      setAiProgress(3, 3, `Extracted Factions (${res.factions?.goodFactionName} / ${res.factions?.guildFactionName} / ${res.factions?.evilFactionName}) & ${(res.keyNpcs || []).length} key NPC(s)!`, "done");
-      showToast(`Extracted factions & ${(res.keyNpcs || []).length} key NPC(s) from storyline!`);
-    } catch (err) {
-      logClientAiError("Extract Story", err);
-      setAiProgress(1, 3, `Error: ${err.message}`, "error");
-      showToast(err.message, true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
+  // Story-to-Factions & Key NPCs Re-Parse button in Stage 02
+  pEl("procExtractStoryBtn")?.addEventListener("click", () => runStoryExtraction(false));
 
   // Quick-Gen Progressive Dungeon Wizard
   const updateWizReadiness = () => {
@@ -1375,8 +1442,9 @@ function bindProceduralEvents() {
       setAiProgress(4, 5, "Mapping progressive chambers onto 2D Dungeon Grid...", "working");
       applyPlanToFullStudioUi(res.plan);
       await refreshAiConsole();
-      setAiProgress(5, 5, `Quick-Gen Ready: "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} progressive chambers → Raid Boss)!`, "done");
-      showToast(`Generated "${res.plan.moduleName}"! Inspect the 2D Dungeon Grid & Reality Blueprint, then click Export.`);
+      setAiProgress(5, 5, `Dungeon Ready: "${res.plan.moduleName}" (${res.plan.rooms?.length || 0} progressive chambers → Raid Boss)!`, "done");
+      goToLcarsStage(3);
+      showToast(`Generated "${res.plan.moduleName}"! Review your 2D Dungeon Map, then click Next to Export.`);
     } catch (err) {
       clearTimeout(t2);
       logClientAiError("Quick-Gen Dungeon", err);

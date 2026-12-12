@@ -80,6 +80,7 @@ from procedural_studio import (
     extract_story_factions_and_npcs,
     generate_plan_with_lm_studio,
     generate_progressive_dungeon_plan,
+    generate_story_from_seed,
     get_ai_transactions,
     list_nwn2_modules,
     load_module_procedural_plan,
@@ -150,7 +151,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "1.9.0"
+APP_VERSION = "2.0.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -1330,6 +1331,13 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 ai_cfg = body.get("aiConfig", {})
                 plan = generate_progressive_dungeon_plan(params, ai_cfg=ai_cfg)
                 self.send_json({"ok": True, "plan": plan})
+                return
+
+            if route == "/api/procedural/write-story":
+                seed_sentence = str(body.get("seed", ""))
+                theme = str(body.get("theme", ""))
+                ai_cfg = body.get("aiConfig", {})
+                self.send_json(generate_story_from_seed(seed_sentence, theme, ai_cfg))
                 return
 
             if route == "/api/creatures/save":

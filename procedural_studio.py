@@ -2002,3 +2002,46 @@ def generate_progressive_dungeon_plan(
 
     plan["aiNote"] = f"Progressive Dungeon ({curve.replace('_', ' ').title()}) • {gear_readiness['summary']}"
     return plan
+
+
+def generate_story_from_seed(
+    seed_sentence: str,
+    theme: str,
+    ai_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Expand a 1-sentence dungeon seed into a rich Forgotten Realms dungeon backstory via LM Studio."""
+    seed = str(seed_sentence or theme or "A forgotten crypt beneath Neverwinter hides a stolen infernal relic.").strip()
+    prompt = (
+        f"Write a vivid, evocative 3-paragraph Neverwinter Nights 2 (Forgotten Realms) dungeon adventure premise based on this seed:\n"
+        f"Seed: {seed}\n\n"
+        "Include:\n"
+        "- A markdown heading on line 1: ### The Premise: <2-6 word Title Case Adventure Title>\n"
+        "- At least 2 distinct named factions (e.g., an allied guard/order and a rival cult/antagonist)\n"
+        "- At least 2 named NPCs with titles (e.g., Captain/Lady/Master/Grand ...)\n"
+        "- A clear dungeon objective and final Raid Boss threat.\n"
+        "Keep it crisp (~200 words), atmospheric, and ready to play with friends."
+    )
+    if ai_cfg.get("useAi", True):
+        text, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You are a master Forgotten Realms Dungeon Master writing crisp, atmospheric adventure hooks.",
+            user_prompt=prompt,
+            temperature=float(ai_cfg.get("temperature", 0.75)),
+            max_tokens=min(1200, int(ai_cfg.get("maxTokens", 1200))),
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            action_label="Write Story Genesis",
+        )
+        if text and not err:
+            return {"ok": True, "source": "lm_studio", "story": text.strip()}
+
+    # Clean offline fallback if LM Studio is disabled/unreachable
+    clean_t = _clean_english_module_folder(theme or seed[:36])
+    fallback_story = (
+        f"### The Premise: {clean_t}\n\n"
+        f"{seed}\n\n"
+        f"Captain Aldric of the Neverwinter Guard has sealed the outer catacombs after scouts from the Cult of the Obsidian Seal breached the ancient wards. "
+        f"Scholar Lady Lyra warns that if the cult's Grand Archon completes the ritual in the deepest vault, a planar rift will tear open beneath the city.\n\n"
+        f"Gather your party, fight through the outer skirmishers and elite wardens, claim the hidden vault relics, and confront the Raid Overlord before the final seal shatters."
+    )
+    return {"ok": True, "source": "fallback", "story": fallback_story}

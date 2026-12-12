@@ -1840,6 +1840,273 @@ code {
   flex-wrap: wrap;
 }
 
+/* =====================================================================
+   FANTASY MEETS LCARS — Procedural Dungeon Forge (v2.0.0)
+   Curved obsidian & burnished gold Okudagram frames + color-coded bands
+   ===================================================================== */
+:root {
+  --lcars-gold: #e6b85c;
+  --lcars-ember: #d46b45;
+  --lcars-teal: #45b3ad;
+  --lcars-amethyst: #9b74d4;
+}
+
+.lcars-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+/* Top Unified AI Command Deck (LM Studio + Live Progress + Collapsible Log) */
+.lcars-ai-deck {
+  border-left: 12px solid var(--lcars-teal);
+  border-top: 2px solid var(--lcars-teal);
+  border-right: 1px solid rgba(69, 179, 173, 0.25);
+  border-bottom: 1px solid rgba(69, 179, 173, 0.25);
+  border-radius: 22px 12px 12px 22px;
+  background: linear-gradient(135deg, rgba(19, 24, 32, 0.96), rgba(24, 20, 34, 0.96));
+  padding: 14px 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.lcars-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.lcars-deck-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lcars-teal);
+}
+
+.lcars-log-drawer {
+  margin-top: 10px;
+  border-top: 1px solid rgba(69, 179, 173, 0.22);
+  padding-top: 8px;
+}
+
+.lcars-log-drawer > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lcars-teal);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+
+.lcars-log-drawer > summary::-webkit-details-marker { display: none; }
+
+/* 4-Stage Sweeping LCARS Stepper Rail */
+.lcars-rail {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.lcars-step-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 999px 14px 14px 999px;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(135deg, #1b1726, #14111c);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.lcars-step-pill:hover {
+  border-color: var(--lcars-gold);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.lcars-step-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  background: rgba(230, 184, 92, 0.14);
+  color: var(--lcars-gold);
+  border: 1px solid rgba(230, 184, 92, 0.35);
+}
+
+.lcars-step-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lcars-step-kicker {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.lcars-step-label {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lcars-step-pill.active {
+  border-color: var(--lcars-gold);
+  background: linear-gradient(135deg, rgba(230, 184, 92, 0.22), rgba(30, 23, 38, 0.96));
+  box-shadow: 0 0 22px rgba(230, 184, 92, 0.22);
+}
+
+.lcars-step-pill.active .lcars-step-num {
+  background: var(--lcars-gold);
+  color: #14100a;
+  border-color: var(--gold-bright);
+}
+
+.lcars-step-pill.done .lcars-step-num {
+  background: var(--lcars-teal);
+  color: #0b1615;
+  border-color: var(--lcars-teal);
+}
+
+/* Color-Coded LCARS Stage Panels */
+.lcars-stage {
+  display: none;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lcars-stage.active {
+  display: flex;
+}
+
+.lcars-panel {
+  border-left: 12px solid var(--lcars-gold);
+  border-top: 2px solid var(--lcars-gold);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 22px 12px 12px 22px;
+  background: linear-gradient(180deg, rgba(28, 24, 38, 0.96), rgba(18, 15, 25, 0.96));
+  padding: 20px 24px;
+}
+
+.lcars-panel.accent-ember { border-left-color: var(--lcars-ember); border-top-color: var(--lcars-ember); }
+.lcars-panel.accent-amethyst { border-left-color: var(--lcars-amethyst); border-top-color: var(--lcars-amethyst); }
+.lcars-panel.accent-teal { border-left-color: var(--lcars-teal); border-top-color: var(--lcars-teal); }
+
+.lcars-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.lcars-panel-head h3 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+
+.lcars-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.lcars-2col {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+}
+
+.lcars-subcard {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(13, 11, 19, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lcars-subcard h4 {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  color: var(--lcars-gold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lcars-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lcars-cta-btn {
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-bright);
+  background: linear-gradient(135deg, #e6b85c, #a87524);
+  color: #14100a;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(230, 184, 92, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lcars-cta-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.lcars-cta-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+@media (max-width: 960px) {
+  .lcars-rail { grid-template-columns: repeat(2, 1fr); }
+  .lcars-3col, .lcars-2col { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 960px) {
   html, body { overflow: auto; height: auto; }
   .app-shell { height: auto; min-height: 100vh; }
