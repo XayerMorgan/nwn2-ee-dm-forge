@@ -1476,8 +1476,11 @@ function renderDramatisPersonae() {
         <option value="on_click" ${npc.triggerMode !== "area_trigger" ? "selected" : ""}>Talk on Click</option>
         <option value="area_trigger" ${npc.triggerMode === "area_trigger" ? "selected" : ""}>Area Trigger</option>
       </select>
-      <input type="text" class="forge-input cast-greeting" value="${escapeHtml(npc.greeting || "")}" placeholder="Opening dialogue line (or click Generate Dialogues)..." aria-label="Opening Greeting" />
-      <button type="button" class="pill-btn cast-del" style="border-color:var(--crimson-bright); color:#ffb3b8;" title="Remove NPC">✕</button>
+      <input type="text" class="forge-input cast-greeting" value="${escapeHtml(npc.greeting || "")}" placeholder="Opening dialogue line (or click 🎲 to generate)..." aria-label="Opening Greeting" />
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button type="button" class="pill-btn cast-gen-dlg" style="border-color:var(--gold); color:var(--gold-bright);" title="Generate / Re-roll unique dialogue for this NPC">🎲</button>
+        <button type="button" class="pill-btn cast-del" style="border-color:var(--crimson-bright); color:#ffb3b8;" title="Remove NPC">✕</button>
+      </div>
     `;
     row.querySelector(".cast-name").addEventListener("input", (e) => { npc.name = e.target.value; });
     row.querySelector(".cast-role").addEventListener("change", (e) => { npc.role = e.target.value; });
@@ -1486,6 +1489,37 @@ function renderDramatisPersonae() {
     row.querySelector(".cast-greeting").addEventListener("input", (e) => {
       npc.greeting = e.target.value;
       if (npc.dialogue) npc.dialogue.greeting = e.target.value;
+    });
+    row.querySelector(".cast-gen-dlg").addEventListener("click", async (e) => {
+      const gbtn = e.currentTarget;
+      gbtn.disabled = true;
+      gbtn.textContent = "…";
+      setAiProgress(1, 2, `Rolling unique dialogue for ${npc.name || "NPC"}...`, "working");
+      try {
+        const res = await apiPost("/api/procedural/generate-cast-dialogues", {
+          story: pEl("procHooks")?.value.trim() || "",
+          cast: [{ ...npc, variationNonce: Math.floor(Math.random() * 999999) }],
+          villainName: pEl("wizVillainName")?.value.trim() || "",
+          goodFactionName: pEl("procFacGoodName")?.value.trim() || "Neverwinter Guard",
+          evilFactionName: pEl("procFacEvilName")?.value.trim() || "Cult of the Dragon",
+          aiConfig: collectAiConfig(),
+        });
+        if (res.ok && Array.isArray(res.cast) && res.cast[0]) {
+          npc.greeting = res.cast[0].greeting || npc.greeting;
+          npc.dialogue = res.cast[0].dialogue || npc.dialogue;
+          renderDramatisPersonae();
+          setAiProgress(2, 2, `Generated unique dialogue for ${npc.name} (${res.source === "lm_studio" ? "LM Studio" : "Offline"})!`, "done");
+          showToast(`🎲 Generated unique dialogue for ${npc.name}!`);
+        }
+      } catch (err) {
+        logClientAiError(`Generate Dialogue (${npc.name})`, err);
+        setAiProgress(1, 2, `Error: ${err.message}`, "error");
+        showToast(err.message, true);
+      } finally {
+        gbtn.disabled = false;
+        gbtn.textContent = "🎲";
+        refreshAiConsole();
+      }
     });
     row.querySelector(".cast-del").addEventListener("click", () => {
       procState.dramatisPersonae.splice(idx, 1);

@@ -2382,27 +2382,43 @@ def generate_cast_dialogues(
                         updated[idx]["dialogue"] = {"greeting": greet, "choices": clean_choices}
             return {"ok": True, "cast": updated, "source": "lm_studio"}
 
-    # Clean offline story-grounded fallback
+    # Clean offline story-grounded fallback (randomized across variants so clicking 🎲 rolls fresh lines!)
     vname = villain_name or f"the leader of {evil_faction}"
+    var_rng = random.SystemRandom()
     for c in updated:
         role = str(c.get("role", "quest_giver")).lower()
         if "captive" in role or "rescue" in role:
-            g = f"By the gods — you came to rescue me! {vname} and {evil_faction} locked me in this chamber while preparing their rite in the final hall!"
+            g = var_rng.choice([
+                f"By the gods — you came to rescue me! {vname} and {evil_faction} locked me in this chamber while preparing their rite in the final hall!",
+                f"You actually broke through {evil_faction}'s guards! {vname} swore nobody would reach this cell alive — thank you for freeing me!",
+                f"Hold — I'm a prisoner here! {vname} dragged me down here as leverage. Free me and stop them before the final seal breaks!",
+            ])
             ch = [
                 {"player": "You're safe now — head back to the entrance.", "npc": f"Thank you! Watch yourself in the final chamber — {vname} is waiting."},
                 {"player": "What awaits in the boss chamber?", "npc": f"{vname} guards the stolen relic beyond the vault doors."},
             ]
         elif "scout" in role or "informant" in role or "patron" in role:
-            g = f"Hold your blade — I'm with {good_faction}! {evil_faction} ambushed us here and dragged their prize deeper toward the vault."
+            g = var_rng.choice([
+                f"Hold your blade — I'm with {good_faction}! {evil_faction} ambushed us here and dragged their prize deeper toward the vault.",
+                f"Keep your voice down! I've been tracking {evil_faction} through these halls — their elite wardens are massing just ahead.",
+                f"Thank the gods, a friendly face! My patrol fell to {evil_faction}, and I heard {vname} barking orders from the inner sanctum.",
+            ])
             ch = [
                 {"player": "What's ahead?", "npc": f"Watch for traps and elite {evil_faction} guards. Search the strongboxes for supplies before you face {vname}."},
                 {"player": "Stay hidden until we clear the dungeon.", "npc": "I will — strike true!"},
             ]
         elif "vendor" in role:
-            g = f"Keep your voice low, adventurer! I slipped past {evil_faction} with fresh potions and steel if you need resupply."
+            g = var_rng.choice([
+                f"Keep your voice low, adventurer! I slipped past {evil_faction} with fresh potions and steel if you need resupply.",
+                f"Coin still spends even in the shadow of {vname}! Need healing draughts or sharpened blades before the next chamber?",
+            ])
             ch = [{"player": "Show me your wares.", "npc": "Take what you need to survive the deeper halls."}]
         else:
-            g = f"Thank the gods you arrived. {vname} and {evil_faction} have overrun these halls — fight through their ranks and end their scheme."
+            g = var_rng.choice([
+                f"Thank the gods you arrived. {vname} and {evil_faction} have overrun these halls — fight through their ranks and end their scheme.",
+                f"Steel yourself, adventurer. {good_faction} sent us to reclaim these depths from {evil_faction}, and {vname} waits at the very end.",
+                f"Every chamber ahead crawls with {evil_faction}. Follow our scouts' trail, search the strongboxes, and bring down {vname}.",
+            ])
             ch = [
                 {"player": "What should I expect inside?", "npc": f"Our scouts are scattered ahead, and {vname} waits in the deepest chamber."},
                 {"player": "I'm ready.", "npc": "May fortune favor your blade."},
