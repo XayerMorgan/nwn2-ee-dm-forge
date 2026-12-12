@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.10.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.10.1</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -34,19 +34,26 @@
             <img id="activeModuleIcon" src="assets/nav_character_forge.jpg" alt="" width="24" height="24" />
             <span id="activeModuleLabel">Character Forge</span>
           </div>
-          <button type="button" id="headerMusicToggleBtn" class="header-util-btn" title="Toggle Dark-Fantasy Citadel Background Music">🎵 Music</button>
-          <div class="header-audio-cluster" title="Master Audio Volume & Instant No-Sound Mute">
-            <button type="button" id="headerAudioToggleBtn" class="header-util-btn" title="Toggle All Sound (No Sound / Audio On)">🔊 Sound</button>
-            <input type="range" id="headerMasterVol" min="0" max="100" value="78" aria-label="Master Audio Volume" style="width:68px; accent-color:var(--gold-bright); cursor:pointer;" />
+          <div class="forge-audio-dock" role="group" aria-label="Audio & Help Controls">
+            <button type="button" id="headerVoiceToggleBtn" class="dock-toggle-btn active" aria-pressed="true" title="Toggle Professor Charlie DM Voiceover On/Off">
+              <span class="dock-ico" aria-hidden="true">🔊</span><span>Voice</span>
+            </button>
+            <button type="button" id="headerMusicToggleBtn" class="dock-toggle-btn" aria-pressed="false" title="Toggle Dark-Fantasy Citadel Music On/Off">
+              <span class="dock-ico" aria-hidden="true">🎵</span><span>Music</span>
+            </button>
+            <button type="button" id="headerSfxToggleBtn" class="dock-toggle-btn active" aria-pressed="true" title="Toggle UI Sound Effects On/Off">
+              <span class="dock-ico" aria-hidden="true">🔔</span><span>SFX</span>
+            </button>
+            <div class="dock-vol-wrap" title="Master Audio Volume & Instant Mute">
+              <button type="button" id="headerAudioToggleBtn" class="dock-icon-btn" aria-pressed="false" title="Mute / Unmute All Audio">🔊</button>
+              <input type="range" id="headerMasterVol" min="0" max="100" value="78" aria-label="Master Audio Volume" class="dock-vol-slider" />
+            </div>
+            <button type="button" id="openHelpHeaderBtn" class="dock-icon-btn" aria-label="Mode Help (opens in new window)" title="Open Mode Help & Field Guide">?</button>
           </div>
           <button type="button" id="headerSettingsBtn" class="header-util-btn" data-module="settings" title="AI Backend (LM Studio) & Microphone Settings">
             <img src="assets/nav_settings.jpg" alt="" class="util-mini-icon" width="22" height="22" />
             <span>AI &amp; Mic Settings</span>
             <span id="headerAiDot" class="status-dot offline" title="LM Studio status"></span>
-          </button>
-          <button type="button" id="openHelpHeaderBtn" class="header-util-btn" aria-label="Mode Help (opens in new window)" title="Open Mode Help & Field Guide">
-            <img src="assets/nav_mode_help.jpg" alt="" class="util-mini-icon" width="22" height="22" />
-            <span>Help ↗</span>
           </button>
         </nav>
       </div>

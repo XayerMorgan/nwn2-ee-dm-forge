@@ -57,15 +57,29 @@
   }
 
   function syncAudioUi() {
-    const muteBtn = document.getElementById("headerAudioToggleBtn");
-    if (muteBtn) {
-      muteBtn.textContent = prefs.muted ? "🔇 No Sound" : "🔊 Sound";
-      muteBtn.classList.toggle("active-audio", !prefs.muted);
+    const voiceBtn = document.getElementById("headerVoiceToggleBtn");
+    if (voiceBtn) {
+      const on = prefs.voiceEnabled && !prefs.muted;
+      voiceBtn.classList.toggle("active", on);
+      voiceBtn.setAttribute("aria-pressed", String(on));
     }
     const musicBtn = document.getElementById("headerMusicToggleBtn");
     if (musicBtn) {
-      musicBtn.textContent = prefs.musicEnabled && !prefs.muted ? "🎵 Music: On" : "🎵 Music";
-      musicBtn.classList.toggle("active-audio", prefs.musicEnabled && !prefs.muted);
+      const on = prefs.musicEnabled && !prefs.muted;
+      musicBtn.classList.toggle("active", on);
+      musicBtn.setAttribute("aria-pressed", String(on));
+    }
+    const sfxBtn = document.getElementById("headerSfxToggleBtn");
+    if (sfxBtn) {
+      const on = prefs.sfxEnabled && !prefs.muted;
+      sfxBtn.classList.toggle("active", on);
+      sfxBtn.setAttribute("aria-pressed", String(on));
+    }
+    const muteBtn = document.getElementById("headerAudioToggleBtn");
+    if (muteBtn) {
+      muteBtn.textContent = prefs.muted ? "🔇" : "🔊";
+      muteBtn.classList.toggle("muted", prefs.muted);
+      muteBtn.setAttribute("aria-pressed", String(prefs.muted));
     }
     const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
     setChk("audioVoiceToggle", prefs.voiceEnabled);
@@ -126,15 +140,36 @@
   function bindAudioUi() {
     syncAudioUi();
 
-    document.getElementById("headerAudioToggleBtn")?.addEventListener("click", () => {
-      setPref("muted", !prefs.muted);
-      if (!prefs.muted) playSfx("click");
+    document.getElementById("headerVoiceToggleBtn")?.addEventListener("click", () => {
+      if (prefs.muted) prefs.muted = false;
+      const next = !prefs.voiceEnabled;
+      if (!next && activeVoice) {
+        try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
+      }
+      setPref("voiceEnabled", next);
+      playSfx("click");
     });
 
     document.getElementById("headerMusicToggleBtn")?.addEventListener("click", () => {
       if (prefs.muted) prefs.muted = false;
       setPref("musicEnabled", !prefs.musicEnabled);
       playSfx("click");
+    });
+
+    document.getElementById("headerSfxToggleBtn")?.addEventListener("click", () => {
+      if (prefs.muted) prefs.muted = false;
+      const next = !prefs.sfxEnabled;
+      setPref("sfxEnabled", next);
+      if (next) playSfx("click");
+    });
+
+    document.getElementById("headerAudioToggleBtn")?.addEventListener("click", () => {
+      const nextMuted = !prefs.muted;
+      if (nextMuted && activeVoice) {
+        try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
+      }
+      setPref("muted", nextMuted);
+      if (!nextMuted) playSfx("click");
     });
 
     document.getElementById("audioVoiceToggle")?.addEventListener("change", (e) => setPref("voiceEnabled", e.target.checked));
