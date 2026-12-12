@@ -403,7 +403,7 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
     """Deterministic seeded procedural room-graph generator (also serves as LM Studio fallback)."""
     mode = str(params.get("mode", "dungeon"))
     theme = str(params.get("theme", "Ruined Dwarven Fortress")).strip() or "Ruined Dwarven Fortress"
-    room_count = max(1, min(18, int(params.get("roomCount", 7))))
+    room_count = max(1, min(20, int(params.get("roomCount", 7))))
     levels = max(1, min(3, int(params.get("levels", 1))))
     difficulty = max(1, min(20, int(params.get("difficulty", 5))))
     faction = str(params.get("faction", "Ironfang Raiders")).strip() or "Ironfang Raiders"
@@ -988,7 +988,21 @@ def export_procedural_nwn2_module(
                 area_wps.append(wp)
 
             # Wire the interior shell's REAL existing doors to our connected neighbors!
-            neighbors = adj.get(rid, [])
+            # Deduplicate neighbors so two doors NEVER link to the same room!
+            seen_nb: set = set()
+            neighbors: List[Tuple[str, str]] = []
+            for nb_id, etype in adj.get(rid, []):
+                if nb_id != rid and nb_id not in seen_nb and nb_id in room_by_id:
+                    seen_nb.add(nb_id)
+                    neighbors.append((nb_id, etype))
+
+            # Pre-sort walkable spots farthest from entry_spot for overflow transitions (never middle-of-floor!)
+            far_spots = sorted(
+                all_walk,
+                key=lambda pt: math.hypot(pt[0] - entry_x, pt[1] - entry_y),
+                reverse=True,
+            )
+
             for n_idx, (nb_id, etype) in enumerate(neighbors):
                 nb_room = room_by_id[nb_id]
                 nb_name = str(nb_room.get("name", nb_id))
@@ -1001,21 +1015,22 @@ def export_procedural_nwn2_module(
                 if n_idx < len(shell_doors):
                     d = shell_doors[n_idx]
                     dx, dy = float(d.get("X", entry_x)), float(d.get("Y", entry_y))
-                    # Verified walkable arrival waypoint closest to this interior door
                     if n_idx == 0:
                         ax, ay = entry_x, entry_y
                     else:
                         near = sorted(all_walk, key=lambda pt: math.hypot(pt[0] - dx, pt[1] - dy))
                         ax, ay = round(near[0][0], 2), round(near[0][1], 2)
                 else:
-                    # Fallback if room has more edges than existing doors in this interior
+                    # Place overflow transition at the FARTHEST edge of the chamber (never floating in the center!)
                     d = copy.deepcopy(proto_door)
                     d.struct_id = 8
-                    ax, ay = floor_spots[min(n_idx, len(floor_spots) - 1)]
-                    d.set_value("X", round(ax + 1.5, 2), GFF_FLOAT)
-                    d.set_value("Y", round(ay, 2), GFF_FLOAT)
+                    fx, fy = far_spots[min(n_idx - len(shell_doors), len(far_spots) - 1)] if far_spots else (entry_x + 8.0, entry_y + 8.0)
+                    ax, ay = round(fx, 2), round(fy, 2)
+                    ang_out = math.atan2(fy - entry_y, fx - entry_x)
+                    d.set_value("X", round(fx + math.cos(ang_out) * 1.4, 2), GFF_FLOAT)
+                    d.set_value("Y", round(fy + math.sin(ang_out) * 1.4, 2), GFF_FLOAT)
                     d.set_value("Z", 0.0, GFF_FLOAT)
-                    d.set_value("Bearing", 0.0, GFF_FLOAT)
+                    d.set_value("Bearing", round(ang_out + math.pi, 3), GFF_FLOAT)
                     shell_doors.append(d)
 
                 d.set_value("Tag", f"DOOR_{rid}_TO_{nb_id}", GFF_CEXOS_STRING)
@@ -1300,13 +1315,43 @@ def export_procedural_nwn2_module(
                     if clearance < 0.0:
                         qc_arrival_collisions += 1
 
-        def _next_actor_spot(default_dx: float, default_dy: float) -> Tuple[float, float]:
-            nonlocal floor_cursor
+        # Sort floor_spots by distance from entrance so we keep a SAFE ENTRY BUFFER!
+        # - Hostile enemies ("deep"): placed FARTHEST from the entrance door (>= 8.5m when available)
+        # - Friendly NPCs ("mid"): placed mid-chamber (5.5m+ away so they never crowd the doorway!)
+        # - "entry": placed at a safe 4.2m+ greeting distance
+        ref_ex = entry_x if use_real_interior else CX
+        ref_ey = entry_y if use_real_interior else CY
+        sorted_by_dist = sorted(
+            floor_spots,
+            key=lambda pt: math.hypot(pt[0] - ref_ex, pt[1] - ref_ey),
+        )
+        safe_deep_spots = [pt for pt in reversed(sorted_by_dist) if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 8.5] or list(reversed(sorted_by_dist))
+        safe_mid_spots = [pt for pt in sorted_by_dist if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 5.5] or list(reversed(sorted_by_dist))
+        safe_entry_spots = [pt for pt in sorted_by_dist if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 4.2] or sorted_by_dist
+        deep_cursor = 0
+        mid_cursor = 0
+        entry_cursor = 0
+
+        def _next_actor_spot(default_dx: float, default_dy: float, zone_pos: str = "deep") -> Tuple[float, float]:
+            nonlocal floor_cursor, deep_cursor, mid_cursor, entry_cursor
+            zp = (zone_pos or "deep").lower()
+            if zp == "entry" and safe_entry_spots:
+                pt = safe_entry_spots[entry_cursor % len(safe_entry_spots)]
+                entry_cursor += 1
+                return pt
+            if zp == "mid" and safe_mid_spots:
+                pt = safe_mid_spots[mid_cursor % len(safe_mid_spots)]
+                mid_cursor += 1
+                return pt
+            if safe_deep_spots:
+                pt = safe_deep_spots[deep_cursor % len(safe_deep_spots)]
+                deep_cursor += 1
+                return pt
             if floor_spots:
                 pt = floor_spots[floor_cursor % len(floor_spots)]
                 floor_cursor += 1
                 return pt
-            return (round(CX + default_dx, 2), round(CY + default_dy, 2))
+            return (round(ref_ex + default_dx, 2), round(ref_ey + default_dy, 2))
 
         # 6. Place Real .UTC Encounters in this room
         for e_idx, enc in enumerate(room.get("encounters") or []):
@@ -1343,11 +1388,12 @@ def export_procedural_nwn2_module(
             created_utcs.append(dest_utc.name)
 
             if spawn_rule == "placed":
+                enc_zone = str(enc.get("zonePos") or "deep")
                 for c_i in range(count):
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
                     ang = (2.0 * math.pi * c_i) / max(1, count)
-                    ex, ey = _next_actor_spot(math.cos(ang) * 4.5, math.sin(ang) * 4.5)
+                    ex, ey = _next_actor_spot(math.cos(ang) * 9.5, math.sin(ang) * 9.5, zone_pos=enc_zone)
                     c_struct.set_value("XPosition", ex, GFF_FLOAT)
                     c_struct.set_value("YPosition", ey, GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
@@ -1373,7 +1419,9 @@ def export_procedural_nwn2_module(
             is_walker = role in ("waitress", "walker", "guard", "patron")
             gender_val = 1 if (str(npc.get("gender", "")).lower() == "female" or role == "waitress") else 0
 
-            nx_pos, ny_pos = _next_actor_spot(2.5 + n_i * 1.4, 2.0 + n_i * 1.1)
+            # Always place friendly NPCs back from the doorway (default "mid", or user's zonePos)
+            npc_zone = str(npc.get("zonePos") or "mid")
+            nx_pos, ny_pos = _next_actor_spot(5.5 + n_i * 1.4, 5.5 + n_i * 1.1, zone_pos=npc_zone)
             nz_pos = round(area_sample_z(nx_pos, ny_pos), 2)
 
             store_tag = ""
@@ -1983,8 +2031,10 @@ def generate_progressive_dungeon_plan(
     Entrance Supply Chest, and automatic Storyline Faction & NPC extraction!
     """
     target_lvl = max(1, min(30, int(params.get("targetLevel", params.get("difficulty", 8)))))
-    room_count = max(3, min(16, int(params.get("roomCount", 6))))
+    room_count = max(3, min(20, int(params.get("roomCount", 8))))
     curve = str(params.get("escalationCurve", "progressive")).lower()
+    combat_density = str(params.get("combatDensity", "rich")).lower()
+    requested_npcs = max(0, min(20, _safe_int(params.get("npcCount"), 4)))
     theme = str(params.get("theme") or "Vault of the Ashen Ledger").strip()
     story_hooks = str(params.get("storyHooks") or "").strip()
     stock_supply = bool(params.get("stockSupplyChest", True))
@@ -2100,22 +2150,32 @@ def generate_progressive_dungeon_plan(
                 {"name": f"Ashen Sovereign Relic +{min(6, rec_enh + 2)}", "baseKey": "longsword", "enhancement": min(6, rec_enh + 2), "value": (rec_enh + 2) * 8000}
             ]
         else:
-            # Middle progressive escalation rooms — ALSO stocked with tier-appropriate treasure!
+            # Middle progressive escalation rooms — scaled by Combat Density for rich 30-45 min play!
+            dens_mult = 2 if combat_density == "horde" else (1 if combat_density == "rich" else 0)
             if curve == "swarm":
                 c_cr = max(1, target_lvl - 2)
-                c_cnt = 5
+                c_cnt = min(8, 5 + dens_mult)
                 r["tierLabel"] = f"Swarm (CR {c_cr})"
-                r["encounters"] = [{"name": f"{primary_antag} Swarm", "template": low_tmpl, "cr": c_cr, "count": c_cnt, "role": "Swarm", "faction": 7, "behavior": "aggressive", "spawnRule": "placed"}]
+                r["encounters"] = [{"name": f"{primary_antag} Swarm", "template": low_tmpl, "cr": c_cr, "count": c_cnt, "role": "Swarm", "faction": 7, "behavior": "aggressive", "spawnRule": "placed", "zonePos": "deep"}]
             elif curve == "boss_rush":
                 c_cr = min(28, target_lvl + 1 + (i // 2))
                 r["tierLabel"] = f"Mini-Boss (CR {c_cr})"
-                r["encounters"] = [{"name": f"{primary_antag} Champion", "template": mid_tmpl, "cr": c_cr, "count": 1, "role": "Mini-Boss", "faction": 7, "behavior": "boss", "spawnRule": "placed"}]
+                r["encounters"] = [
+                    {"name": f"{primary_antag} Champion", "template": mid_tmpl, "cr": c_cr, "count": 1, "role": "Mini-Boss", "faction": 7, "behavior": "boss", "spawnRule": "placed", "zonePos": "deep"},
+                    {"name": f"{primary_antag} Retinue", "template": low_tmpl, "cr": max(1, c_cr - 2), "count": 2 + dens_mult, "role": "Guard", "faction": 7, "behavior": "guard", "spawnRule": "placed", "zonePos": "deep"},
+                ]
             else:
-                # Progressive Gauntlet: smoothly ramps from CR-1 -> CR+2!
+                # Progressive Gauntlet: smoothly ramps from CR-1 -> CR+2 with rich multi-group fights!
                 c_cr = max(1, min(28, int(round((target_lvl - 1) + frac * 3.0))))
-                is_elite = frac >= 0.55
+                is_elite = frac >= 0.50
                 r["tierLabel"] = f"{'Elite' if is_elite else 'Skirmish'} (CR {c_cr})"
-                r["encounters"] = [{"name": f"{primary_antag} {'Elite Guard' if is_elite else 'Raiders'}", "template": mid_tmpl if is_elite else low_tmpl, "cr": c_cr, "count": 2 if is_elite else 3, "role": "Elite" if is_elite else "Guard", "faction": 7, "behavior": "guard", "spawnRule": "placed"}]
+                r["encounters"] = [
+                    {"name": f"{primary_antag} {'Elite Guard' if is_elite else 'Raiders'}", "template": mid_tmpl if is_elite else low_tmpl, "cr": c_cr, "count": min(6, (3 if is_elite else 4) + dens_mult), "role": "Elite" if is_elite else "Guard", "faction": 7, "behavior": "guard", "spawnRule": "placed", "zonePos": "deep"}
+                ]
+                if combat_density in ("rich", "horde") and i % 2 == 0:
+                    r["encounters"].append(
+                        {"name": f"{primary_antag} Skirmishers", "template": low_tmpl, "cr": max(1, c_cr - 1), "count": 2 + dens_mult, "role": "Skirmish", "faction": 7, "behavior": "aggressive", "spawnRule": "placed", "zonePos": "deep"}
+                    )
             mid_loot_opts = [
                 ("ring", f"Warded Signet of {r['name'][:18]}"),
                 ("amulet", "Sanctified Amulet of the Order"),
@@ -2221,6 +2281,44 @@ def generate_progressive_dungeon_plan(
         )
         if explicit_villain and rooms[-1].get("encounters"):
             rooms[-1]["encounters"][0]["name"] = explicit_villain
+
+    # 5b. Honor requested total Story NPCs (`requested_npcs` up to 20!) by seeding additional
+    #     story-tied scouts, survivors, lore-keepers & captives across chambers when requested > current count!
+    cur_npc_total = sum(len(r.get("npcs") or []) for r in rooms)
+    if requested_npcs > cur_npc_total and n >= 2:
+        story_snip = (story_hooks.splitlines()[0] if story_hooks else theme)[:80]
+        extra_roles = [
+            ("scout", "Forward Scout", 2, f"Stay low — {primary_antag} patrols are thick ahead ({story_snip}). Search the strongboxes before pressing on."),
+            ("patron", "Trapped Survivor", 2, f"Thank the gods! {primary_antag} drove us into this chamber. Watch out for their elite wardens deeper inside."),
+            ("vendor", "Clandestine Quartermaster", 3, f"Psst — I slipped past {primary_antag} with spare potions and blades if you need resupply."),
+            ("guard", f"{fac_cfg.get('goodFactionName', 'Allied')} Vanguard", 4, f"We're holding this corridor against {primary_antag}. Press on toward {explicit_villain or 'their commander'}!"),
+        ]
+        extra_i = 0
+        while cur_npc_total < requested_npcs and extra_i < 20:
+            r_target = rooms[extra_i % max(1, n - 1)]
+            erole, ename, efac, egreet = extra_roles[extra_i % len(extra_roles)]
+            npc_extra = {
+                "name": f"{ename} {extra_i + 1}",
+                "role": erole,
+                "faction": efac,
+                "gender": extra_i % 2,
+                "zonePos": "mid",
+                "triggerMode": "area_trigger" if area_trigger_dlgs else "on_click",
+                "personality": f"Story-tied {ename.lower()} encountered during the delve.",
+                "dialogue": {
+                    "greeting": egreet,
+                    "choices": [
+                        {"player": "Tell me what awaits deeper inside.", "npc": f"{explicit_villain or primary_antag} holds the innermost sanctum. Keep your guard up!"},
+                        {"player": "Stay safe — we'll clear the dungeon.", "npc": "May fortune favor your blade."},
+                    ],
+                },
+            }
+            r_target["npcs"] = list(r_target.get("npcs") or [])
+            r_target["npcs"].append(npc_extra)
+            if not r_target.get("npc"):
+                r_target["npc"] = npc_extra
+            cur_npc_total += 1
+            extra_i += 1
 
     plan["aiNote"] = f"{topo_kind.replace('_', ' ').title()} ({curve.replace('_', ' ').title()}) • Seed #{plan.get('seed')} • {gear_readiness['summary']}"
     return plan

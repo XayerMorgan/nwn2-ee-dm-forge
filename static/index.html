@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.5.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.6.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1156,25 +1156,31 @@
                       </div>
                       <div class="mini-grid">
                         <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizScope">Chambers</label>
-                          <select id="wizScope" class="forge-input">
-                            <option value="4">Delve (4)</option>
-                            <option value="7" selected>Classic (7)</option>
-                            <option value="12">Epic Raid (12)</option>
+                          <label for="wizScope">Chambers (3–20)</label>
+                          <input type="number" id="wizScope" min="3" max="20" value="8" class="forge-input" />
+                        </div>
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label for="wizNpcCount">Story NPCs (0–20)</label>
+                          <input type="number" id="wizNpcCount" min="0" max="20" value="6" class="forge-input" />
+                        </div>
+                      </div>
+                      <div class="mini-grid">
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label for="wizCurve">Monster Curve</label>
+                          <select id="wizCurve" class="forge-input">
+                            <option value="progressive" selected>Progressive → Boss</option>
+                            <option value="swarm">Swarm</option>
+                            <option value="boss_rush">Boss Rush</option>
                           </select>
                         </div>
                         <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizNpcCount">Dungeon NPCs</label>
-                          <input type="number" id="wizNpcCount" min="0" max="8" value="2" class="forge-input" />
+                          <label for="wizCombatDensity">Combat Density</label>
+                          <select id="wizCombatDensity" class="forge-input">
+                            <option value="standard">Standard (2–3/rm)</option>
+                            <option value="rich" selected>Rich Action (4–6/rm)</option>
+                            <option value="horde">Epic Horde (6–8/rm)</option>
+                          </select>
                         </div>
-                      </div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="wizCurve">Monster Escalation Curve</label>
-                        <select id="wizCurve" class="forge-input">
-                          <option value="progressive" selected>Progressive (Little → Elite → Raid Boss)</option>
-                          <option value="swarm">Swarm (Little Monsters Only)</option>
-                          <option value="boss_rush">Epic Boss Rush</option>
-                        </select>
                       </div>
                       <div id="wizGearReadiness" style="font-size:12px; color:var(--gold-bright);">Recommended: Level 8+ • +2 Weapon &amp; Armor • AC 22+</div>
                       <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizSupplyChest" checked /> Stock Entrance Supply Chest</label>

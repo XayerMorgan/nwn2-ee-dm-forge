@@ -59,19 +59,40 @@ function ensureSpatialGrid(plan, forceAuto = false) {
   const props = [];
 
   if (String(plan.mode || "dungeon").toLowerCase() === "dungeon") {
-    // True 2D Dungeon Floorplan Grid: serpentine chambers connected by painted stone corridors!
-    const cols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(Math.max(1, rooms.length)))));
-    const stepX = Math.max(2, Math.floor((N - 2) / cols));
-    const rowsCnt = Math.max(1, Math.ceil(rooms.length / cols));
-    const stepY = Math.max(2, Math.floor((N - 2) / Math.max(1, rowsCnt)));
-    let prevPos = null;
+    // True Randomized 2D Dungeon Floorplan Grid: maps each chamber's actual randomized (r.x, r.y)
+    // coordinates & topology onto the N×N grid, then paints stone corridors along plan.edges!
+    const xs = rooms.map((r) => Number(r.x ?? 30));
+    const ys = rooms.map((r) => Number(r.y ?? 30));
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const usedCells = new Set();
+    const posByRoomId = {};
+
     rooms.forEach((r, idx) => {
-      const gy = Math.floor(idx / cols);
-      const rawGx = idx % cols;
-      const gx = gy % 2 === 0 ? rawGx : cols - 1 - rawGx;
-      const col = Math.max(1, Math.min(N - 2, 1 + gx * stepX));
-      const row = Math.max(1, Math.min(N - 2, 1 + gy * stepY));
-      const facing = gy % 2 === 0 ? "E" : "W";
+      const nx = (Number(r.x ?? 30) - minX) / spanX;
+      const ny = (Number(r.y ?? 30) - minY) / spanY;
+      let col = Math.max(1, Math.min(N - 2, Math.round(1 + nx * (N - 3))));
+      let row = Math.max(1, Math.min(N - 2, Math.round(1 + ny * (N - 3))));
+      // Resolve any cell collision by spiraling outward cleanly
+      if (usedCells.has(`${col},${row}`)) {
+        let placed = false;
+        for (let rad = 1; rad < N && !placed; rad++) {
+          for (let dr = -rad; dr <= rad && !placed; dr++) {
+            for (let dc = -rad; dc <= rad && !placed; dc++) {
+              const tc = col + dc, tr = row + dr;
+              if (tc >= 1 && tc <= N - 2 && tr >= 1 && tr <= N - 2 && !usedCells.has(`${tc},${tr}`)) {
+                col = tc; row = tr; placed = true;
+              }
+            }
+          }
+        }
+      }
+      usedCells.add(`${col},${row}`);
+      posByRoomId[r.id] = [col, row];
+      const facings = ["N", "E", "S", "W"];
+      const facing = facings[(idx + (Number(plan.seed) || 0)) % 4];
       buildings.push({
         id: `bldg_${idx + 1}`,
         roomId: r.id,
@@ -82,20 +103,24 @@ function ensureSpatialGrid(plan, forceAuto = false) {
         row,
         facing,
       });
-      // Paint stone corridor path connecting previous chamber to this chamber
-      if (prevPos) {
-        let cx = prevPos[0], cy = prevPos[1];
-        while (cx !== col) {
-          cx += cx < col ? 1 : -1;
-          tiles[`${cx},${cy}`] = "plaza";
-        }
-        while (cy !== row) {
-          cy += cy < row ? 1 : -1;
-          tiles[`${cx},${cy}`] = "plaza";
-        }
-      }
-      prevPos = [col, row];
     });
+
+    // Paint stone corridors along actual plan.edges (branching, hub, loop, or serpentine!)
+    const edges = plan.edges || [];
+    for (const ed of edges) {
+      const a = posByRoomId[ed.from];
+      const b = posByRoomId[ed.to];
+      if (!a || !b) continue;
+      let cx = a[0], cy = a[1];
+      while (cx !== b[0]) {
+        cx += cx < b[0] ? 1 : -1;
+        if (!usedCells.has(`${cx},${cy}`)) tiles[`${cx},${cy}`] = ed.type === "secret" ? "road" : "plaza";
+      }
+      while (cy !== b[1]) {
+        cy += cy < b[1] ? 1 : -1;
+        if (!usedCells.has(`${cx},${cy}`)) tiles[`${cx},${cy}`] = ed.type === "secret" ? "road" : "plaza";
+      }
+    }
     plan.spatialGrid = { size: N, cellMeters: 10.0, tiles, buildings, props };
     return plan.spatialGrid;
   }
@@ -1294,8 +1319,16 @@ function renderSelectedRoomInspector() {
       const roleTag = n.role === "vendor" || n.storeType ? `Vendor: ${n.storeType || "sundries"}` : n.role === "waitress" ? "Walking Waitress" : n.role === "guard" ? "Patrolling Guard" : n.role === "patron" ? "Walking Patron" : "NPC";
       const span = document.createElement("span");
       span.className = "prop-pill";
-      span.innerHTML = `${escapeHtml(n.name)} <em style="opacity:0.8;">• ${roleTag}</em> <button type="button" class="pill-x" aria-label="Remove ${escapeHtml(n.name)}">✕</button>`;
-      span.querySelector("button").addEventListener("click", () => {
+      const zoneTag = n.zonePos === "deep" ? "Deep" : n.zonePos === "entry" ? "Entry" : "Mid";
+      span.innerHTML = `${escapeHtml(n.name)} <em style="opacity:0.8;">• ${roleTag}</em> <button type="button" class="pill-btn zone-cycle-btn" style="padding:1px 6px; font-size:10px; margin-left:4px;" title="Click to move NPC position inside room (Mid → Deep → Safe Entry)">📍${zoneTag}</button> <button type="button" class="pill-x" aria-label="Remove ${escapeHtml(n.name)}">✕</button>`;
+      span.querySelector(".zone-cycle-btn").addEventListener("click", () => {
+        const order = ["mid", "deep", "entry"];
+        const cur = order.indexOf(n.zonePos || "mid");
+        n.zonePos = order[(cur + 1) % order.length];
+        renderSelectedRoomInspector();
+        syncPlanJsonView();
+      });
+      span.querySelector(".pill-x").addEventListener("click", () => {
         r.npcs.splice(idx, 1);
         r.npc = r.npcs[0] || null;
         renderSelectedRoomInspector();
@@ -1918,8 +1951,10 @@ function bindProceduralEvents() {
       const res = await apiPost("/api/procedural/quick-dungeon", {
         params: {
           targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
-          roomCount: parseInt(pEl("wizScope")?.value || "7", 10) || 7,
+          roomCount: Math.max(3, Math.min(20, parseInt(pEl("wizScope")?.value || "8", 10) || 8)),
+          npcCount: Math.max(0, Math.min(20, parseInt(pEl("wizNpcCount")?.value || "6", 10) || 6)),
           escalationCurve: pEl("wizCurve")?.value || "progressive",
+          combatDensity: pEl("wizCombatDensity")?.value || "rich",
           stockSupplyChest: Boolean(pEl("wizSupplyChest")?.checked),
           includeTraps: Boolean(pEl("wizIncludeTraps")?.checked),
           areaTriggerDialogues: Boolean(pEl("wizAreaTriggers")?.checked),
@@ -1938,6 +1973,8 @@ function bindProceduralEvents() {
       if (res.plan?.seed && pEl("procSeed")) {
         pEl("procSeed").value = String(res.plan.seed);
       }
+      // Force fresh 2D spatialGrid from the newly randomized (r.x, r.y) coordinates & edges!
+      delete res.plan.spatialGrid;
       applyPlanToFullStudioUi(res.plan);
       renderExportManifest();
       await refreshAiConsole();
@@ -2200,9 +2237,10 @@ function bindProceduralEvents() {
     btn.disabled = true;
     btn.textContent = "✦ Populating...";
     try {
+      const storyCtx = (pEl("procHooks")?.value.trim() || procState.plan?.storyHooks || "").slice(0, 600);
       const res = await apiPost("/api/procedural/populate-room", {
         room: r,
-        prompt: promptTxt,
+        prompt: storyCtx ? `${promptTxt}\n\nKeep all characters strictly tied to this adventure storyline: ${storyCtx}` : promptTxt,
         theme: procState.plan?.theme || "",
         aiConfig: collectAiConfig(),
       });
