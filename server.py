@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from voice_dictation import VOICE_MANAGER
+from voice_dictation import VOICE_MANAGER, list_microphones
 from gff import (
     GFF_BYTE,
     GFF_CEXOLOC_STRING,
@@ -152,7 +152,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "2.1.1"
+APP_VERSION = "2.1.2"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
@@ -896,6 +896,10 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            if route == "/api/voice/devices":
+                self.send_json({"ok": True, "devices": list_microphones()})
+                return
+
             if route == "/api/voice/poll":
                 self.send_json(VOICE_MANAGER.poll())
                 return
@@ -1346,7 +1350,8 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/voice/start":
-                self.send_json(VOICE_MANAGER.start())
+                dev_id = body.get("deviceId", -1)
+                self.send_json(VOICE_MANAGER.start(device_id=dev_id))
                 return
 
             if route == "/api/voice/stop":

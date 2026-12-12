@@ -601,6 +601,7 @@ async function initProceduralStudio() {
     // Start on a clean blank workspace (no unwanted Dwarf Ruins detritus on open!)
     startNewBlankModule(true);
     await loadProceduralModulesList();
+    await loadVoiceMicrophones();
   } catch (err) {
     showToast(`Procedural Studio error: ${err.message}`, true);
   }
@@ -631,6 +632,26 @@ let _voiceTargetEl = null;
 let _voiceBaseText = "";
 let _voiceLastPartial = "";
 
+async function loadVoiceMicrophones() {
+  const sel = pEl("procMicDeviceSel");
+  if (!sel) return;
+  try {
+    const res = await apiGet("/api/voice/devices");
+    if (!res.ok || !Array.isArray(res.devices)) return;
+    const saved = localStorage.getItem("dmForgeMicDeviceId");
+    sel.innerHTML = "";
+    for (const d of res.devices) {
+      const opt = document.createElement("option");
+      opt.value = String(d.id);
+      opt.textContent = d.name;
+      sel.appendChild(opt);
+    }
+    if (saved !== null && [...sel.options].some((o) => o.value === saved)) {
+      sel.value = saved;
+    }
+  } catch (_) {}
+}
+
 async function stopVoiceDictation() {
   if (_voicePollTimer) {
     clearInterval(_voicePollTimer);
@@ -650,7 +671,7 @@ async function stopVoiceDictation() {
   }
 
   try {
-    const res = await apiJson("/api/voice/stop", { method: "POST", body: "{}" });
+    const res = await apiPost("/api/voice/stop", {});
     if (targetEl) {
       const spoken = (res.finalText || lastPartial || "").trim();
       const combined = [baseText, spoken].filter(Boolean).join(" ").trim();
@@ -675,6 +696,10 @@ async function toggleVoiceDictation(btn) {
   const targetEl = pEl(btn.dataset.micTarget);
   if (!targetEl) return;
 
+  const micSel = pEl("procMicDeviceSel");
+  const deviceId = micSel ? parseInt(micSel.value, 10) : -1;
+  const micName = micSel?.selectedOptions?.[0]?.textContent || "Windows Default Microphone";
+
   btn.dataset.origLabel = btn.dataset.origLabel || btn.textContent;
   btn.classList.add("listening");
   btn.textContent = "● Starting mic...";
@@ -684,19 +709,19 @@ async function toggleVoiceDictation(btn) {
   _voiceLastPartial = "";
 
   try {
-    const startRes = await apiJson("/api/voice/start", { method: "POST", body: "{}" });
+    const startRes = await apiPost("/api/voice/start", { deviceId: Number.isNaN(deviceId) ? -1 : deviceId });
     if (!startRes.ok) {
       await stopVoiceDictation();
       showToast(`Microphone error: ${startRes.error || "Could not start Windows Speech Recognition."}`, true);
       return;
     }
     btn.textContent = "● Listening...";
-    showToast("🎙 Listening offline via Windows Speech Recognition — speak now, then click again to stop!");
+    showToast(`🎙 Listening offline on "${micName}" — speak now, then click again to stop!`);
 
     _voicePollTimer = setInterval(async () => {
       if (_activeMicBtn !== btn) return;
       try {
-        const st = await apiJson("/api/voice/poll");
+        const st = await apiGet("/api/voice/poll");
         if (!st.ok && st.error) {
           showToast(`Microphone error: ${st.error}`, true);
           await stopVoiceDictation();
@@ -1438,9 +1463,12 @@ function bindProceduralEvents() {
     }
   });
 
-  // Push-to-Talk microphone buttons (Web Speech API)
+  // Push-to-Talk microphone buttons & device selector
   document.querySelectorAll(".mic-btn[data-mic-target]").forEach((btn) => {
     btn.addEventListener("click", () => toggleVoiceDictation(btn));
+  });
+  pEl("procMicDeviceSel")?.addEventListener("change", (e) => {
+    try { localStorage.setItem("dmForgeMicDeviceId", e.target.value); } catch (_) {}
   });
   pEl("procUseAi")?.addEventListener("change", updateAiCapabilityNotice);
   pEl("procLmModel")?.addEventListener("change", updateAiCapabilityNotice);

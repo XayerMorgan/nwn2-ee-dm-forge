@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="60" height="60" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.1.1</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.1.2</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -918,6 +918,12 @@
                   </div>
                   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="procUseAi" checked /> Use AI</label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--text-dim);">
+                      <span title="Select Microphone for Push-to-Talk">🎙 Mic:</span>
+                      <select id="procMicDeviceSel" class="forge-input" aria-label="Push-to-Talk Microphone Device" style="padding:4px 8px; font-size:12px; max-width:210px;">
+                        <option value="-1">Windows Default Microphone</option>
+                      </select>
+                    </label>
                     <button id="procNewBlankBtn" class="btn-secondary" type="button" style="padding:5px 12px; font-size:12px;">✦ New Blank</button>
                     <button id="procLoadSampleBtn" class="pill-btn" type="button" style="font-size:12px;">Load Sample</button>
                   </div>
