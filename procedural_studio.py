@@ -144,21 +144,22 @@ def test_lm_studio(base_url: str, api_key: str = "lm-studio", timeout: float = 6
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
         dt = round(time.perf_counter() - t0, 2)
         models = [m.get("id") for m in data.get("data", []) if m.get("id")]
+        rec_model = pick_best_lm_model(models)
         record_ai_transaction(
             {
                 "action": "Test Connection",
                 "status": "OK",
                 "endpoint": base_url,
-                "model": ", ".join(models[:3]) or "(none)",
+                "model": rec_model or ", ".join(models[:3]) or "(none)",
                 "durationSec": dt,
                 "promptTokens": 0,
                 "completionTokens": 0,
                 "tokensPerSec": 0.0,
                 "error": "",
-                "detail": f"Found {len(models)} loaded model(s).",
+                "detail": f"Found {len(models)} loaded model(s). Recommended: {rec_model or 'auto'}.",
             }
         )
-        return {"ok": True, "url": base_url, "models": models}
+        return {"ok": True, "url": base_url, "models": models, "recommendedModel": rec_model}
     except Exception as exc:
         dt = round(time.perf_counter() - t0, 2)
         record_ai_transaction(
@@ -178,6 +179,46 @@ def test_lm_studio(base_url: str, api_key: str = "lm-studio", timeout: float = 6
         return {"ok": False, "url": base_url, "models": [], "error": str(exc)}
 
 
+def pick_best_lm_model(models: List[str]) -> str:
+    """Rank available LM Studio models and pick the best chat/RPG JSON planner automatically."""
+    if not models:
+        return ""
+    skip_tokens = ("embed", "nomic", "bge-", "rerank", "whisper", "tts", "clip")
+    candidates = [m for m in models if not any(t in m.lower() for t in skip_tokens)]
+    if not candidates:
+        candidates = list(models)
+
+    def _score(name: str) -> int:
+        low = name.lower()
+        score = 50
+        if "qwen3" in low and ("30b" in low or "a3b" in low):
+            score += 100  # Fast MoE + strong JSON & Forgotten Realms prose
+        elif "qwen2.5" in low and ("32b" in low or "72b" in low):
+            score += 92
+        elif "qwen3" in low and ("27b" in low or "32b" in low):
+            score += 90
+        elif "gemma-3-27b" in low or "gemma3-27b" in low or ("gemma" in low and "27b" in low):
+            score += 86
+        elif any(sz in low for sz in ("70b", "32b", "30b", "27b", "24b")):
+            score += 80
+        elif any(sz in low for sz in ("22b", "14b", "12b")):
+            score += 68
+        elif any(sz in low for sz in ("9b", "8b", "7b")):
+            score += 55
+        elif any(sz in low for sz in ("4b", "3b", "2b")):
+            score += 35
+        if "instruct" in low or "chat" in low:
+            score += 6
+        if "vl-" in low or "-vl" in low:
+            score -= 22  # Prefer text/reasoning models over tiny vision-only models
+        if "@" in name:
+            score -= 10  # Prefer clean base identifier when both base and @quant exist
+        return score
+
+    ranked = sorted(candidates, key=_score, reverse=True)
+    return ranked[0]
+
+
 def call_lm_studio_chat(
     *,
     base_url: str,
@@ -191,10 +232,17 @@ def call_lm_studio_chat(
     timeout: float = 180.0,
     action_label: str = "AI Chat",
 ) -> Tuple[Optional[str], Optional[str]]:
+    resolved_model = (model or "").strip()
+    if not resolved_model or resolved_model == "local-model":
+        probe = test_lm_studio(base_url, api_key=api_key, timeout=4.0)
+        if probe.get("ok") and probe.get("recommendedModel"):
+            resolved_model = str(probe["recommendedModel"])
+        elif probe.get("ok") and probe.get("models"):
+            resolved_model = str(probe["models"][0])
     url = base_url.rstrip("/") + "/chat/completions"
     t0 = time.perf_counter()
     payload: Dict[str, Any] = {
-        "model": model or "local-model",
+        "model": resolved_model or "local-model",
         "messages": [
             {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},

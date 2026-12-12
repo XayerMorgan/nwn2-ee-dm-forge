@@ -804,44 +804,96 @@ async function toggleVoiceDictation(btn) {
   }
 }
 
-async function testLmStudioConnection() {
-  const url = pEl("procLmUrl").value.trim();
+async function testLmStudioConnection(opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  const url = (opts && opts.overrideUrl ? opts.overrideUrl : pEl("procLmUrl").value).trim();
   const apiKey = pEl("procLmKey").value.trim() || "lm-studio";
   const badge = pEl("procLmStatus");
-  badge.textContent = "Testing...";
-  badge.className = "tag-gold";
+  if (badge && !silent) {
+    badge.textContent = "Testing...";
+    badge.className = "tag-gold";
+  }
   try {
     const res = await apiGet(`/api/procedural/test-lm?url=${encodeURIComponent(url)}&apiKey=${encodeURIComponent(apiKey)}`);
     if (res.ok) {
       _aiConnected = true;
-      badge.textContent = `Online (${res.models.length} models)`;
-      badge.className = "tag-safe";
+      if (pEl("procLmUrl") && url) pEl("procLmUrl").value = url;
+      try { localStorage.setItem("dmForgeLmUrl", url); } catch (_) {}
+      if (badge) {
+        badge.textContent = `Online (${res.models.length} models)`;
+        badge.className = "tag-safe";
+      }
       const mSel = pEl("procLmModel");
-      mSel.innerHTML = "";
+      const prevModel = mSel?.value || "";
+      const recModel = res.recommendedModel || res.models[0] || "";
+      const ordered = [];
+      if (recModel && res.models.includes(recModel)) ordered.push(recModel);
       for (const m of res.models) {
-        const o = document.createElement("option");
-        o.value = m;
-        o.textContent = m;
-        mSel.appendChild(o);
+        if (!ordered.includes(m)) ordered.push(m);
+      }
+      if (mSel) {
+        mSel.innerHTML = "";
+        for (const m of ordered) {
+          const o = document.createElement("option");
+          o.value = m;
+          o.textContent = m === recModel ? `★ ${m} (Recommended)` : m;
+          mSel.appendChild(o);
+        }
+        // Auto-select the recommended model unless user already chose another valid loaded model
+        if (prevModel && ordered.includes(prevModel)) {
+          mSel.value = prevModel;
+        } else if (recModel) {
+          mSel.value = recModel;
+        }
       }
       updateAiCapabilityNotice();
-      showToast(`Connected to LM Studio at ${url}!`);
+      if (!silent) {
+        showToast(`Connected to LM Studio! Selected best model: ${mSel?.value || recModel}`);
+      }
+      return true;
     } else {
       _aiConnected = false;
-      badge.textContent = "Offline (Fallback Ready)";
-      badge.className = "tag-warn";
+      if (badge) {
+        badge.textContent = "Offline (Fallback Ready)";
+        badge.className = "tag-warn";
+      }
       updateAiCapabilityNotice();
-      showToast(`LM Studio unreachable: ${res.error}. Deterministic fallback active.`, true);
+      if (!silent) {
+        showToast(`LM Studio unreachable: ${res.error}. Deterministic fallback active.`, true);
+      }
+      return false;
     }
   } catch (err) {
     _aiConnected = false;
-    badge.textContent = "Offline (Fallback Ready)";
-    badge.className = "tag-warn";
+    if (badge) {
+      badge.textContent = "Offline (Fallback Ready)";
+      badge.className = "tag-warn";
+    }
     updateAiCapabilityNotice();
-    logClientAiError("Test Connection", err);
-    showToast(err.message, true);
+    if (!silent) {
+      logClientAiError("Test Connection", err);
+      showToast(err.message, true);
+    }
+    return false;
   } finally {
     refreshAiConsole();
+  }
+}
+
+async function autoConnectLmStudioOnStartup() {
+  const savedUrl = (() => {
+    try { return localStorage.getItem("dmForgeLmUrl") || ""; } catch (_) { return ""; }
+  })();
+  const urlEl = pEl("procLmUrl");
+  if (savedUrl && urlEl) urlEl.value = savedUrl;
+  const primary = (urlEl?.value || "http://192.168.4.152:1234/v1").trim();
+  const fallbacks = [primary, "http://192.168.4.152:1234/v1", "http://127.0.0.1:1234/v1"];
+  const tried = new Set();
+  for (const candidate of fallbacks) {
+    if (!candidate || tried.has(candidate)) continue;
+    tried.add(candidate);
+    const ok = await testLmStudioConnection({ silent: true, overrideUrl: candidate });
+    if (ok) return;
   }
 }
 
@@ -1551,6 +1603,7 @@ function bindProceduralEvents() {
     showToast("🎙 Refreshed Windows microphone list.");
   });
   loadVoiceMicrophones();
+  autoConnectLmStudioOnStartup();
   pEl("procUseAi")?.addEventListener("change", updateAiCapabilityNotice);
   pEl("procLmModel")?.addEventListener("change", updateAiCapabilityNotice);
   pEl("procModeAiBtn")?.addEventListener("click", () => {
