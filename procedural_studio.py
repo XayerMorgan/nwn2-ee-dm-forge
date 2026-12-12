@@ -2148,14 +2148,18 @@ def _apply_story_plot_sequence(
             '  "relicName": "Exact named Relic/Treasure from the story"\n'
             "}"
         )
-        res = call_lm_studio(
-            ai_cfg,
-            "You output strict JSON only for NWN2 narrative plot beats.",
-            prompt,
+        raw_out, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You output strict JSON only for NWN2 narrative plot beats.",
+            user_prompt=prompt,
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            temperature=0.5,
+            max_tokens=1400,
             action="Plan Story Plot Beats",
         )
-        if res.get("ok"):
-            parsed = _extract_json_block(res.get("content", ""))
+        if raw_out and not err:
+            parsed = _extract_json_block(raw_out)
             if isinstance(parsed, dict):
                 ai_beats = parsed
 
