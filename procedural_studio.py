@@ -296,6 +296,26 @@ def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _clean_english_module_folder(title: str) -> str:
+    """Turn an AI or user adventure title into a clean, English-friendly NWN2:EE module folder name."""
+    t = str(title or "").strip()
+    # Replace colons/slashes with readable separator
+    t = t.replace(":", " - ").replace("/", " - ").replace("\\", " - ")
+    # Remove any legacy Proc_ prefix or underscores
+    if t.lower().startswith("proc_"):
+        t = t[5:]
+    t = t.replace("_", " ")
+    # Keep only safe, clean English title characters
+    t = "".join(ch for ch in t if ch.isalnum() or ch in (" ", "-", "'"))
+    t = " ".join(t.split()).strip(" -'")
+    if not t:
+        return "Forged Adventure"
+    if len(t) > 48:
+        # Trim cleanly at a word boundary
+        t = t[:48].rsplit(" ", 1)[0].strip(" -'") or t[:48].strip()
+    return t
+
+
 def _pick_creature_pool(theme: str, faction: str) -> List[str]:
     low = f"{theme} {faction}".lower()
     for key, pool in THEME_CREATURE_POOLS.items():
@@ -458,13 +478,13 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
     if len(rooms) >= 5:
         edges.append({"from": rooms[1]["id"], "to": rooms[-2]["id"], "type": "secret"})
 
-    module_slug = "".join(ch for ch in theme.lower().replace(" ", "_") if ch.isalnum() or ch == "_")[:24] or "procedural_adventure"
+    clean_title = " ".join(theme.split()).strip() or "Forged Adventure"
     return {
         "schemaVersion": "1.0",
         "generator": "deterministic_fallback",
         "mode": mode,
-        "moduleName": f"{theme} ({mode.title()})",
-        "moduleFolder": f"Proc_{module_slug}",
+        "moduleName": clean_title[:64],
+        "moduleFolder": _clean_english_module_folder(clean_title),
         "theme": theme,
         "difficulty": difficulty,
         "levels": levels,
@@ -499,7 +519,7 @@ def generate_plan_with_lm_studio(
         f"{('User Refinement Feedback: ' + feedback + chr(10)) if feedback else ''}"
         f"{('Keep these locked room IDs unchanged: ' + ', '.join(locked_ids) + chr(10)) if locked_ids else ''}"
         f"Valid archetype IDs: {[a['id'] for a in ROOM_ARCHETYPES]}\n"
-        "Return ONLY JSON with keys: moduleName (string), storyHooks (string), rooms (array of objects with "
+        "Return ONLY JSON with keys: moduleName (evocative 2-6 word English fantasy adventure title in Title Case, no underscores or prefixes, e.g. 'Shadows of Flea Bottom' or 'Citadel of the Ironfang'), storyHooks (string), rooms (array of objects with "
         "id, name, archetype, level, description, props (string[]), encounters (array of {name, cr, count, role}), "
         "loot (array of {name, baseKey, enhancement, value}), npc ({name, personality, speakingStyle} or null))."
     )
@@ -582,10 +602,12 @@ def generate_plan_with_lm_studio(
         )
 
     base_plan["generator"] = "lm_studio"
-    base_plan["moduleName"] = str(parsed.get("moduleName") or base_plan["moduleName"])[:64]
+    ai_title = str(parsed.get("moduleName") or base_plan["moduleName"]).strip()[:64]
+    base_plan["moduleName"] = ai_title
+    base_plan["moduleFolder"] = _clean_english_module_folder(ai_title)
     base_plan["storyHooks"] = str(parsed.get("storyHooks") or base_plan["storyHooks"])[:600]
     base_plan["rooms"] = merged_rooms
-    base_plan["aiNote"] = f"Planned live by LM Studio ({ai_cfg.get('model') or 'loaded model'}) + validated by deterministic NWN2 geometry engine."
+    base_plan["aiNote"] = f"Planned live by AI ({ai_cfg.get('model') or 'loaded model'}) + validated by deterministic NWN2 geometry engine."
     return base_plan
 
 
@@ -620,8 +642,8 @@ def export_procedural_nwn2_module(
     - Every Edge (Corridor / Secret Door / Stairs) becomes a real bidirectional clickable
       Area Transition Door pair (`Door List` + arrival Waypoint) connecting the rooms!
     """
-    raw_folder = str(plan.get("moduleFolder") or "Proc_Adventure").strip()
-    clean_folder = "".join(ch for ch in raw_folder if ch.isalnum() or ch in ("_", "-", " "))[:36].strip() or "Proc_Adventure"
+    raw_folder = str(plan.get("moduleFolder") or plan.get("moduleName") or "Forged Adventure").strip()
+    clean_folder = _clean_english_module_folder(raw_folder)
     mod_dir = (nwn2_root / "modules" / clean_folder).resolve()
     if mod_dir.parent != (nwn2_root / "modules").resolve():
         raise ValueError("Invalid module folder name.")

@@ -921,7 +921,7 @@
             <!-- LM Studio Backend Bar -->
             <article class="forge-card" style="border-color: var(--border-gold); margin-bottom: 16px;">
               <div class="card-header">
-                <h3>LM Studio OpenAI-Compatible Backend</h3>
+                <h3>LM Studio / Ollama OpenAI-Compatible Backend</h3>
                 <div style="display:flex; gap:8px; align-items:center;">
                   <span id="procLmStatus" class="tag-gold">Not Tested</span>
                   <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="procUseAi" checked /> Use AI Planner</label>
@@ -930,7 +930,8 @@
               <div class="proc-lm-bar">
                 <div style="display:flex; gap:6px; align-items:center;">
                   <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" />
-                  <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio">LAN .152</button>
+                  <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">LAN .152</button>
+                  <button type="button" id="procPresetOllama" class="pill-btn" title="Ollama on Spark / LAN (:11434)">Ollama :11434</button>
                   <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
                   <button type="button" id="procTestLmBtn" class="pill-btn">Test &amp; Models</button>
                 </div>

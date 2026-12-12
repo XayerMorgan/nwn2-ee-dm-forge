@@ -506,6 +506,7 @@ async function exportProceduralModule() {
 
 function bindProceduralEvents() {
   pEl("procPresetLan")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://192.168.4.152:1234/v1"; });
+  pEl("procPresetOllama")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://192.168.4.152:11434/v1"; });
   pEl("procPresetLocal")?.addEventListener("click", () => { pEl("procLmUrl").value = "http://127.0.0.1:1234/v1"; });
   pEl("procTestLmBtn")?.addEventListener("click", testLmStudioConnection);
 
