@@ -361,8 +361,17 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
     faction = str(params.get("faction", "Ironfang Raiders")).strip() or "Ironfang Raiders"
     treasure = str(params.get("treasure", "Standard")).strip()
     hooks = str(params.get("storyHooks", "")).strip()
-    seed_val = str(params.get("seed", "")).strip()
-    seed_int = int(seed_val) if seed_val.isdigit() else (sum(ord(c) for c in (seed_val or theme)) + room_count * 31)
+    raw_seed = params.get("seed")
+    seed_val = "" if raw_seed is None else str(raw_seed).strip()
+    if seed_val.lower() in ("none", "null", "auto", "random"):
+        seed_val = ""
+    if seed_val.isdigit():
+        seed_int = int(seed_val)
+    elif seed_val:
+        seed_int = sum(ord(c) * (i + 1) for i, c in enumerate(seed_val)) % 900000 + 100000
+    else:
+        # Fresh cryptographic seed every single run so dungeons never repeat!
+        seed_int = random.SystemRandom().randint(100000, 999999)
     rng = random.Random(seed_int)
 
     locked_by_id = {r["id"]: r for r in (locked_rooms or []) if r.get("locked")}
@@ -824,6 +833,8 @@ def export_procedural_nwn2_module(
     dynamic_spawns: List[Tuple[str, str, int, str]] = []
 
     area_list_structs: List[GffStruct] = []
+    used_shell_resrefs: set = set()
+    plan_seed_int = _safe_int(plan.get("seed"), random.SystemRandom().randint(100000, 999999))
 
     for idx, room in enumerate(rooms):
         rid = str(room.get("id", f"room_{idx + 1}"))
@@ -838,8 +849,14 @@ def export_procedural_nwn2_module(
         #   Keep, Vault) is a TRUE INTERIOR using a real baked NWN2:EE indoor building shell!
         # - Dungeon / Single Room Mode: Every room is a TRUE INTERIOR (stone crypt, keep, tavern, etc.).
         is_exterior_hub = (plan_mode == "city" and (idx == 0 or rarch in ("entrance", "market_plaza")))
-        interior_shell = None if is_exterior_hub else extract_interior_shell(rarch)
+        interior_shell = (
+            None
+            if is_exterior_hub
+            else extract_interior_shell(rarch, seed_variant=plan_seed_int + idx * 13, exclude_resrefs=used_shell_resrefs)
+        )
         use_real_interior = interior_shell is not None
+        if use_real_interior and interior_shell.get("shellResRef"):
+            used_shell_resrefs.add(str(interior_shell["shellResRef"]).lower())
 
         area_list_structs.append(GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, ares)}))
 
@@ -1416,6 +1433,45 @@ def export_procedural_nwn2_module(
                 }
             )
 
+        # Guarantee ZERO empty chests/boxes in this area (stocks pre-baked shell containers too!)
+        room_rng = random.Random(plan_seed_int + idx * 97 + 17)
+        room_tier_enh = max(1, min(5, (_safe_int(plan.get("difficulty"), 6) + 2) // 4))
+        _ambient_pool = [
+            ("ring", "Signet Ring of Warding"),
+            ("amulet", "Tarnished Silver Amulet"),
+            ("dagger", "Honed Assassin's Dagger"),
+            ("longsword", "Tempered Adventurer's Blade"),
+            ("greatsword", "Runed Vanguard Greatsword"),
+            ("fullplate", "Forged Sentinel Armor"),
+        ]
+        stocked_count = 0
+        for p_i, plc_s in enumerate(area_plcs):
+            has_inv = int(plc_s.get("HasInventory", 0) or 0)
+            if not has_inv:
+                continue
+            cur_items = plc_s.get("ItemList")
+            if isinstance(cur_items, list) and len(cur_items) > 0:
+                stocked_count += 1
+                continue
+            if stocked_count >= 4:
+                # Convert excess decorative shell crates/barrels to non-lootable so player NEVER opens an empty box!
+                plc_s.set_value("HasInventory", 0, GFF_BYTE)
+                continue
+            bkey, bname = room_rng.choice(_ambient_pool)
+            amb_enh = max(1, min(5, room_tier_enh + room_rng.choice([0, 0, 1])))
+            amb_uti = build_forged_item_struct(
+                {
+                    "baseKey": bkey,
+                    "name": f"{bname} +{amb_enh}",
+                    "description": f"Recovered from a strongbox in {rname}.",
+                    "tag": f"PR_AMB_{idx + 1}_{p_i + 1}",
+                    "cost": amb_enh * 1400,
+                    "enchantments": [{"id": "enhancement", "subtype": 0, "value": amb_enh}],
+                }
+            )
+            plc_s.set_value("ItemList", [amb_uti], GFF_LIST)
+            stocked_count += 1
+
         git.root.set_value("WaypointList", area_wps, GFF_LIST)
         git.root.set_value("LightList", area_lights, GFF_LIST)
         git.root.set_value("Placeable List", area_plcs, GFF_LIST)
@@ -1983,7 +2039,7 @@ def generate_progressive_dungeon_plan(
                 {"name": f"Ashen Sovereign Relic +{min(6, rec_enh + 2)}", "baseKey": "longsword", "enhancement": min(6, rec_enh + 2), "value": (rec_enh + 2) * 8000}
             ]
         else:
-            # Middle progressive escalation rooms
+            # Middle progressive escalation rooms — ALSO stocked with tier-appropriate treasure!
             if curve == "swarm":
                 c_cr = max(1, target_lvl - 2)
                 c_cnt = 5
@@ -1999,18 +2055,241 @@ def generate_progressive_dungeon_plan(
                 is_elite = frac >= 0.55
                 r["tierLabel"] = f"{'Elite' if is_elite else 'Skirmish'} (CR {c_cr})"
                 r["encounters"] = [{"name": f"{primary_antag} {'Elite Guard' if is_elite else 'Raiders'}", "template": mid_tmpl if is_elite else low_tmpl, "cr": c_cr, "count": 2 if is_elite else 3, "role": "Elite" if is_elite else "Guard", "faction": 7, "behavior": "guard", "spawnRule": "placed"}]
+            mid_loot_opts = [
+                ("ring", f"Warded Signet of {r['name'][:18]}"),
+                ("amulet", "Sanctified Amulet of the Order"),
+                ("dagger", "Runed Ritual Dagger"),
+                ("longsword", "Runed Chapterhouse Blade"),
+                ("greatsword", "Vanguard Greatsword"),
+            ]
+            ml_base, ml_name = mid_loot_opts[i % len(mid_loot_opts)]
+            r["loot"] = [
+                {"name": f"{ml_name} +{rec_enh}", "baseKey": ml_base, "enhancement": rec_enh, "value": rec_enh * 2200}
+            ]
 
-    # 5. Seed any extracted Storyline Key NPCs into the entrance / sanctuary rooms!
-    if extracted and extracted.get("keyNpcs"):
-        first_room = rooms[0]
-        first_room["npcs"] = list(first_room.get("npcs") or [])
-        for kn in extracted["keyNpcs"][:2]:
-            first_room["npcs"].append(kn)
-        if not first_room.get("npc") and first_room["npcs"]:
-            first_room["npc"] = first_room["npcs"][0]
+    # 5. Story Plot-Beat Architect: Sequence Entrance Ally, Intermediate Story NPCs,
+    #    Captive / Rescue Target (who KNOWS they are being rescued!), and Named Villain Boss!
+    _apply_story_plot_sequence(
+        plan=plan,
+        story_text=story_hooks,
+        extracted=extracted,
+        primary_antag=primary_antag,
+        good_faction=str(fac_cfg.get("goodFactionName") or fac_cfg.get("goodName") or "Neverwinter Guard"),
+        target_lvl=target_lvl,
+        rec_enh=rec_enh,
+        ai_cfg=ai_cfg,
+    )
 
-    plan["aiNote"] = f"Progressive Dungeon ({curve.replace('_', ' ').title()}) • {gear_readiness['summary']}"
+    plan["aiNote"] = f"Progressive Dungeon ({curve.replace('_', ' ').title()}) • Seed #{plan.get('seed')} • {gear_readiness['summary']}"
     return plan
+
+
+def _apply_story_plot_sequence(
+    plan: Dict[str, Any],
+    story_text: str,
+    extracted: Dict[str, Any],
+    primary_antag: str,
+    good_faction: str,
+    target_lvl: int,
+    rec_enh: int,
+    ai_cfg: Optional[Dict[str, Any]] = None,
+) -> None:
+    """
+    Build a coherent, plot-consistent sequence of NPCs, captives, dialogues, and
+    boss/relic naming across Room 1 .. Room N based on the user's storyline.
+    """
+    rooms = plan.get("rooms") or []
+    n = len(rooms)
+    if n == 0:
+        return
+
+    story_low = (story_text or "").lower()
+    is_rescue = any(k in story_low for k in ("kidnap", "rescue", "captive", "prisoner", "hostage", "free the soul", "trapped", "stolen soul", "bound"))
+    relic_match = re.search(r"(?:the\s+)?((?:ashen\s+ledger|soul-?vessel|obsidian\s+ledger|primeval\s+pact|ancient\s+relic|stolen\s+relic|sacred\s+seal|crown|chalice|grimoire))", story_text or "", re.IGNORECASE)
+    relic_name = relic_match.group(1).title() if relic_match else "Ancient Bound Relic"
+
+    # Extract named characters from storyline & sort into Ally / Captive / Villain roles
+    key_npcs = list((extracted or {}).get("keyNpcs") or [])
+    ally_name = f"Captain of the {good_faction}"
+    captive_name = "Bound Captive" if is_rescue else "Trapped Archivist"
+    villain_name = f"Grand Archon of {primary_antag}"
+    scout_name = f"Wounded {good_faction} Scout"
+
+    for kn in key_npcs:
+        kname = str(kn.get("name", "")).strip()
+        krole = str(kn.get("role", "")).lower()
+        kfac = _safe_int(kn.get("faction"), 2)
+        if not kname:
+            continue
+        if kfac == 7 or any(w in krole for w in ("villain", "boss", "lord", "cult", "enemy", "antag")):
+            villain_name = kname
+        elif any(w in krole for w in ("captive", "prisoner", "king", "noble", "hostage", "victim")):
+            captive_name = kname
+        elif ally_name.startswith("Captain of the"):
+            ally_name = kname
+        elif scout_name.startswith("Wounded "):
+            scout_name = kname
+
+    # If AI is connected, ask LM Studio to enrich the exact plot-beat cast & dialogue lines!
+    ai_beats: Dict[str, Any] = {}
+    if ai_cfg and ai_cfg.get("useAi", True):
+        room_list_str = ", ".join(f"{idx+1}:{r.get('name')}" for idx, r in enumerate(rooms))
+        prompt = (
+            "You are a Neverwinter Nights 2 Narrative Plot Architect.\n"
+            f"Storyline:\n{(story_text or plan.get('theme', ''))[:1600]}\n\n"
+            f"Ordered Dungeon Rooms: {room_list_str}\n"
+            f"Good Faction: {good_faction} | Evil Faction: {primary_antag}\n\n"
+            "Return ONLY valid JSON with exact plot-consistent characters:\n"
+            "{\n"
+            '  "allyGuide": {"name": "...", "greeting": "2 sentences briefing the player on this exact story mission", "clueReply": "2 sentences warning about the enemy ahead"},\n'
+            '  "midNpc": {"name": "...", "role": "wounded_scout or informant", "greeting": "2 sentences as an intermediate NPC met mid-dungeon giving a plot clue", "clueReply": "2 sentences explaining where the captive/relic is held"},\n'
+            '  "captiveNpc": {"name": "...", "greeting": "2 sentences as the captive/prisoner who KNOWS they are being rescued and names their captor", "thanksReply": "2 sentences thanking the hero and warning about the boss in the next room"},\n'
+            '  "villainName": "Exact named Boss from the story",\n'
+            '  "relicName": "Exact named Relic/Treasure from the story"\n'
+            "}"
+        )
+        res = call_lm_studio(
+            ai_cfg,
+            "You output strict JSON only for NWN2 narrative plot beats.",
+            prompt,
+            action="Plan Story Plot Beats",
+        )
+        if res.get("ok"):
+            parsed = _extract_json_block(res.get("content", ""))
+            if isinstance(parsed, dict):
+                ai_beats = parsed
+
+    if ai_beats.get("villainName"):
+        villain_name = str(ai_beats["villainName"]).strip()
+    if ai_beats.get("relicName"):
+        relic_name = str(ai_beats["relicName"]).strip()
+
+    def _make_dlg(greeting: str, opt1_pc: str, opt1_npc: str, opt2_pc: str, opt2_npc: str) -> Dict[str, Any]:
+        return {
+            "greeting": greeting,
+            "choices": [
+                {"player": opt1_pc, "npc": opt1_npc},
+                {"player": opt2_pc, "npc": opt2_npc},
+                {"player": "I'll press onward immediately.", "npc": "May fortune favor your blade."},
+            ],
+        }
+
+    # --- BEAT 1: Room 1 (Entrance) — Briefing Ally ---
+    ag = ai_beats.get("allyGuide") if isinstance(ai_beats.get("allyGuide"), dict) else {}
+    ag_name = str(ag.get("name") or ally_name).strip()
+    ag_greet = str(
+        ag.get("greeting")
+        or f"Thank the gods you arrived. {villain_name} and the {primary_antag} have breached this sanctum — we need you to fight through their ranks, {'rescue ' + captive_name if is_rescue else 'reclaim the ' + relic_name}, and end their scheme."
+    )
+    ag_clue = str(
+        ag.get("clueReply")
+        or f"Our forward scout went ahead into the next chamber. Watch for {primary_antag} patrols, search every strongbox for supplies, and look for survivors deeper inside."
+    )
+    rooms[0]["npcs"] = [
+        {
+            "name": ag_name,
+            "role": "quest_giver",
+            "faction": 5,
+            "gender": 0,
+            "personality": f"Resolute ally of {good_faction} briefing the party at the dungeon entrance.",
+            "speakingStyle": "Urgent and grounded in the mission",
+            "dialogue": _make_dlg(
+                ag_greet,
+                "Tell me what happened here and what awaits ahead.",
+                ag_clue,
+                f"Who leads the {primary_antag} inside?",
+                f"{villain_name} commands them from the innermost sanctum. Break through their elite wardens and confront them.",
+            ),
+        }
+    ]
+    rooms[0]["npc"] = rooms[0]["npcs"][0]
+
+    # --- BEAT 2: Intermediate Chamber (Room 2 / mid-dungeon) — Wounded Scout / Informant ---
+    if n >= 3:
+        mid_idx = 1 if n <= 4 else max(1, n // 2 - 1)
+        mn = ai_beats.get("midNpc") if isinstance(ai_beats.get("midNpc"), dict) else {}
+        mn_name = str(mn.get("name") or scout_name).strip()
+        mn_greet = str(
+            mn.get("greeting")
+            or f"Hold your blade — I'm on your side! {primary_antag} ambushed my patrol here. {'They dragged ' + captive_name + ' toward the inner vault just ahead!' if is_rescue else 'They carried the ' + relic_name + ' deeper toward the vault!'}"
+        )
+        mn_clue = str(
+            mn.get("clueReply")
+            or f"Their elite guards hold the chambers between here and the vault. Once you reach the inner sanctuary before the boss hall, you'll find {'our captive' if is_rescue else 'the hidden reliquary'} — and {villain_name} waits right beyond it."
+        )
+        rooms[mid_idx]["npcs"] = [
+            {
+                "name": mn_name,
+                "role": "patron",
+                "faction": 2,  # Commoner (Harmless Neutral — never aggros!)
+                "gender": 0,
+                "personality": f"Intermediate dungeon survivor with vital intel on {primary_antag}.",
+                "speakingStyle": "Breathless, urgent, helpful",
+                "dialogue": _make_dlg(
+                    mn_greet,
+                    "Are you hurt? Where did they take the target?",
+                    mn_clue,
+                    "Any warning about the next chambers?",
+                    f"The {primary_antag} guards grow stronger as you near the sanctum. Check the strongboxes for enchanted gear before you face {villain_name}.",
+                ),
+            }
+        ]
+        rooms[mid_idx]["npc"] = rooms[mid_idx]["npcs"][0]
+
+    # --- BEAT 3: Penultimate Chamber (Room N-1 — Vault / Holding Cell) — Captive / Rescue Target ---
+    if n >= 4:
+        cap_idx = n - 2
+        cn = ai_beats.get("captiveNpc") if isinstance(ai_beats.get("captiveNpc"), dict) else {}
+        cn_name = str(cn.get("name") or captive_name).strip()
+        cn_greet = str(
+            cn.get("greeting")
+            or (
+                f"By the gods — you actually came to rescue me! {villain_name} and the {primary_antag} locked me in this chamber while preparing their final rite in the sanctum ahead!"
+                if is_rescue
+                else f"At last, a friendly face! I hid here when {villain_name} seized the {relic_name}. Take the enchanted gear from this vault — you'll need it in the next chamber!"
+            )
+        )
+        cn_thanks = str(
+            cn.get("thanksReply")
+            or f"Thank you for freeing me! I can make my way back to the entrance now that you've cleared the halls. Go into the final chamber and stop {villain_name} before it's too late!"
+        )
+        rooms[cap_idx]["npcs"] = [
+            {
+                "name": cn_name,
+                "role": "quest_giver",
+                "faction": 2,  # Commoner (Harmless Neutral)
+                "gender": 0,
+                "personality": f"Plot rescue target freed from {primary_antag} in the penultimate chamber.",
+                "speakingStyle": "Relieved, grateful, story-aware",
+                "dialogue": _make_dlg(
+                    cn_greet,
+                    "You're safe now — stay behind me and head for the entrance.",
+                    cn_thanks,
+                    f"What is {villain_name} planning in the next room?",
+                    f"{villain_name} guards the {relic_name} inside the final sanctum right beyond this door. Strike true and end their reign!",
+                ),
+            }
+        ]
+        rooms[cap_idx]["npc"] = rooms[cap_idx]["npcs"][0]
+
+    # --- BEAT 4: Final Chamber (Room N — Boss Sanctum) — Named Story Villain & Named Relic ---
+    boss_room = rooms[-1]
+    if boss_room.get("encounters"):
+        boss_room["encounters"][0]["name"] = villain_name
+    boss_room["loot"] = [
+        {
+            "name": f"{relic_name} +{min(6, rec_enh + 2)}",
+            "baseKey": "longsword",
+            "enhancement": min(6, rec_enh + 2),
+            "value": (rec_enh + 2) * 8000,
+        },
+        {
+            "name": f"Seal of {villain_name[:18]} +{min(5, rec_enh + 1)}",
+            "baseKey": "ring",
+            "enhancement": min(5, rec_enh + 1),
+            "value": (rec_enh + 1) * 4500,
+        },
+    ]
 
 
 def generate_story_from_seed(

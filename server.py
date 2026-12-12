@@ -152,7 +152,7 @@ def _detect_nwn2_root() -> Path:
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "2.3.1"
+APP_VERSION = "2.4.0"
 NWN2_ROOT = _detect_nwn2_root()
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"

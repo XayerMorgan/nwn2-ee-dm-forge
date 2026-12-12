@@ -44,22 +44,89 @@ RES_GIC = 2046
 RES_TRN = 3002
 RES_TRX = 3035
 
-# Archetype -> (mod_filename, area_resref, interior_label)
+# Archetype -> pool of verified NWN2:EE interior shells (mod_filename, area_resref, interior_label)
+INTERIOR_SHELL_POOLS: Dict[str, List[Tuple[str, str, str]]] = {
+    "tavern": [
+        ("1000_neverwinter_a1.mod", "{1001}sunkenflag", "Timber Tavern Interior"),
+    ],
+    "armory": [
+        ("1000_neverwinter_a1.mod", "{1005}city watch", "City Watch Armory & Barracks"),
+        ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Fortress Dungeon & Armory"),
+        ("1200_highcliff.mod", "1215_bandit_hq", "Fortified Garrison Hold"),
+    ],
+    "prison": [
+        ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Fortress Dungeon Cells"),
+        ("1000_neverwinter_a1.mod", "{1005}city watch", "Watch House & Cells"),
+        ("1200_highcliff.mod", "1215_bandit_hq", "Bandit Holding Pens"),
+    ],
+    "library": [
+        ("2100_crossroad_keep_a2.mod", "3101_mage_tower", "Mage Tower Archives"),
+        ("1000_neverwinter_a1.mod", "{1007}sand", "Arcane Library & Study"),
+        ("2000_neverwinter.mod", "2071aldanonbasement", "Hidden Arcane Vault"),
+    ],
+    "wizard_lab": [
+        ("2100_crossroad_keep_a2.mod", "3101_mage_tower", "Wizard's Tower Sanctum"),
+        ("2000_neverwinter.mod", "2071aldanonbasement", "Arcane Catacomb Lab"),
+        ("1000_neverwinter_a1.mod", "{1007}sand", "Alchemical Study"),
+    ],
+    "shrine": [
+        ("2000_neverwinter.mod", "2027lathander", "Grand Temple Nave"),
+        ("2100_crossroad_keep_a2.mod", "3105_monastery", "Monastic Chapterhouse"),
+        ("1000_neverwinter_a1.mod", "{1018}church", "Sacred Temple Interior"),
+        ("2000_neverwinter.mod", "2060brycetomb", "Ancient Mausoleum Shrine"),
+    ],
+    "rest_sanctuary": [
+        ("2100_crossroad_keep_a2.mod", "3105_monastery", "Monastic Sanctuary"),
+        ("1000_neverwinter_a1.mod", "{1004}par's house", "Safe House Interior"),
+        ("1200_highcliff.mod", "1203_willow_1", "Sheltered Keep Hall"),
+    ],
+    "house": [
+        ("1000_neverwinter_a1.mod", "{1004}par's house", "Town House Interior"),
+    ],
+    "throne_room": [
+        ("2100_crossroad_keep_a2.mod", "2110_ck_inter", "Fortress Great Hall"),
+        ("1700_merchant_quarter.mod", "{1023}castlenever", "Keep & Throne Hall"),
+    ],
+    "boss_chamber": [
+        ("2100_crossroad_keep_a2.mod", "2110_ck_inter", "Fortress Great Hall & Boss Sanctum"),
+        ("1700_merchant_quarter.mod", "{1023}castlenever", "Grand Hall & Boss Chamber"),
+        ("2000_neverwinter.mod", "2027lathander", "Profaned Grand Nave"),
+        ("2100_crossroad_keep_a2.mod", "3101_mage_tower", "Arcane Spire Boss Sanctum"),
+        ("1300_old_owl_well.mod", "1319_eyegougerl2", "Deep Cavern Boss Lair"),
+    ],
+    "treasure_vault": [
+        ("2000_neverwinter.mod", "2038collector1", "Collector's Vault"),
+        ("2000_neverwinter.mod", "2060brycetomb", "Sealed Mausoleum Vault"),
+        ("1900_slums.mod", "{1011}warehouse", "Vaulted Warehouse"),
+        ("2000_neverwinter.mod", "2071aldanonbasement", "Hidden Reliquary Cellar"),
+    ],
+    "combat_arena": [
+        ("1300_old_owl_well.mod", "1319_eyegougerl2", "Deep Cavern Stronghold"),
+        ("1600_githyanki_caves.mod", "1623_complex_in", "Underground Cult Complex"),
+        ("1200_highcliff.mod", "1207_liz1_int", "Ancient Subterranean Ruins"),
+        ("1200_highcliff.mod", "1215_bandit_hq", "Fortified Stronghold"),
+        ("1200_highcliff.mod", "1203_willow_1", "Ruined Keep Hall"),
+        ("1200_highcliff.mod", "1210_scrypt1", "Sunken Crypt Arena"),
+    ],
+    "trap_corridor": [
+        ("1200_highcliff.mod", "1210_scrypt1", "Sunken Crypt Passage"),
+        ("2000_neverwinter.mod", "2071aldanonbasement", "Trapped Cellar Corridor"),
+        ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Dungeon Basement Corridor"),
+        ("1600_githyanki_caves.mod", "1623_complex_in", "Cult Labyrinth Passage"),
+        ("1200_highcliff.mod", "1212_crypt", "Stone Crypt Corridor"),
+    ],
+    "entrance": [
+        ("1200_highcliff.mod", "1212_crypt", "Dungeon Entrance Crypt"),
+        ("1200_highcliff.mod", "1210_scrypt1", "Sunken Entry Hall"),
+        ("2100_crossroad_keep_a2.mod", "2111_ck_base", "Underkeep Entryway"),
+        ("2100_crossroad_keep_a2.mod", "3105_monastery", "Outer Chapterhouse"),
+        ("1200_highcliff.mod", "1215_bandit_hq", "Outer Stronghold Gate"),
+    ],
+}
+
+# Backwards-compatible single-entry alias
 INTERIOR_SHELL_MAP: Dict[str, Tuple[str, str, str]] = {
-    "tavern": ("1000_neverwinter_a1.mod", "{1001}sunkenflag", "Timber Tavern Interior"),
-    "armory": ("1000_neverwinter_a1.mod", "{1005}city watch", "City Watch Armory & Barracks"),
-    "prison": ("1000_neverwinter_a1.mod", "{1005}city watch", "Watch House & Cells"),
-    "library": ("1000_neverwinter_a1.mod", "{1007}sand", "Arcane Library & Study"),
-    "wizard_lab": ("1000_neverwinter_a1.mod", "{1007}sand", "Wizard's Sanctum"),
-    "shrine": ("1000_neverwinter_a1.mod", "{1018}church", "Sacred Temple Interior"),
-    "rest_sanctuary": ("1000_neverwinter_a1.mod", "{1004}par's house", "Town House Interior"),
-    "house": ("1000_neverwinter_a1.mod", "{1004}par's house", "Town House Interior"),
-    "throne_room": ("1700_merchant_quarter.mod", "{1023}castlenever", "Keep & Throne Hall"),
-    "boss_chamber": ("1700_merchant_quarter.mod", "{1023}castlenever", "Grand Hall & Boss Chamber"),
-    "treasure_vault": ("1900_slums.mod", "{1011}warehouse", "Vaulted Warehouse"),
-    "combat_arena": ("1200_highcliff.mod", "1212_crypt", "Stone Crypt Arena"),
-    "trap_corridor": ("1200_highcliff.mod", "1212_crypt", "Stone Crypt Corridor"),
-    "entrance": ("1200_highcliff.mod", "1212_crypt", "Dungeon Entrance Hall"),
+    k: v[0] for k, v in INTERIOR_SHELL_POOLS.items()
 }
 
 # Script fields stripped from campaign ARE / Placeables / Doors so no campaign scripts fire
@@ -109,34 +176,43 @@ def _read_erf_area_files(mod_path: Path, area_resref: str) -> Optional[Dict[int,
     return None
 
 
-def extract_interior_shell(archetype: str) -> Optional[Dict[str, Any]]:
+def extract_interior_shell(
+    archetype: str,
+    seed_variant: int = 0,
+    exclude_resrefs: Optional[set] = None,
+) -> Optional[Dict[str, Any]]:
     """
     Extract and sanitize a real NWN2:EE interior area shell matching `archetype`.
-    Returns:
-      {
-        "shellLabel": str,
-        "are": GffFile,
-        "git": GffFile,
-        "gicBytes": bytes,
-        "trnBytes": bytes,
-        "trxBytes": bytes,
-        "doors": List[GffStruct],          # Existing real doors (primary front door first!)
-        "entrySpot": Tuple[float, float],  # Verified walkable arrival spot inside front door
-        "floorSpots": List[Tuple[float, float]],  # Verified walkable indoor spots for NPCs/encounters/loot
-      }
+    Uses `seed_variant` + `exclude_resrefs` so every room gets a varied, non-repetitive
+    real NWN2:EE interior layout across runs and chambers!
     """
     mods_dir = _nwn2_modules_dir()
     if not mods_dir:
         return None
 
-    mfn, ares, label = INTERIOR_SHELL_MAP.get(
-        archetype.lower(),
-        INTERIOR_SHELL_MAP["house"],
-    )
-    mod_path = mods_dir / mfn
-    if not mod_path.is_file():
+    pool = list(INTERIOR_SHELL_POOLS.get(archetype.lower(), INTERIOR_SHELL_POOLS["combat_arena"]))
+    excl = exclude_resrefs or set()
+    # Rotate pool deterministically by seed_variant so every fresh seed picks a new architecture!
+    if len(pool) > 1:
+        rot = abs(int(seed_variant)) % len(pool)
+        pool = pool[rot:] + pool[:rot]
+
+    # Prefer a shell not yet used in this dungeon
+    chosen = None
+    for cand in pool:
+        if cand[1].lower() not in excl and (mods_dir / cand[0]).is_file():
+            chosen = cand
+            break
+    if chosen is None:
+        for cand in pool:
+            if (mods_dir / cand[0]).is_file():
+                chosen = cand
+                break
+    if chosen is None:
         return None
 
+    mfn, ares, label = chosen
+    mod_path = mods_dir / mfn
     raw_files = _read_erf_area_files(mod_path, ares)
     if not raw_files:
         return None
@@ -228,6 +304,7 @@ def extract_interior_shell(archetype: str) -> Optional[Dict[str, Any]]:
 
     return {
         "shellLabel": label,
+        "shellResRef": ares,
         "are": are,
         "git": git,
         "gicBytes": raw_files.get(RES_GIC, b""),
