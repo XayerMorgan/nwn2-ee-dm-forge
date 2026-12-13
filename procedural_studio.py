@@ -1116,6 +1116,32 @@ def export_procedural_nwn2_module(
         n_rooms = max(1, len(rooms))
         c_cursor = 0
         f_cursor = 0
+        placed_hostile_coords: List[Tuple[float, float]] = []
+
+        def _count_near_hostiles(px: float, py: float, radius: float = 12.0) -> int:
+            return sum(1 for hx, hy in placed_hostile_coords if math.hypot(hx - px, hy - py) <= radius)
+
+        def _pick_dispersed_combat_spot(pref_idx: int, is_boss: bool) -> Tuple[float, float]:
+            n_s = len(combat_spots)
+            if n_s == 0:
+                return (entry_x + 25.0, entry_y + 25.0)
+            if is_boss:
+                # Boss & honor guard hold the deepest sanctum (max 4 within 12m)
+                for off in range(min(4, n_s)):
+                    cand = combat_spots[max(0, n_s - 1 - off)]
+                    if _count_near_hostiles(cand[0], cand[1], 12.0) < 4:
+                        return cand
+                return combat_spots[-1]
+            # Regular squads: NEVER crowd > 4 hostiles into any 12m room radius!
+            hi = max(0, n_s - 2)
+            order = sorted(range(hi + 1), key=lambda k: abs(k - pref_idx))
+            for k in order:
+                cand = combat_spots[k]
+                if _count_near_hostiles(cand[0], cand[1], 12.0) < 4:
+                    return cand
+            # Fallback if total enemies > 4 * rooms: pick least-crowded spot
+            best_k = min(order, key=lambda k: _count_near_hostiles(combat_spots[k][0], combat_spots[k][1], 12.0))
+            return combat_spots[best_k]
 
         for idx, room in enumerate(rooms):
             rname = _strip_room_number_suffix(str(room.get("name", f"Chamber {idx + 1}")))
@@ -1229,16 +1255,15 @@ def export_procedural_nwn2_module(
                     c_struct.struct_id = 4
                     c_struct.set_value("PerceptionRange", 8, GFF_BYTE)
                     if is_boss_zone:
-                        # Boss & honor guard stay strictly in the deepest sanctum (never wrapping!)
-                        sp_idx = max(0, n_cs - 1 - (c_i % min(3, n_cs)))
+                        pref_idx = max(0, n_cs - 1 - (c_i % min(3, n_cs)))
                     elif r_disp == "back_wall":
-                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
+                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
                     elif r_disp == "flanks":
-                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 3))
+                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 3))
                     else:
-                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
+                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
                     c_cursor += 1
-                    bx, by = combat_spots[sp_idx]
+                    bx, by = _pick_dispersed_combat_spot(pref_idx, is_boss_zone)
                     ang = (2.0 * math.pi * c_i) / max(1, count)
                     # Honor per-room dispersion pattern so squad members spread naturally without stacking
                     if r_disp == "back_wall":
@@ -1260,6 +1285,7 @@ def export_procedural_nwn2_module(
                     # Final safety clamp: never let dispersion push a hostile closer than 20m to spawn!
                     if math.hypot(ex - entry_x, ey - entry_y) < 20.0:
                         ex, ey = round(bx, 2), round(by, 2)
+                    placed_hostile_coords.append((ex, ey))
                     c_struct.set_value("XPosition", ex, GFF_FLOAT)
                     c_struct.set_value("YPosition", ey, GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
