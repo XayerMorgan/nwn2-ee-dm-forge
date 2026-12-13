@@ -955,18 +955,14 @@ def export_procedural_nwn2_module(
     shell_trn_path = _find_shell("area1.TRN")
     shell_trx_path = _find_shell("area1.trx")
 
+    # Always use pure synthesized clean prototypes (NEVER clone Fighting Arena's Welcome Placard / Welcome Plaza waypoint!)
+    proto_wp = _make_proto_waypoint()
+    proto_plc = _make_proto_placeable()
+    proto_light = None
     if shell_git_bytes:
         base_git = parse_gff(shell_git_bytes).root
-        orig_wps = base_git.get("WaypointList", []) or []
         orig_lights = base_git.get("LightList", []) or []
-        orig_plcs = base_git.get("Placeable List", []) or []
-        proto_wp = copy.deepcopy(orig_wps[0]) if orig_wps else _make_proto_waypoint()
         proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
-        proto_plc = copy.deepcopy(orig_plcs[0]) if orig_plcs else _make_proto_placeable()
-    else:
-        proto_wp = _make_proto_waypoint()
-        proto_light = None
-        proto_plc = _make_proto_placeable()
     proto_door = _load_base_door_struct()
 
     rooms = plan.get("rooms") or []
@@ -1165,6 +1161,8 @@ def export_procedural_nwn2_module(
                 wp.set_value("ZPosition", 0.0, GFF_FLOAT)
                 wp.set_value("Tag", f"PROC_ZONE_{idx + 1}", GFF_CEXOS_STRING)
                 wp.set_value("HasMapNote", 1, GFF_BYTE)
+                wp.set_value("MapNote", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+                wp.set_value("MapNoteEnabled", 1, GFF_BYTE)
                 wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
                 wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
                 wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
@@ -1200,6 +1198,7 @@ def export_procedural_nwn2_module(
                 chest.set_value("Appearance", 750, GFF_DWORD)
                 chest.set_value("Tag", f"PR_LOOT_CHEST_{idx + 1}", GFF_CEXOS_STRING)
                 chest.set_value("LocName", GffLocString(strref=-1, substrings=[(0, f"{rname} Strongbox")]), GFF_CEXOLOC_STRING)
+                chest.set_value("Description", GffLocString(strref=-1, substrings=[(0, f"An iron-bound strongbox discovered in {rname}.")]), GFF_CEXOLOC_STRING)
                 chest.set_value("HasInventory", 1, GFF_BYTE)
                 chest.set_value("ItemList", [copy.deepcopy(ls) for ls in zone_loot], GFF_LIST)
                 area_plcs.append(chest)
@@ -1541,6 +1540,8 @@ def export_procedural_nwn2_module(
                 wp.set_value("ZPosition", 0.0, GFF_FLOAT)
                 wp.set_value("Tag", rtag, GFF_CEXOS_STRING)
                 wp.set_value("HasMapNote", 1, GFF_BYTE)
+                wp.set_value("MapNote", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+                wp.set_value("MapNoteEnabled", 1, GFF_BYTE)
                 wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
                 wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
                 wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
@@ -1628,6 +1629,7 @@ def export_procedural_nwn2_module(
                 chest.set_value("Appearance", 750, GFF_DWORD)
                 chest.set_value("Tag", f"PR_LOOT_CHEST_{idx + 1}", GFF_CEXOS_STRING)
                 chest.set_value("LocName", GffLocString(strref=-1, substrings=[(0, f"{rname} Strongbox")]), GFF_CEXOLOC_STRING)
+                chest.set_value("Description", GffLocString(strref=-1, substrings=[(0, f"An iron-bound strongbox discovered in {rname}.")]), GFF_CEXOLOC_STRING)
                 chest.set_value("HasInventory", 1, GFF_BYTE)
                 chest.set_value("ItemList", [copy.deepcopy(ls) for ls in room_loot_structs], GFF_LIST)
                 area_plcs.append(chest)
@@ -1697,6 +1699,8 @@ def export_procedural_nwn2_module(
                 wp.set_value("ZPosition", ext_z, GFF_FLOAT)
                 wp.set_value("Tag", rtag, GFF_CEXOS_STRING)
                 wp.set_value("HasMapNote", 1, GFF_BYTE)
+                wp.set_value("MapNote", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
+                wp.set_value("MapNoteEnabled", 1, GFF_BYTE)
                 wp.set_value("LocalizedName", GffLocString(strref=-1, substrings=[(0, rname)]), GFF_CEXOLOC_STRING)
                 wp.set_value("Description", GffLocString(strref=-1, substrings=[(0, str(room.get("description", "")))]), GFF_CEXOLOC_STRING)
                 wp.set_value("GUID", uuid.uuid4().bytes, GFF_VOID)
