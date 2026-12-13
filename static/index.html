@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.15.2</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.16.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1439,18 +1439,24 @@
 
                       <div class="divider"></div>
                       <div class="field-row" style="margin-bottom:0;">
-                        <label>Encounters &amp; Monsters</label>
+                        <label>Encounters &amp; Dungeon Faction Roster</label>
+                        <div style="display:flex; gap:5px; margin-bottom:5px;">
+                          <select id="procDungeonFoeRosterSel" class="forge-input" aria-label="Pick from generated dungeon faction critters" style="flex:1; font-size:12px;">
+                            <option value="">⚔ Pick Dungeon Faction Critter...</option>
+                          </select>
+                          <input type="number" id="procEncCount" min="1" max="10" value="3" class="forge-input" aria-label="Squad Count" title="How many foes to add (1-10)" style="width:62px;" />
+                          <button type="button" id="procAddEncBtn" class="btn-gold" style="padding:5px 10px; font-size:12px;">+ Add</button>
+                        </div>
                         <div class="mini-grid three-col">
-                          <input type="text" id="procEncName" class="forge-input" aria-label="Encounter creature name" placeholder="Monster Name" />
+                          <input type="text" id="procEncName" class="forge-input" aria-label="Encounter creature name" placeholder="Or custom monster name" />
                           <select id="procEncFaction" class="forge-input" aria-label="Encounter faction"></select>
+                          <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" aria-label="Encounter CR" title="Challenge Rating" />
+                        </div>
+                        <div class="mini-grid" style="margin-top:5px;">
                           <select id="procEncBehavior" class="forge-input" aria-label="Encounter behavior"></select>
-                        </div>
-                        <div class="mini-grid three-col" style="margin-top:5px;">
                           <select id="procEncSpawnRule" class="forge-input" aria-label="Encounter spawn rule"></select>
-                          <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" aria-label="Encounter CR" />
-                          <button type="button" id="procAddEncBtn" class="pill-btn">+ Add Foe</button>
                         </div>
-                        <div id="procRoomEncList" class="insp-props" style="margin-top:5px;"></div>
+                        <div id="procRoomEncList" style="display:flex; flex-direction:column; gap:5px; margin-top:6px;"></div>
                       </div>
 
                       <div class="divider"></div>
@@ -1588,7 +1594,7 @@
                 </div>
               </div>
 
-              <!-- SECTION 0: NWN2:EE DOCUMENTS & GAME INSTALL DIRECTORIES (v2.15.2) -->
+              <!-- SECTION 0: NWN2:EE DOCUMENTS & GAME INSTALL DIRECTORIES (v2.16.0) -->
               <section class="lcars-ai-deck" aria-label="NWN2 Directory Settings" style="border-left-color: var(--lcars-gold);">
                 <div class="lcars-deck-head">
                   <div class="lcars-deck-title">
@@ -1764,7 +1770,7 @@
     </div>
   </div>
 
-  <!-- Dedicated Room Container Editor Modal (v2.15.2) -->
+  <!-- Dedicated Room Container Editor Modal (v2.16.0) -->
   <div id="roomContainerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rcModalTitle">
     <div class="modal-card" style="width:min(1120px, 95vw); max-width:1120px; max-height:90vh; display:flex; flex-direction:column; padding:18px 20px; gap:14px; overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border-gold); padding-bottom:10px;">

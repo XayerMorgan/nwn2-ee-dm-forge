@@ -1859,21 +1859,63 @@ function renderSelectedRoomInspector() {
     propsEl.appendChild(span);
   });
 
-  // Encounters pills with Faction, Behavior, Spawn Rule
+  // Populate Dungeon Faction Critter Roster dropdown from all unique foes generated for THIS dungeon!
+  const rosterSel = pEl("procDungeonFoeRosterSel");
+  if (rosterSel && procState.plan) {
+    const prevVal = rosterSel.value;
+    const seen = new Map();
+    for (const rm of procState.plan.rooms || []) {
+      for (const e of rm.encounters || []) {
+        if (!e?.name) continue;
+        const key = `${e.name}__${e.cr || 5}`;
+        if (!seen.has(key)) seen.set(key, e);
+      }
+    }
+    rosterSel.innerHTML = `<option value="">⚔ Pick Dungeon Faction Critter (${seen.size})...</option>`;
+    for (const [k, e] of seen.entries()) {
+      const o = document.createElement("option");
+      o.value = JSON.stringify({ name: e.name, cr: e.cr || 5, faction: e.faction || 7, template: e.template || "c_orc", behavior: e.behavior || "guard" });
+      o.textContent = `${e.name} (CR ${e.cr || 5})`;
+      rosterSel.appendChild(o);
+    }
+    if (prevVal) rosterSel.value = prevVal;
+  }
+
+  // Editable Encounter Squads with − / Count / + and ✕
   const encEl = pEl("procRoomEncList");
   encEl.innerHTML = "";
   (r.encounters || []).forEach((enc, idx) => {
     const fac = procState.factions.find((f) => Number(f.id) === Number(enc.faction || 1))?.name?.split(" ")[0] || "Hostile";
-    const span = document.createElement("span");
-    span.className = "prop-pill";
-    span.innerHTML = `⚔ ${enc.count || 1}× ${escapeHtml(enc.name)} (CR ${enc.cr} • ${fac} • ${escapeHtml(enc.behavior || "guard")} • ${escapeHtml(enc.spawnRule || "placed")}) <button type="button" class="pill-x">✕</button>`;
-    span.querySelector("button").addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 8px; border-radius:8px; background:rgba(220,38,38,0.12); border:1px solid rgba(230,85,94,0.35); font-size:12px;";
+    row.innerHTML = `
+      <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(enc.name)}">⚔ <strong>${escapeHtml(enc.name)}</strong> <em style="opacity:0.75;">(CR ${enc.cr} • ${fac})</em></span>
+      <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+        <button type="button" class="pill-btn enc-dec" style="padding:1px 7px; font-size:12px;" title="Decrease count">−</button>
+        <strong style="min-width:22px; text-align:center; color:var(--gold-bright);">${enc.count || 1}×</strong>
+        <button type="button" class="pill-btn enc-inc" style="padding:1px 7px; font-size:12px;" title="Increase count">+</button>
+        <button type="button" class="pill-x enc-del" style="margin-left:3px;" title="Remove squad">✕</button>
+      </div>
+    `;
+    row.querySelector(".enc-dec").addEventListener("click", () => {
+      enc.count = Math.max(1, Number(enc.count || 1) - 1);
+      renderSelectedRoomInspector();
+      syncPlanJsonView();
+      drawProcMap();
+    });
+    row.querySelector(".enc-inc").addEventListener("click", () => {
+      enc.count = Math.min(10, Number(enc.count || 1) + 1);
+      renderSelectedRoomInspector();
+      syncPlanJsonView();
+      drawProcMap();
+    });
+    row.querySelector(".enc-del").addEventListener("click", () => {
       r.encounters.splice(idx, 1);
       renderSelectedRoomInspector();
       syncPlanJsonView();
       drawProcMap();
     });
-    encEl.appendChild(span);
+    encEl.appendChild(row);
   });
 
   // Incremental Room Cast pills (Walking Waitresses, Vendors, Patrons, Guards, Quest NPCs)
@@ -2938,18 +2980,33 @@ function bindProceduralEvents() {
     pEl(fid)?.addEventListener("change", syncFactionsToPlan);
   }
 
+  pEl("procDungeonFoeRosterSel")?.addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    try {
+      const picked = JSON.parse(e.target.value);
+      if (pEl("procEncName")) pEl("procEncName").value = picked.name || "";
+      if (pEl("procEncCr")) pEl("procEncCr").value = String(picked.cr || 5);
+      if (pEl("procEncFaction")) pEl("procEncFaction").value = String(picked.faction || 7);
+    } catch (_) {}
+  });
+
   pEl("procAddEncBtn")?.addEventListener("click", () => {
     const r = getSelectedRoom();
     if (!r) return;
-    const name = pEl("procEncName").value.trim() || "Dungeon Guard";
+    let picked = null;
+    try {
+      if (pEl("procDungeonFoeRosterSel")?.value) picked = JSON.parse(pEl("procDungeonFoeRosterSel").value);
+    } catch (_) {}
+    const name = pEl("procEncName").value.trim() || picked?.name || "Dungeon Guard";
+    const cnt = Math.max(1, Math.min(10, parseInt(pEl("procEncCount")?.value || "3", 10) || 3));
     r.encounters = r.encounters || [];
     r.encounters.push({
       name,
-      template: "c_orc",
-      cr: parseInt(pEl("procEncCr").value, 10) || 5,
-      count: 1,
+      template: picked?.template || "c_orc",
+      cr: parseInt(pEl("procEncCr").value, 10) || picked?.cr || 5,
+      count: cnt,
       role: pEl("procEncBehavior").value,
-      faction: parseInt(pEl("procEncFaction").value, 10) || 1,
+      faction: parseInt(pEl("procEncFaction").value, 10) || picked?.faction || 7,
       behavior: pEl("procEncBehavior").value,
       spawnRule: pEl("procEncSpawnRule").value,
     });
@@ -3019,9 +3076,59 @@ function bindProceduralEvents() {
       const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
 
       if (procState.viewMode === "grid") {
-        // 1:1 Real NWN2 Floorplan hit-test: click any chamber marker to select & inspect!
+        // 1:1 Real NWN2 Floorplan hit-test: Select existing chamber OR Add Chamber on any stone floor tile!
         if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
-          const m = getRealFloorplanMetrics(canvas.width, canvas.height, procState.plan.realFloorplan);
+          const fp = procState.plan.realFloorplan;
+          const m = getRealFloorplanMetrics(canvas.width, canvas.height, fp);
+          if (procState.gridTool === "stamp_building") {
+            // Convert canvas click back to exact NWN2 world (wx, wy) on the 1:1 floorplan!
+            const wx = Math.round(((mx - m.ox) / m.scale) * m.tileSize * 10) / 10;
+            const wy = Math.round((m.fh - (my - m.oy) / m.scale) * m.tileSize * 10) / 10;
+            const tc = Math.floor(wx / m.tileSize);
+            const tr = Math.floor(wy / m.tileSize);
+            const onFloor = (fp.floorTiles || []).some(([c, r]) => c === tc && r === tr);
+            if (!onFloor) {
+              showToast("Click on any stone floor tile inside the dungeon walls to place a new chamber!", true);
+              return;
+            }
+            const arch = pEl("procStampBldgSel")?.value || "combat_arena";
+            const archObj = procState.archetypes.find((a) => a.id === arch);
+            const newId = `room_c_${Date.now().toString().slice(-4)}`;
+            const newName = `${archObj ? archObj.name : "Custom Chamber"} ${(procState.plan.rooms || []).length + 1}`;
+            const newRm = {
+              id: newId,
+              name: newName,
+              archetype: arch,
+              level: 1,
+              locked: false,
+              x: wx,
+              y: wy,
+              worldPos: [wx, wy],
+              description: `Custom chamber added at (${wx}, ${wy}).`,
+              lighting: { color: "#ffd8a8", intensity: 1.0, flicker: true },
+              audio: { musicDay: 103, musicBattle: 40, ambient: 15 },
+              props: [],
+              encounters: [],
+              loot: [],
+              npcs: [],
+              npc: null,
+              traps: [],
+              dispersion: "spread",
+            };
+            // Insert before Boss Sanctum so Boss stays the final chamber!
+            const rms = procState.plan.rooms || [];
+            const insertAt = rms.length >= 2 ? rms.length - 1 : rms.length;
+            rms.splice(insertAt, 0, newRm);
+            procState.plan.rooms = rms;
+            procState.selectedRoomId = newId;
+            renderSelectedRoomInspector();
+            syncPlanJsonView();
+            drawProcMap();
+            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
+            showToast(`✦ Added "${newName}" at (${wx}, ${wy}) — pick foes from the Dungeon Faction Roster on the right!`);
+            return;
+          }
+
           let best = null;
           let bestDist = 26;
           for (const rm of procState.plan.rooms || []) {
@@ -3137,9 +3244,59 @@ function bindProceduralEvents() {
       const mx = (e.clientX - rect.left - canvas.width / 2) / z + canvas.width / 2;
       const my = (e.clientY - rect.top - canvas.height / 2) / z + canvas.height / 2;
       if (procState.viewMode === "grid") {
-        // 1:1 Real NWN2 Floorplan hit-test: click any chamber marker to select & inspect!
+        // 1:1 Real NWN2 Floorplan hit-test: Select existing chamber OR Add Chamber on any stone floor tile!
         if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
-          const m = getRealFloorplanMetrics(canvas.width, canvas.height, procState.plan.realFloorplan);
+          const fp = procState.plan.realFloorplan;
+          const m = getRealFloorplanMetrics(canvas.width, canvas.height, fp);
+          if (procState.gridTool === "stamp_building") {
+            // Convert canvas click back to exact NWN2 world (wx, wy) on the 1:1 floorplan!
+            const wx = Math.round(((mx - m.ox) / m.scale) * m.tileSize * 10) / 10;
+            const wy = Math.round((m.fh - (my - m.oy) / m.scale) * m.tileSize * 10) / 10;
+            const tc = Math.floor(wx / m.tileSize);
+            const tr = Math.floor(wy / m.tileSize);
+            const onFloor = (fp.floorTiles || []).some(([c, r]) => c === tc && r === tr);
+            if (!onFloor) {
+              showToast("Click on any stone floor tile inside the dungeon walls to place a new chamber!", true);
+              return;
+            }
+            const arch = pEl("procStampBldgSel")?.value || "combat_arena";
+            const archObj = procState.archetypes.find((a) => a.id === arch);
+            const newId = `room_c_${Date.now().toString().slice(-4)}`;
+            const newName = `${archObj ? archObj.name : "Custom Chamber"} ${(procState.plan.rooms || []).length + 1}`;
+            const newRm = {
+              id: newId,
+              name: newName,
+              archetype: arch,
+              level: 1,
+              locked: false,
+              x: wx,
+              y: wy,
+              worldPos: [wx, wy],
+              description: `Custom chamber added at (${wx}, ${wy}).`,
+              lighting: { color: "#ffd8a8", intensity: 1.0, flicker: true },
+              audio: { musicDay: 103, musicBattle: 40, ambient: 15 },
+              props: [],
+              encounters: [],
+              loot: [],
+              npcs: [],
+              npc: null,
+              traps: [],
+              dispersion: "spread",
+            };
+            // Insert before Boss Sanctum so Boss stays the final chamber!
+            const rms = procState.plan.rooms || [];
+            const insertAt = rms.length >= 2 ? rms.length - 1 : rms.length;
+            rms.splice(insertAt, 0, newRm);
+            procState.plan.rooms = rms;
+            procState.selectedRoomId = newId;
+            renderSelectedRoomInspector();
+            syncPlanJsonView();
+            drawProcMap();
+            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
+            showToast(`✦ Added "${newName}" at (${wx}, ${wy}) — pick foes from the Dungeon Faction Roster on the right!`);
+            return;
+          }
+
           let best = null;
           let bestDist = 26;
           for (const rm of procState.plan.rooms || []) {

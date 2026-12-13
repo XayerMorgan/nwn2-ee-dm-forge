@@ -2946,10 +2946,14 @@ def generate_progressive_dungeon_plan(
                 ("longsword", "Runed Chapterhouse Blade"),
                 ("greatsword", "Vanguard Greatsword"),
             ]
-            ml_base, ml_name = mid_loot_opts[(i + _safe_int(plan.get("seed"), 1)) % len(mid_loot_opts)]
-            r["loot"] = [
-                {"name": f"{ml_name} +{rec_enh}", "baseKey": ml_base, "enhancement": rec_enh, "value": rec_enh * 2200}
-            ]
+            # Selective loot placement: only Treasure Vaults, Boss Sanctum, and ~1 in 3 combat chambers get a strongbox!
+            if r.get("archetype") in ("treasure_vault", "boss_chamber") or (i > 0 and i % 3 == 0):
+                ml_base, ml_name = mid_loot_opts[(i + _safe_int(plan.get("seed"), 1)) % len(mid_loot_opts)]
+                r["loot"] = [
+                    {"name": f"{ml_name} +{rec_enh}", "baseKey": ml_base, "enhancement": rec_enh, "value": rec_enh * 2200}
+                ]
+            else:
+                r["loot"] = []
             if include_traps and (i % 2 == 1):
                 trap_names = ["Floor Spike Trap", "Arcane Frost Ward", "Poison Dart Mechanism", "Collapsing Masonry Trap"]
                 r["traps"] = [trap_names[(i + _safe_int(plan.get("seed"), 3)) % len(trap_names)]]
