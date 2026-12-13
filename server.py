@@ -119,7 +119,34 @@ def _detect_runtime_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
-def _detect_nwn2_root() -> Path:
+def _user_settings_path() -> Path:
+    appdata = os.environ.get("APPDATA") or str(Path.home())
+    d = Path(appdata) / "NWN2_EE_DM_Forge"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "settings.json"
+
+
+def _load_user_settings() -> Dict[str, Any]:
+    p = _user_settings_path()
+    if p.is_file():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def _save_user_settings(data: Dict[str, Any]) -> None:
+    p = _user_settings_path()
+    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def _detect_nwn2_root(ignore_saved: bool = False) -> Path:
+    if not ignore_saved:
+        saved = _load_user_settings().get("nwn2Root")
+        if saved and Path(saved).is_dir():
+            return Path(saved).resolve()
+
     env_root = os.environ.get("NWN2_ROOT")
     if env_root and Path(env_root).is_dir():
         return Path(env_root).resolve()
@@ -142,19 +169,130 @@ def _detect_nwn2_root() -> Path:
 
     home = Path.home()
     candidates.extend([
-        home / "OneDrive" / "Documents" / "Neverwinter Nights 2",
         home / "Documents" / "Neverwinter Nights 2",
+        home / "OneDrive" / "Documents" / "Neverwinter Nights 2",
     ])
+    # Also scan OneDrive corporate/personal variants (e.g. OneDrive - Personal, OneDrive - Company)
+    try:
+        for child in home.iterdir():
+            if child.is_dir() and child.name.lower().startswith("onedrive"):
+                candidates.append(child / "Documents" / "Neverwinter Nights 2")
+    except Exception:
+        pass
 
+    # Prefer a candidate that already has localvault, saves, or modules
+    for c in candidates:
+        if c.is_dir() and any((c / sub).is_dir() for sub in ("localvault", "saves", "modules")):
+            return c.resolve()
     for c in candidates:
         if c.is_dir():
             return c.resolve()
     return candidates[0] if candidates else rel_root
 
 
+def _detect_nwn2_data_dir(ignore_saved: bool = False) -> Optional[Path]:
+    if not ignore_saved:
+        saved = _load_user_settings().get("nwn2DataDir")
+        if saved:
+            sp = Path(saved)
+            if (sp / "Data").is_dir():
+                return (sp / "Data").resolve()
+            if sp.is_dir():
+                return sp.resolve()
+
+    env_d = os.environ.get("NWN2_EE_DATA_DIR")
+    if env_d and Path(env_d).is_dir():
+        return Path(env_d).resolve()
+
+    cands: List[Path] = [
+        Path(r"C:\Program Files (x86)\Steam\steamapps\common\NWN2 Enhanced Edition\Data"),
+        Path(r"C:\Program Files (x86)\GOG Galaxy\Games\Neverwinter Nights 2 Enhanced Edition\Data"),
+        Path(r"C:\GOG Games\Neverwinter Nights 2 Enhanced Edition\Data"),
+    ]
+    # Scan all Windows drives (C..Z) for SteamLibrary / Games installs
+    for drv in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+        root = Path(f"{drv}:\\")
+        if not root.exists():
+            continue
+        cands.extend([
+            root / "SteamLibrary" / "steamapps" / "common" / "NWN2 Enhanced Edition" / "Data",
+            root / "Steam" / "steamapps" / "common" / "NWN2 Enhanced Edition" / "Data",
+            root / "Games" / "Steam" / "steamapps" / "common" / "NWN2 Enhanced Edition" / "Data",
+            root / "Games" / "NWN2 Enhanced Edition" / "Data",
+            root / "Program Files (x86)" / "Steam" / "steamapps" / "common" / "NWN2 Enhanced Edition" / "Data",
+        ])
+    for c in cands:
+        if c.is_dir():
+            return c.resolve()
+    return ASSET_INDEX.data_dir
+
+
+def _apply_nwn2_paths(root_str: str = "", data_str: str = "") -> Dict[str, Any]:
+    global NWN2_ROOT, SAVES_DIR
+    cfg = _load_user_settings()
+    if root_str:
+        rp = Path(root_str.strip()).expanduser()
+        if not rp.is_dir():
+            raise ValueError(f"Documents folder does not exist: {rp}")
+        NWN2_ROOT = rp.resolve()
+        SAVES_DIR = NWN2_ROOT / "saves"
+        (NWN2_ROOT / "modules").mkdir(parents=True, exist_ok=True)
+        cfg["nwn2Root"] = str(NWN2_ROOT)
+    if data_str:
+        dp = Path(data_str.strip()).expanduser()
+        if (dp / "Data").is_dir():
+            dp = (dp / "Data").resolve()
+        if not dp.is_dir():
+            raise ValueError(f"NWN2:EE Game/Data folder does not exist: {dp}")
+        ASSET_INDEX.data_dir = dp.resolve()
+        cfg["nwn2DataDir"] = str(ASSET_INDEX.data_dir)
+    _save_user_settings(cfg)
+    return _get_paths_status()
+
+
+def _get_paths_status() -> Dict[str, Any]:
+    data_dir = ASSET_INDEX.data_dir
+    mods_dir = (data_dir.parent / "Modules") if data_dir else None
+    user_mods = NWN2_ROOT / "modules"
+    mod_count = len(list_nwn2_modules(NWN2_ROOT)) if user_mods.is_dir() else 0
+    return {
+        "nwn2Root": str(NWN2_ROOT),
+        "nwn2RootExists": NWN2_ROOT.is_dir(),
+        "nwn2DataDir": str(data_dir) if data_dir else "",
+        "nwn2DataDirExists": bool(data_dir and data_dir.is_dir()),
+        "gameModulesExists": bool(mods_dir and mods_dir.is_dir()),
+        "userModulesDir": str(user_mods),
+        "userModuleCount": mod_count,
+    }
+
+
+def _browse_windows_folder(title: str = "Select Folder", initial_dir: str = "") -> str:
+    import subprocess
+    safe_title = title.replace("'", "''")
+    safe_init = initial_dir.replace("'", "''")
+    ps = (
+        "Add-Type -AssemblyName System.Windows.Forms; "
+        "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+        f"$f.Description = '{safe_title}'; "
+        "$f.UseDescriptionForTitle = $true; "
+        + (f"if (Test-Path '{safe_init}') {{ $f.SelectedPath = '{safe_init}' }}; " if safe_init else "")
+        + "if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.SelectedPath }"
+    )
+    res = subprocess.run(
+        ["powershell", "-NoProfile", "-STA", "-Command", ps],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return (res.stdout or "").strip()
+
+
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "2.13.0"
+APP_VERSION = "2.14.0"
 NWN2_ROOT = _detect_nwn2_root()
+_detected_data = _detect_nwn2_data_dir()
+if _detected_data and _detected_data.is_dir():
+    ASSET_INDEX.data_dir = _detected_data
 STATIC_DIR = _detect_static_dir()
 BACKUP_DIR = TOOL_DIR / "backups"
 CUSTOM_ITEMS_DIR = TOOL_DIR / "custom_items"
@@ -1095,6 +1233,10 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json({"logs": get_ai_transactions()})
                 return
 
+            if route == "/api/settings/paths":
+                self.send_json(_get_paths_status())
+                return
+
             if route == "/api/procedural/modules":
                 self.send_json({"modules": list_nwn2_modules(NWN2_ROOT)})
                 return
@@ -1303,6 +1445,30 @@ class ForgeHandler(BaseHTTPRequestHandler):
                     self.send_json({"ok": True, "source": "lm_studio", "dialogue": parsed})
                 else:
                     self.send_json({"ok": True, "source": "fallback", "dialogue": fallback, "note": err or "Fallback template used"})
+                return
+
+            if route == "/api/settings/paths":
+                res = _apply_nwn2_paths(str(body.get("nwn2Root", "")), str(body.get("nwn2DataDir", "")))
+                self.send_json({"ok": True, **res})
+                return
+
+            if route == "/api/settings/autodetect":
+                found_root = _detect_nwn2_root(ignore_saved=True)
+                found_data = _detect_nwn2_data_dir(ignore_saved=True)
+                self.send_json({
+                    "ok": True,
+                    "nwn2Root": str(found_root) if found_root else "",
+                    "nwn2RootExists": bool(found_root and found_root.is_dir()),
+                    "nwn2DataDir": str(found_data) if found_data else "",
+                    "nwn2DataDirExists": bool(found_data and found_data.is_dir()),
+                })
+                return
+
+            if route == "/api/settings/browse-folder":
+                title = str(body.get("title", "Select NWN2 Folder"))
+                initial = str(body.get("initialDir", ""))
+                chosen = _browse_windows_folder(title, initial)
+                self.send_json({"ok": True, "path": chosen})
                 return
 
             if route == "/api/procedural/export":

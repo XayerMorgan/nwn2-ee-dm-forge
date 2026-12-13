@@ -3628,3 +3628,103 @@ function bindRoomContainerEvents() {
 }
 
 window.addEventListener("DOMContentLoaded", bindRoomContainerEvents);
+
+// ==================== NWN2 DIRECTORY PICKER & AUTO-DETECT (v2.14.0) ====================
+async function refreshNwn2PathsUi() {
+  try {
+    const st = await apiGet("/api/settings/paths");
+    if (pEl("settingsNwn2RootInput")) pEl("settingsNwn2RootInput").value = st.nwn2Root || "";
+    if (pEl("settingsNwn2DataInput")) pEl("settingsNwn2DataInput").value = st.nwn2DataDir || "";
+    const rStat = pEl("settingsRootStatus");
+    if (rStat) {
+      rStat.textContent = st.nwn2RootExists ? `✓ Found (${st.userModuleCount} modules)` : "✕ Folder Not Found";
+      rStat.style.color = st.nwn2RootExists ? "#86efac" : "#ffb3b8";
+    }
+    const dStat = pEl("settingsDataStatus");
+    if (dStat) {
+      dStat.textContent = st.nwn2DataDirExists ? "✓ Game Assets Ready" : "✕ Game Folder Not Found";
+      dStat.style.color = st.nwn2DataDirExists ? "#86efac" : "#ffb3b8";
+    }
+    const badge = pEl("settingsPathsBadge");
+    if (badge) {
+      if (st.nwn2RootExists && st.nwn2DataDirExists) {
+        badge.textContent = "✓ Both Folders Verified";
+        badge.className = "tag-safe";
+      } else {
+        badge.textContent = "⚠ Select Missing Folder";
+        badge.className = "tag-warn";
+      }
+    }
+    if (pEl("rootPathDisplay") && st.nwn2Root) {
+      pEl("rootPathDisplay").title = `NWN2 Root: ${st.nwn2Root}`;
+    }
+  } catch (err) {
+    console.warn("refreshNwn2PathsUi:", err);
+  }
+}
+
+function bindNwn2PathsSettings() {
+  refreshNwn2PathsUi();
+
+  pEl("settingsBrowseRootBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/settings/browse-folder", {
+        title: "Select your Neverwinter Nights 2 Documents folder (contains localvault / saves / modules)",
+        initialDir: pEl("settingsNwn2RootInput")?.value || "",
+      });
+      if (res.path && pEl("settingsNwn2RootInput")) {
+        pEl("settingsNwn2RootInput").value = res.path;
+        showToast(`Selected Documents folder: ${res.path} — click Save & Apply Paths!`);
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  pEl("settingsBrowseDataBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/settings/browse-folder", {
+        title: "Select your NWN2 Enhanced Edition install folder (or its Data subfolder)",
+        initialDir: pEl("settingsNwn2DataInput")?.value || "",
+      });
+      if (res.path && pEl("settingsNwn2DataInput")) {
+        pEl("settingsNwn2DataInput").value = res.path;
+        showToast(`Selected Game folder: ${res.path} — click Save & Apply Paths!`);
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  pEl("settingsAutoDetectPathsBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/settings/autodetect", {});
+      if (res.nwn2Root && pEl("settingsNwn2RootInput")) pEl("settingsNwn2RootInput").value = res.nwn2Root;
+      if (res.nwn2DataDir && pEl("settingsNwn2DataInput")) pEl("settingsNwn2DataInput").value = res.nwn2DataDir;
+      showToast(
+        res.nwn2RootExists || res.nwn2DataDirExists
+          ? "🔍 Auto-detected NWN2 folders — click Save & Apply Paths to lock them in!"
+          : "Could not auto-find NWN2 folders on this PC — click 📂 Browse to choose manually.",
+        !(res.nwn2RootExists || res.nwn2DataDirExists)
+      );
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  pEl("settingsSavePathsBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/settings/paths", {
+        nwn2Root: pEl("settingsNwn2RootInput")?.value.trim() || "",
+        nwn2DataDir: pEl("settingsNwn2DataInput")?.value.trim() || "",
+      });
+      await refreshNwn2PathsUi();
+      try { await loadProceduralModulesList(); } catch (_) {}
+      showToast(`💾 Saved NWN2 paths! Modules folder ready (${res.userModuleCount} modules).`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindNwn2PathsSettings);

@@ -42,8 +42,10 @@ from gff import (
     GFF_FLOAT,
     GFF_INT,
     GFF_LIST,
+    GFF_SHORT,
     GFF_STRUCT,
     GFF_VOID,
+    GFF_WORD,
     GffField,
     GffFile,
     GffLocString,
@@ -780,6 +782,120 @@ def _load_base_door_struct() -> Optional[GffStruct]:
     return None
 
 
+def _build_clean_module_ifo_bytes(mod_name: str, entry_area: str = "pr_area_1") -> bytes:
+    """Synthesize a 100% valid NWN2:EE module.IFO GFF from scratch — ZERO dependency on Fighting Arena!"""
+    root = GffStruct(
+        struct_id=0xFFFFFFFF,
+        fields={
+            "Mod_ID": GffField(GFF_VOID, uuid.uuid4().bytes),
+            "Mod_MinGameVer": GffField(GFF_CEXOS_STRING, "1.23"),
+            "Expansion_Pack": GffField(GFF_WORD, 7),
+            "Mod_Name": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, mod_name)])),
+            "Mod_Tag": GffField(GFF_CEXOS_STRING, "PROC_MODULE"),
+            "Mod_Description": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Procedurally forged NWN2:EE adventure: {mod_name}")])),
+            "Mod_IsSaveGame": GffField(GFF_BYTE, 0),
+            "Mod_Entry_Area": GffField(GFF_CRESREF, entry_area),
+            "Mod_Entry_X": GffField(GFF_FLOAT, 20.0),
+            "Mod_Entry_Y": GffField(GFF_FLOAT, 20.0),
+            "Mod_Entry_Z": GffField(GFF_FLOAT, 0.0),
+            "Mod_Entry_Dir_X": GffField(GFF_FLOAT, 0.0),
+            "Mod_Entry_Dir_Y": GffField(GFF_FLOAT, 1.0),
+            "Mod_Area_list": GffField(GFF_LIST, [GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, entry_area)})]),
+            "Mod_Expan_List": GffField(GFF_LIST, []),
+            "Mod_HakList": GffField(GFF_LIST, []),
+            "Mod_CutSceneList": GffField(GFF_LIST, []),
+            "Mod_GVar_List": GffField(GFF_LIST, []),
+            "Mod_DawnHour": GffField(GFF_BYTE, 6),
+            "Mod_DuskHour": GffField(GFF_BYTE, 18),
+            "Mod_MinPerHour": GffField(GFF_BYTE, 2),
+            "Mod_StartMonth": GffField(GFF_BYTE, 6),
+            "Mod_StartDay": GffField(GFF_BYTE, 1),
+            "Mod_StartHour": GffField(GFF_BYTE, 12),
+            "Mod_StartYear": GffField(GFF_DWORD, 1374),
+            "Mod_XPScale": GffField(GFF_BYTE, 10),
+            "Mod_Creator_ID": GffField(GFF_INT, 2),
+            "Mod_Version": GffField(GFF_DWORD, 3),
+        },
+    )
+    return serialize_gff(GffFile("IFO ", "V3.2", root))
+
+
+def _build_clean_module_jrl_bytes() -> bytes:
+    """Synthesize a clean empty NWN2:EE module.JRL GFF."""
+    root = GffStruct(struct_id=0xFFFFFFFF, fields={"Categories": GffField(GFF_LIST, [])})
+    return serialize_gff(GffFile("JRL ", "V3.2", root))
+
+
+def _make_proto_waypoint() -> GffStruct:
+    return GffStruct(
+        struct_id=5,
+        fields={
+            "Appearance": GffField(GFF_BYTE, 4),
+            "LinkedTo": GffField(GFF_CEXOS_STRING, ""),
+            "TemplateResRef": GffField(GFF_CRESREF, "nw_waypoint001"),
+            "Tag": GffField(GFF_CEXOS_STRING, "PROC_WP"),
+            "LocalizedName": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, "Waypoint")])),
+            "Description": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, "")])),
+            "HasMapNote": GffField(GFF_BYTE, 1),
+            "MapNote": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, "Chamber")])),
+            "MapNoteEnabled": GffField(GFF_BYTE, 1),
+            "XPosition": GffField(GFF_FLOAT, 20.0),
+            "YPosition": GffField(GFF_FLOAT, 20.0),
+            "ZPosition": GffField(GFF_FLOAT, 0.0),
+            "XOrientation": GffField(GFF_FLOAT, 0.0),
+            "YOrientation": GffField(GFF_FLOAT, 1.0),
+            "GUID": GffField(GFF_VOID, uuid.uuid4().bytes),
+        },
+    )
+
+
+def _make_proto_placeable() -> GffStruct:
+    return GffStruct(
+        struct_id=9,
+        fields={
+            "AnimationState": GffField(GFF_BYTE, 0),
+            "Appearance": GffField(GFF_DWORD, 750),
+            "AutoRemoveKey": GffField(GFF_BYTE, 0),
+            "Bearing": GffField(GFF_FLOAT, 0.0),
+            "CloseLockDC": GffField(GFF_BYTE, 0),
+            "CurrentHP": GffField(GFF_SHORT, 15),
+            "Description": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, "A sturdy iron-bound chest.")])),
+            "DisarmDC": GffField(GFF_BYTE, 15),
+            "Faction": GffField(GFF_DWORD, 1),
+            "Fort": GffField(GFF_BYTE, 16),
+            "HP": GffField(GFF_SHORT, 15),
+            "Hardness": GffField(GFF_BYTE, 5),
+            "HasInventory": GffField(GFF_BYTE, 1),
+            "Interruptable": GffField(GFF_BYTE, 1),
+            "ItemList": GffField(GFF_LIST, []),
+            "KeyName": GffField(GFF_CEXOS_STRING, ""),
+            "KeyRequired": GffField(GFF_BYTE, 0),
+            "LocName": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, "Strongbox")])),
+            "Lockable": GffField(GFF_BYTE, 0),
+            "Locked": GffField(GFF_BYTE, 0),
+            "OpenLockDC": GffField(GFF_BYTE, 0),
+            "Plot": GffField(GFF_BYTE, 0),
+            "PortraitId": GffField(GFF_WORD, 420),
+            "Ref": GffField(GFF_BYTE, 0),
+            "Static": GffField(GFF_BYTE, 0),
+            "Tag": GffField(GFF_CEXOS_STRING, "PR_CHEST"),
+            "TemplateResRef": GffField(GFF_CRESREF, "plc_mc_chest01"),
+            "TrapDetectDC": GffField(GFF_BYTE, 0),
+            "TrapDetectable": GffField(GFF_BYTE, 1),
+            "TrapDisarmable": GffField(GFF_BYTE, 1),
+            "TrapFlag": GffField(GFF_BYTE, 0),
+            "TrapOneShot": GffField(GFF_BYTE, 1),
+            "TrapType": GffField(GFF_BYTE, 0),
+            "Type": GffField(GFF_BYTE, 0),
+            "Useable": GffField(GFF_BYTE, 1),
+            "Will": GffField(GFF_BYTE, 0),
+            "X": GffField(GFF_FLOAT, 20.0),
+            "Y": GffField(GFF_FLOAT, 20.0),
+            "Z": GffField(GFF_FLOAT, 0.0),
+        },
+    )
+
+
 def export_procedural_nwn2_module(
     nwn2_root: Path,
     backup_dir: Path,
@@ -800,41 +916,57 @@ def export_procedural_nwn2_module(
     if mod_dir.parent != (nwn2_root / "modules").resolve():
         raise ValueError("Invalid module folder name.")
 
-    shell_dir = nwn2_root / "modules" / "Fighting Arena"
-    if not (shell_dir / "module.IFO").is_file() and not (shell_dir / "module.ifo").is_file():
-        raise FileNotFoundError("Base NWN2 EE module shell (modules/Fighting Arena) not found.")
-
     mod_dir.mkdir(parents=True, exist_ok=True)
 
+    # Optional legacy shell fallback (Fighting Arena if present), but 100% SELF-CONTAINED on any fresh PC!
+    shell_dir = nwn2_root / "modules" / "Fighting Arena"
+    has_legacy_shell = shell_dir.is_dir() and ((shell_dir / "module.IFO").is_file() or (shell_dir / "module.ifo").is_file())
+
     def _find_shell(fname: str) -> Optional[Path]:
+        if not has_legacy_shell:
+            return None
         p = shell_dir / fname
         if p.is_file():
             return p
         matches = [x for x in shell_dir.iterdir() if x.name.lower() == fname.lower()]
         return matches[0] if matches else None
 
-    # Copy module.IFO and module.JRL; compile custom module repute.FAC with guaranteed harmless Commoner (2)!
-    for mfile in ("module.IFO", "module.JRL"):
-        src = _find_shell(mfile)
-        if src:
-            shutil.copy2(src, mod_dir / mfile)
+    # Write module.IFO & module.JRL (synthesized cleanly from scratch when Fighting Arena isn't present!)
+    ifo_src = _find_shell("module.IFO")
+    if ifo_src:
+        shutil.copy2(ifo_src, mod_dir / "module.IFO")
+    else:
+        (mod_dir / "module.IFO").write_bytes(_build_clean_module_ifo_bytes(clean_folder, "pr_area_1"))
+    jrl_src = _find_shell("module.JRL")
+    if jrl_src:
+        shutil.copy2(jrl_src, mod_dir / "module.JRL")
+    else:
+        (mod_dir / "module.JRL").write_bytes(_build_clean_module_jrl_bytes())
+
     fac_cfg = plan.get("factions") if isinstance(plan.get("factions"), dict) else default_module_factions(str(plan.get("faction", "Shadow Syndicate")))
     (mod_dir / "repute.FAC").write_bytes(build_repute_fac_bytes(fac_cfg))
 
-    # Read prototype area files once
-    shell_are_bytes = _find_shell("area1.ARE").read_bytes()
-    shell_git_bytes = _find_shell("area1.GIT").read_bytes()
+    # Read optional legacy prototype area files if present, else use pure synthesized GFF prototypes!
+    shell_are_p = _find_shell("area1.ARE")
+    shell_git_p = _find_shell("area1.GIT")
+    shell_are_bytes = shell_are_p.read_bytes() if shell_are_p else b""
+    shell_git_bytes = shell_git_p.read_bytes() if shell_git_p else b""
     shell_gic_path = _find_shell("area1.GIC")
     shell_trn_path = _find_shell("area1.TRN")
     shell_trx_path = _find_shell("area1.trx")
 
-    base_git = parse_gff(shell_git_bytes).root
-    orig_wps = base_git.get("WaypointList", []) or []
-    orig_lights = base_git.get("LightList", []) or []
-    orig_plcs = base_git.get("Placeable List", []) or []
-    proto_wp = copy.deepcopy(orig_wps[0]) if orig_wps else None
-    proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
-    proto_plc = copy.deepcopy(orig_plcs[0]) if orig_plcs else None
+    if shell_git_bytes:
+        base_git = parse_gff(shell_git_bytes).root
+        orig_wps = base_git.get("WaypointList", []) or []
+        orig_lights = base_git.get("LightList", []) or []
+        orig_plcs = base_git.get("Placeable List", []) or []
+        proto_wp = copy.deepcopy(orig_wps[0]) if orig_wps else _make_proto_waypoint()
+        proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
+        proto_plc = copy.deepcopy(orig_plcs[0]) if orig_plcs else _make_proto_placeable()
+    else:
+        proto_wp = _make_proto_waypoint()
+        proto_light = None
+        proto_plc = _make_proto_placeable()
     proto_door = _load_base_door_struct()
 
     rooms = plan.get("rooms") or []

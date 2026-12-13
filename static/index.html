@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.13.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v2.14.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1585,6 +1585,36 @@
                 </div>
               </div>
 
+              <!-- SECTION 0: NWN2:EE DOCUMENTS & GAME INSTALL DIRECTORIES (v2.14.0) -->
+              <section class="lcars-ai-deck" aria-label="NWN2 Directory Settings" style="border-left-color: var(--lcars-gold);">
+                <div class="lcars-deck-head">
+                  <div class="lcars-deck-title">
+                    <span>📂 NWN2:EE FOLDERS • DOCUMENTS &amp; GAME INSTALL</span>
+                    <span id="settingsPathsBadge" class="tag-gold">Checking...</span>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="settingsAutoDetectPathsBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">🔍 Auto-Detect Folders</button>
+                    <button type="button" id="settingsSavePathsBtn" class="btn-gold" style="padding:6px 14px; font-size:12.5px;">💾 Save &amp; Apply Paths</button>
+                  </div>
+                </div>
+                <div class="mini-grid" style="margin-top:8px;">
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="settingsNwn2RootInput">NWN2 Documents Folder (contains <code>localvault/</code>, <code>saves/</code>, <code>modules/</code>) <span id="settingsRootStatus" style="font-weight:700;"></span></label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="settingsNwn2RootInput" class="forge-input" placeholder="e.g. C:\Users\You\Documents\Neverwinter Nights 2" style="flex:1;" />
+                      <button type="button" id="settingsBrowseRootBtn" class="pill-btn" title="Open Windows Folder Picker">📂 Browse...</button>
+                    </div>
+                  </div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="settingsNwn2DataInput">NWN2:EE Game Install / <code>Data</code> Folder (Steam or GOG) <span id="settingsDataStatus" style="font-weight:700;"></span></label>
+                    <div style="display:flex; gap:6px;">
+                      <input type="text" id="settingsNwn2DataInput" class="forge-input" placeholder="e.g. C:\Program Files (x86)\Steam\steamapps\common\NWN2 Enhanced Edition\Data" style="flex:1;" />
+                      <button type="button" id="settingsBrowseDataBtn" class="pill-btn" title="Open Windows Folder Picker">📂 Browse...</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
               <!-- SECTION 1: AI BACKEND (LM STUDIO / OPENAI-COMPATIBLE) -->
               <section class="lcars-ai-deck" aria-label="AI Backend Configuration">
                 <div class="lcars-deck-head">
@@ -1731,7 +1761,7 @@
     </div>
   </div>
 
-  <!-- Dedicated Room Container Editor Modal (v2.13.0) -->
+  <!-- Dedicated Room Container Editor Modal (v2.14.0) -->
   <div id="roomContainerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rcModalTitle">
     <div class="modal-card" style="width:min(1120px, 95vw); max-width:1120px; max-height:90vh; display:flex; flex-direction:column; padding:18px 20px; gap:14px; overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border-gold); padding-bottom:10px;">
