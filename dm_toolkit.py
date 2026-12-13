@@ -17,17 +17,26 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from gff import (
+    GFF_BYTE as TYPE_BYTE,
+    GFF_CEXOS_STRING as TYPE_STRING,
+    GFF_DWORD as TYPE_DWORD,
+    GFF_FLOAT as TYPE_FLOAT,
+    GFF_INT as TYPE_INT,
+    GFF_LIST as TYPE_LIST,
     GffField,
+    GffFile,
     GffStruct,
-    TYPE_BYTE,
-    TYPE_DWORD,
-    TYPE_FLOAT,
-    TYPE_INT,
-    TYPE_LIST,
-    TYPE_STRING,
-    read_gff,
-    write_gff,
+    parse_gff,
+    serialize_gff,
 )
+
+
+def read_gff(path: Path) -> GffFile:
+    return parse_gff(path.read_bytes())
+
+
+def write_gff(gff: GffFile, path: Path) -> None:
+    path.write_bytes(serialize_gff(gff))
 
 APPDATA_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "NWN2_EE_DM_Forge"
 TOOLKIT_STATE_PATH = APPDATA_DIR / "dm_toolkit.json"
