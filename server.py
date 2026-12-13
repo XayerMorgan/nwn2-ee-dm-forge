@@ -1276,7 +1276,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/dm/status":
-                install = detect_nwn2_install_and_goat(_find_data_dir())
+                install = detect_nwn2_install_and_goat(ASSET_INDEX.data_dir)
                 state = load_toolkit_state()
                 # Collect all .bic files across localvault / dmvault / servervault for quick inspection
                 bics: List[Dict[str, str]] = []
@@ -1297,7 +1297,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/dm/spec":
-                spec_path = APP_DIR / "docs" / "nwn2-ee-dm-tools-spec.md"
+                spec_path = STATIC_DIR.parent / "docs" / "nwn2-ee-dm-tools-spec.md"
                 txt = spec_path.read_text(encoding="utf-8") if spec_path.exists() else "# NWN2:EE DM Tools Specification\n\nSpecification file not found."
                 self.send_json({"ok": True, "markdown": txt})
                 return
@@ -1645,7 +1645,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/dm/launch":
-                install = detect_nwn2_install_and_goat(_find_data_dir())
+                install = detect_nwn2_install_and_goat(ASSET_INDEX.data_dir)
                 is_ts = bool(body.get("toolset", False))
                 exe = str(body.get("exePath") or (install["toolsetExe"] if is_ts else install["nwn2Exe"])).strip()
                 res = launch_nwn2_client(
