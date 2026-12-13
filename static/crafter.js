@@ -235,12 +235,14 @@ async function initItemCrafter() {
 
 const MODULE_META = {
   "home-launcher": { label: "Main Menu", icon: "assets/crest.jpg" },
+  "forge-hub": { label: "Forge & Bestiary", icon: "assets/nav_character_forge.jpg" },
+  "world-hub": { label: "World & Adventure Studio", icon: "assets/nav_world_atlas.jpg" },
   "character-forge": { label: "Character Forge", icon: "assets/nav_character_forge.jpg" },
   "item-crafter": { label: "Item Crafter", icon: "assets/nav_item_crafter.jpg" },
   "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
   "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
   "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.jpg" },
-  "dm-toolkit": { label: "Live DM Command Deck", icon: "assets/nav_dm_toolkit.jpg" },
+  "dm-toolkit": { label: "Live DM Tabletop", icon: "assets/nav_dm_toolkit.jpg" },
   "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
 };
 
@@ -248,6 +250,8 @@ function switchForgeModule(mod) {
   const target = MODULE_META[mod] ? mod : "home-launcher";
   const stages = {
     "home-launcher": cEl("homeLauncherStage"),
+    "forge-hub": cEl("forgeHubStage"),
+    "world-hub": cEl("worldHubStage"),
     "character-forge": cEl("characterForgeStage"),
     "item-crafter": cEl("itemCrafterStage"),
     "creature-tuner": cEl("creatureTunerStage"),

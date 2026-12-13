@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.1.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.2.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -34,15 +34,27 @@
             <img id="activeModuleIcon" src="assets/nav_character_forge.jpg" alt="" width="24" height="24" />
             <span id="activeModuleLabel">Character Forge</span>
           </div>
-          <!-- Context Pillar Sub-Switcher (keeps 3 Pillars unified & effortless!) -->
-          <div id="forgePillarNav" class="quick-pills hidden" style="margin:0; gap:4px;" role="group" aria-label="Heroes, Gear & Bestiary">
-            <button type="button" class="pill-btn pillar-sub-btn" data-module="character-forge">⚔ Heroes</button>
-            <button type="button" class="pill-btn pillar-sub-btn" data-module="item-crafter">🛡 Items</button>
-            <button type="button" class="pill-btn pillar-sub-btn" data-module="creature-tuner">🐉 Creatures</button>
+          <!-- Graphic Medallion Pillar Sub-Switcher (Always visible & unmistakable inside sub-modules!) -->
+          <div id="forgePillarNav" class="quick-pills hidden" style="margin:0; gap:6px;" role="group" aria-label="Forge and Bestiary Sub-Modules">
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="forge-hub" title="Back to Forge &amp; Bestiary Hub" style="padding:4px 9px; border-color:rgba(217,174,95,0.4);">◂ Hub</button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="character-forge" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_character_forge.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>Character Forge</span>
+            </button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="item-crafter" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_item_crafter.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>Item Crafter</span>
+            </button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="creature-tuner" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_creature_tuner.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>Creature Tuner</span>
+            </button>
           </div>
-          <div id="worldPillarNav" class="quick-pills hidden" style="margin:0; gap:4px;" role="group" aria-label="World & Adventure Studio">
-            <button type="button" class="pill-btn pillar-sub-btn" data-module="world-atlas">🗺 World Atlas</button>
-            <button type="button" class="pill-btn pillar-sub-btn" data-module="procedural-studio">🏰 Area Forge</button>
+          <div id="worldPillarNav" class="quick-pills hidden" style="margin:0; gap:6px;" role="group" aria-label="World and Adventure Studio Sub-Modules">
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="world-hub" title="Back to World &amp; Adventure Hub" style="padding:4px 9px; border-color:rgba(217,174,95,0.4);">◂ Hub</button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="procedural-studio" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_procedural_studio.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--lcars-teal);" /><span>Procedural Area Forge</span>
+            </button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="world-atlas" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_world_atlas.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>World &amp; Campaign Atlas</span>
+            </button>
           </div>
           <div class="forge-audio-dock" role="group" aria-label="Audio & Help Controls">
             <button type="button" id="headerVoiceToggleBtn" class="dock-toggle-btn active" aria-pressed="true" title="Toggle Professor Charlie DM Voiceover On/Off">
@@ -124,7 +136,7 @@
             </div>
 
             <div class="got-tile-grid" role="navigation" aria-label="DM Forge Core Pillars" style="grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px;">
-              <button type="button" class="got-tile accent-gold" data-module="character-forge">
+              <button type="button" class="got-tile accent-gold" data-module="forge-hub">
                 <span class="got-tile-rail" aria-hidden="true"></span>
                 <span class="got-tile-num">01</span>
                 <div class="got-tile-medallion">
@@ -138,7 +150,7 @@
                 <span class="got-tile-enter" aria-hidden="true">OPEN FORGE →</span>
               </button>
 
-              <button type="button" class="got-tile accent-teal" data-module="procedural-studio">
+              <button type="button" class="got-tile accent-teal" data-module="world-hub">
                 <span class="got-tile-rail" aria-hidden="true"></span>
                 <span class="got-tile-num">02</span>
                 <div class="got-tile-medallion">
@@ -167,14 +179,123 @@
               </button>
             </div>
 
-            <!-- Subtle, Elegant Quick-Jump Strip (No Clutter!) -->
-            <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px; opacity:0.9;">
-              <button type="button" class="pill-btn" data-module="world-atlas" style="border-color:var(--border-gold); color:var(--gold-bright);">🗺️ Jump Straight to World Atlas</button>
-              <button type="button" class="pill-btn" data-module="item-crafter">🛡 Item Crafter</button>
-              <button type="button" class="pill-btn" data-module="creature-tuner">🐉 Creature Tuner</button>
+            <!-- Subtle Utility Strip (Reference Guides & Hardware Settings) -->
+            <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:18px; opacity:0.92;">
               <button type="button" id="openGuideHeaderBtn" class="pill-btn">🎨 Visual Race Guide ↗</button>
               <button type="button" id="openHelpTileBtn" class="pill-btn">📖 Field Guide &amp; Help ↗</button>
               <button type="button" class="pill-btn" data-module="settings">⚙ AI, Mic &amp; Folders</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIER-2 GRAPHIC SUB-DECK: 01 • FORGE & BESTIARY HUB (v4.2.0) -->
+        <div id="forgeHubStage" class="module-stage hidden">
+          <div class="got-lcars-home">
+            <div class="got-lcars-hero" style="margin-bottom:18px;">
+              <div class="got-lcars-elbow" aria-hidden="true">
+                <span class="elbow-cap">PILLAR 01 // FORGE</span>
+                <span class="elbow-bar"></span>
+                <span class="elbow-chip">HEROES • ITEMS • CREATURES</span>
+              </div>
+              <div class="got-hero-row">
+                <div>
+                  <div class="got-hero-kicker">SELECT YOUR CRAFTING WORKSPACE</div>
+                  <h2 class="got-hero-title">Forge &amp; Bestiary</h2>
+                  <p class="got-hero-sub">Choose whether to edit Heroes &amp; Saved Games, forge enchanted 3D Weapons &amp; Armor, or scale NWN2:EE Monsters &amp; Bosses.</p>
+                </div>
+              </div>
+            </div>
+            <div class="got-tile-grid" role="navigation" aria-label="Forge and Bestiary Sub-Modules" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:18px;">
+              <button type="button" class="got-tile accent-gold" data-module="character-forge">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">01</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_character_forge.jpg" alt="" width="92" height="92" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">VAULT GRIMOIRE</div>
+                  <h3 class="got-tile-title">Character Forge</h3>
+                  <p class="got-tile-desc">Edit Local, DM, Server &amp; Saved Game heroes + story companions. Levels 1–30, Gold, Attributes, Full Class Respec, 93 Voices, Armory &amp; Live 3D Model.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">ENTER CHARACTER FORGE →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-amber" data-module="item-crafter">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">02</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_item_crafter.jpg" alt="" width="92" height="92" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">ARCANE ANVIL</div>
+                  <h3 class="got-tile-title">Item Crafter Studio</h3>
+                  <p class="got-tile-desc">Mix 3D Blade/Hilt/Pommel parts, RGB tints, and 17 verified NWN2:EE enchantments with live 3D inspection and 1-click backpack delivery.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN ITEM CRAFTER →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-crimson" data-module="creature-tuner">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">03</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_creature_tuner.jpg" alt="" width="92" height="92" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">MONSTER BESTIARY</div>
+                  <h3 class="got-tile-title">Creature Creator &amp; NPC Tuner</h3>
+                  <p class="got-tile-desc">Clone &amp; scale 493 NWN2:EE bestiary blueprints from CR 1 minions to CR 20 Raid Bosses with Factions, Voices, AI scripts &amp; live 3D preview.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN CREATURE TUNER →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIER-2 GRAPHIC SUB-DECK: 02 • WORLD & ADVENTURE STUDIO HUB (v4.2.0) -->
+        <div id="worldHubStage" class="module-stage hidden">
+          <div class="got-lcars-home">
+            <div class="got-lcars-hero" style="margin-bottom:18px;">
+              <div class="got-lcars-elbow" aria-hidden="true">
+                <span class="elbow-cap">PILLAR 02 // REALMS</span>
+                <span class="elbow-bar"></span>
+                <span class="elbow-chip">TACTICAL AREAS • STRATEGIC ATLAS</span>
+              </div>
+              <div class="got-hero-row">
+                <div>
+                  <div class="got-hero-kicker">CHOOSE TACTICAL AREA BUILDING OR STRATEGIC WORLD BUILDING</div>
+                  <h2 class="got-hero-title">World &amp; Adventure Studio</h2>
+                  <p class="got-hero-sub">Build individual playable Dungeons, Cities, and Outdoor Wildernesses — or zoom out to your Illustrated World Map Overlay and stitch 20 modules into one campaign.</p>
+                </div>
+              </div>
+            </div>
+            <div class="got-tile-grid" role="navigation" aria-label="World and Adventure Studio Sub-Modules" style="grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:22px;">
+              <button type="button" class="got-tile accent-teal" data-module="procedural-studio">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">01</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_procedural_studio.jpg" alt="" width="96" height="96" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">TACTICAL AREA FORGE</div>
+                  <h3 class="got-tile-title">Procedural Area Forge</h3>
+                  <p class="got-tile-desc">4-Stage LCARS workflow for Dungeons, Cities &amp; Outdoor Wildernesses — LM Studio AI or Offline, 1:1 NWN2 Floorplan, Room Container Editor, Factions, Cast &amp; `.DLG` compiler.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">FORGE AN AREA →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-gold" data-module="world-atlas">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">02</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_world_atlas.jpg" alt="" width="96" height="96" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">STRATEGIC OVERWORLD &amp; STITCHER</div>
+                  <h3 class="got-tile-title">World &amp; Campaign Atlas</h3>
+                  <p class="got-tile-desc">Ingest illustrated world maps (e.g. <em>The Obsidian Citadels</em>), draw &amp; drag module regions, wire bidirectional travel portals, save <code>.campaign.json</code>, and stitch up to 20 modules.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN WORLD ATLAS →</span>
+              </button>
             </div>
           </div>
         </div>
