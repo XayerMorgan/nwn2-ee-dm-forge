@@ -89,6 +89,7 @@ from procedural_studio import (
     populate_room_cast_with_lm_studio,
     test_lm_studio,
 )
+from world_stitcher import stitch_nwn2_campaign
 from procedural_tools import (
     BEHAVIORS,
     PLACEABLE_CATALOG,
@@ -313,7 +314,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "2.16.0"
+APP_VERSION = "3.0.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1530,6 +1531,17 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 src = Path(chosen)
                 loaded = json.loads(src.read_text(encoding="utf-8"))
                 self.send_json({"ok": True, "path": str(src), "filename": src.name, "plan": loaded})
+                return
+
+            if route == "/api/world/stitch":
+                res = stitch_nwn2_campaign(
+                    nwn2_root=NWN2_ROOT,
+                    campaign_name=str(body.get("campaignName", "Forged World Campaign")),
+                    module_folders=body.get("modules", []),
+                    portals=body.get("portals", []),
+                    start_module=str(body.get("startModule", "")),
+                )
+                self.send_json(res)
                 return
 
             if route == "/api/procedural/export":

@@ -381,14 +381,16 @@ function drawRealNwn2Floorplan(ctx, w, h, fp) {
   const floorSet = new Set();
   for (const [c, r] of fp.floorTiles || []) floorSet.add(`${c},${r}`);
 
-  // Draw exact NWN2:EE stone floor tiles
+  // Draw exact NWN2:EE floor tiles (Biome-colored: Forest Wilderness / City Cobblestone / Dungeon Stone)
+  const biome = String(fp.biome || "dungeon").toLowerCase();
+  const tileFill = biome === "outdoor" ? "#1f3524" : biome === "city" ? "#3c352e" : "#362f42";
+  const tileGrid = biome === "outdoor" ? "rgba(74, 222, 128, 0.14)" : "rgba(217, 174, 95, 0.12)";
   for (const [c, r] of fp.floorTiles || []) {
     const px = m.ox + c * m.scale;
     const py = m.oy + (m.fh - 1 - r) * m.scale;
-    ctx.fillStyle = "#362f42";
+    ctx.fillStyle = tileFill;
     ctx.fillRect(px, py, m.scale + 0.5, m.scale + 0.5);
-    // Subtle flagstone grid
-    ctx.strokeStyle = "rgba(217, 174, 95, 0.12)";
+    ctx.strokeStyle = tileGrid;
     ctx.lineWidth = 0.75;
     ctx.strokeRect(px, py, m.scale, m.scale);
 
@@ -477,16 +479,20 @@ function drawRealNwn2Floorplan(ctx, w, h, fp) {
     ctx.lineWidth = isSel || isBoss ? 2.8 : 1.6;
     ctx.stroke();
 
-    // Room number inside dot
+    // Room number inside dot (👑 for Final Boss, ★ for Act I/II Wing Mini-Bosses!)
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 9px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isBoss ? "👑" : String(idx + 1), rp.x, rp.y + 3);
+    ctx.fillText(isBoss ? "👑" : rm.isMiniBoss ? "★" : String(idx + 1), rp.x, rp.y + 3);
 
     if (isBoss && !isSel) {
       ctx.fillStyle = "#fde047";
       ctx.font = "700 9.5px Segoe UI, sans-serif";
       ctx.fillText("BOSS SANCTUM", rp.x, rp.y - 13);
+    } else if (rm.isMiniBoss && !isSel) {
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "700 9px Segoe UI, sans-serif";
+      ctx.fillText("MINI-BOSS", rp.x, rp.y - 12);
     }
 
     if (isSel) {
@@ -2303,6 +2309,8 @@ async function loadProceduralModulesList() {
       });
       box.appendChild(row);
     }
+    // Sync World Stitcher checklist & Starting Hub dropdown!
+    renderWorldStitcherModuleList(mods);
   } catch (err) {
     box.innerHTML = `<div class="empty-state">Failed to list modules: ${escapeHtml(err.message)}</div>`;
   }
@@ -2611,6 +2619,7 @@ function bindProceduralEvents() {
       const res = await apiPost("/api/procedural/quick-dungeon", {
         params: {
           targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
+          worldKind: pEl("wizWorldKind")?.value || "dungeon",
           roomCount: Math.max(3, Math.min(20, parseInt(pEl("wizScope")?.value || "8", 10) || 8)),
           enemyCount: Math.max(5, Math.min(40, parseInt(pEl("wizNpcCount")?.value || "20", 10) || 20)),
           contiguousMap: (pEl("wizMapMode")?.value || "contiguous") === "contiguous",
@@ -4002,3 +4011,63 @@ function bindProjectFileControls() {
 }
 
 window.addEventListener("DOMContentLoaded", bindProjectFileControls);
+
+// ==================== CAMPAIGN & WORLD STITCHER UI (v3.0.0) ====================
+function renderWorldStitcherModuleList(mods) {
+  const listEl = pEl("stitchModuleCheckList");
+  const startSel = pEl("stitchStartModuleSel");
+  if (!listEl || !startSel) return;
+  const usable = (mods || []).filter((m) => !m.protected);
+  if (!usable.length) {
+    listEl.innerHTML = `<span style="font-size:12px; color:var(--text-dim);">Export at least 2 Dungeons, Cities, or Outdoor Wildernesses first to stitch them into a unified campaign!</span>`;
+    startSel.innerHTML = "";
+    return;
+  }
+  const prevStart = startSel.value;
+  listEl.innerHTML = "";
+  startSel.innerHTML = "";
+  usable.forEach((m) => {
+    const lbl = document.createElement("label");
+    lbl.className = "prop-pill";
+    lbl.style.cssText = "cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;";
+    lbl.innerHTML = `<input type="checkbox" class="stitch-mod-chk" value="${escapeHtml(m.folder)}" /> <span>${escapeHtml(m.folder)}</span> <em style="opacity:0.7;">(${m.areas}a)</em>`;
+    listEl.appendChild(lbl);
+
+    const opt = document.createElement("option");
+    opt.value = m.folder;
+    opt.textContent = m.folder;
+    startSel.appendChild(opt);
+  });
+  if (prevStart && usable.some((m) => m.folder === prevStart)) startSel.value = prevStart;
+}
+
+function bindWorldStitcherEvents() {
+  pEl("stitchCampaignBtn")?.addEventListener("click", async () => {
+    const checked = Array.from(document.querySelectorAll(".stitch-mod-chk:checked")).map((c) => c.value);
+    if (checked.length < 2) {
+      showToast("Check at least 2 modules below to stitch into a unified NWN2 campaign!", true);
+      return;
+    }
+    const btn = pEl("stitchCampaignBtn");
+    btn.disabled = true;
+    btn.textContent = "🗺️ Stitching Campaign...";
+    try {
+      const res = await apiPost("/api/world/stitch", {
+        campaignName: pEl("stitchCampaignName")?.value.trim() || "Forged Realms Campaign",
+        modules: checked,
+        startModule: pEl("stitchStartModuleSel")?.value || checked[0],
+        portals: [],
+      });
+      if (window.ForgeAudio) window.ForgeAudio.playSfx("fanfare");
+      showToast(`🗺️ Stitched "${res.campaignFolder}"! (${res.modulesStitched} modules, ${res.totalAreas} areas, ${res.wiredPortals} bidirectional portals, ${res.mergedQuests} quests)`);
+      await loadProceduralModulesList();
+    } catch (err) {
+      showToast(`Campaign Stitch failed: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🗺️ Stitch Unified Campaign";
+    }
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindWorldStitcherEvents);

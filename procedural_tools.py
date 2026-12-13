@@ -581,17 +581,41 @@ def import_image_to_room_graph(
     if len(blobs) < 2:
         blobs = [(40, 16, 30), (40, 32, 18), (40, 48, 30), (40, 32, 44), (40, 64, 30)]
 
+    rgb_img = img.convert("RGB").resize((gw, gh))
+    rgb_px = rgb_img.load()
+
+    def _classify_blob_color(cx_f: float, cy_f: float, idx: int, total: int) -> Tuple[str, str]:
+        """Classify a detected region by its RGB biome color (Green=Wilderness, Red/Purple=Dungeon,
+        Gold=Vault/Landmark, Tan/Gray=City, Blue=Water) with silhouette fallback."""
+        r, g, b = rgb_px[max(0, min(gw - 1, int(round(cx_f)))), max(0, min(gh - 1, int(round(cy_f))))]
+        sat = max(r, g, b) - min(r, g, b)
+        if sat >= 38:
+            if r > 175 and g > 145 and b < 110:
+                return ("treasure_vault", "Gold Landmark / Vault")
+            if r > g + 35 and r > b + 20:
+                return ("boss_chamber" if idx == total - 1 else "combat_arena", "Red Dungeon Lair")
+            if g > r + 25 and g > b + 20:
+                return ("rest_sanctuary", "Green Wilderness / Forest")
+            if b > r + 35 and b > g + 25:
+                return ("shrine", "Waterfront / Shrine")
+            if r > 110 and b > 110 and g < 100:
+                return ("wizard_lab", "Arcane / Cult Sanctum")
+        if idx == 0:
+            return ("entrance", "Entrance")
+        if idx == total - 1:
+            return ("boss_chamber", "Boss Sanctum")
+        if idx == total - 2 and total >= 4:
+            return ("treasure_vault", "Treasure Vault")
+        return (archetypes_cycle[1 + (idx % (len(archetypes_cycle) - 2))], "Chamber")
+
     archetypes_cycle = ["entrance", "combat_arena", "library", "armory", "shrine", "trap_corridor", "treasure_vault", "boss_chamber"]
     rooms: List[Dict[str, Any]] = []
     for i, (_area, cx, cy) in enumerate(blobs):
+        aid, biome_lbl = _classify_blob_color(cx, cy, i, len(blobs))
         if i == 0:
             aid = "entrance"
         elif i == len(blobs) - 1:
             aid = "boss_chamber"
-        elif i == len(blobs) - 2 and len(blobs) >= 4:
-            aid = "treasure_vault"
-        else:
-            aid = archetypes_cycle[1 + (i % (len(archetypes_cycle) - 2))]
 
         nwn_x = round(162.0 + (cx / gw) * 76.0, 1)
         nwn_y = round(108.0 + (cy / gh) * 74.0, 1)
@@ -599,7 +623,7 @@ def import_image_to_room_graph(
         rooms.append(
             {
                 "id": f"room_{i + 1}",
-                "name": f"Imported {aid.replace('_', ' ').title()} ({i + 1})",
+                "name": f"{biome_lbl} {i + 1}",
                 "archetype": aid,
                 "level": 1,
                 "locked": False,
