@@ -42,9 +42,10 @@
     </div>
   </div>
 
-  <!-- VOICE-THROW & LANGUAGE -->
+  <!-- VOICE-THROW, AI IMPROV & LANGUAGE -->
   <div class="pal-card" id="palSecVoice">
-    <div class="pal-kicker"><span>🎭 Live Voice-Throw</span></div>
+    <div class="pal-kicker"><span>🎭 Live Voice-Throw &amp; AI Improv</span></div>
+    <div id="palCastChips" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;"></div>
     <div style="display:flex; gap:5px; margin-bottom:6px;">
       <input type="text" id="palSpeaker" class="forge-input" placeholder="NPC Name..." style="flex:1; padding:4px 7px; font-size:12px;" />
       <select id="palLang" class="forge-input" style="width:105px; padding:4px 5px; font-size:11.5px;">
@@ -56,8 +57,11 @@
         <option value="Draconic">Draconic</option>
       </select>
     </div>
-    <textarea id="palLine" rows="2" class="forge-input" placeholder="Speak as this NPC..." style="width:100%; font-size:12px; margin-bottom:6px;"></textarea>
-    <button type="button" id="palSendVoiceBtn" class="btn-gold" style="width:100%; padding:6px; font-size:12px;">📣 Speak in NWN2</button>
+    <textarea id="palLine" rows="2" class="forge-input" placeholder="Speak as this NPC (or click ✨ AI Improv)..." style="width:100%; font-size:12px; margin-bottom:6px;"></textarea>
+    <div style="display:flex; gap:6px;">
+      <button type="button" id="palImprovBtn" class="pal-chip" style="border-color:#2dd4bf; color:#99f6e4; padding:6px 9px; font-size:11.5px; font-weight:700;">✨ AI Improv</button>
+      <button type="button" id="palSendVoiceBtn" class="btn-gold" style="flex:1; padding:6px; font-size:12px;">📣 Speak in NWN2</button>
+    </div>
   </div>
 
   <!-- PINNED MACROS & SPAWNS -->
@@ -132,8 +136,47 @@
           b.onclick = () => fireCmd(s.kind === "Creature" ? `CreateObject(OBJECT_TYPE_CREATURE, "${s.resref}", GetLocation(GetFirstPC()));` : `##giveitem ${s.resref}`);
           box.appendChild(b);
         });
+        // Load active module NPCs as quick-click speaker chips
+        const castBox = el("palCastChips");
+        if (castBox && st.activeModule) {
+          try {
+            const mr = await fetch(`/api/procedural/modules/plan?folder=${encodeURIComponent(st.activeModule)}`);
+            const md = await mr.json();
+            const names = [];
+            (md.plan?.rooms || []).forEach((rm) => {
+              const npcs = Array.isArray(rm.npcs) ? rm.npcs : (rm.npc ? [rm.npc] : []);
+              npcs.forEach((n) => { if (n?.name && !names.some((x) => x.name === n.name)) names.push({ name: n.name, scene: rm.name || "" }); });
+            });
+            castBox.innerHTML = "";
+            names.slice(0, 8).forEach((c) => {
+              const b = document.createElement("button");
+              b.type = "button"; b.className = "pal-chip";
+              b.style.fontSize = "10.5px"; b.style.padding = "2px 7px";
+              b.textContent = `🎭 ${c.name}`;
+              b.onclick = () => { el("palSpeaker").value = c.name; el("palSpeaker").dataset.scene = c.scene; };
+              castBox.appendChild(b);
+            });
+          } catch (_) {}
+        }
       } catch (_) {}
     }
+    el("palImprovBtn").addEventListener("click", async () => {
+      const btn = el("palImprovBtn");
+      const npcName = el("palSpeaker").value.trim() || "Dungeon Guide";
+      const scene = el("palSpeaker").dataset.scene || "a dark fantasy adventure";
+      const hint = el("palLine").value.trim() || "Deliver a sharp, atmospheric in-character line to the party.";
+      btn.disabled = true; btn.textContent = "✨ ...";
+      try {
+        const r = await fetch("/api/dm/improv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ npcName, scene, hint, aiConfig: { useAi: true } }),
+        });
+        const d = await r.json();
+        if (d.line) { el("palLine").value = d.line; notify(`✨ Improvised line for ${npcName}!`); }
+      } catch (e) { notify(`AI Improv error: ${e.message}`); }
+      finally { btn.disabled = false; btn.textContent = "✨ AI Improv"; }
+    });
     document.querySelectorAll(".pal-btn[data-cmd]").forEach((b) => {
       b.addEventListener("click", () => fireCmd(b.dataset.cmd));
     });
