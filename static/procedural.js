@@ -1355,7 +1355,42 @@ function applyPlanToFullStudioUi(plan, folderOverride = "") {
   pEl("procModuleFolder").value = folderOverride || plan.moduleFolder || plan.moduleName || "";
   if (plan.theme) pEl("procTheme").value = plan.theme;
   if (plan.faction) pEl("procFaction").value = plan.faction;
-  if (plan.storyHooks) pEl("procHooks").value = plan.storyHooks;
+  if (plan.storyHooks) {
+    pEl("procHooks").value = plan.storyHooks;
+    pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (plan.seed && pEl("procSeed")) pEl("procSeed").value = String(plan.seed);
+  if (pEl("wizTargetLvl") && plan.difficulty) pEl("wizTargetLvl").value = String(plan.difficulty);
+  const rms = plan.rooms || [];
+  if (pEl("wizScope") && rms.length) pEl("wizScope").value = String(Math.max(3, Math.min(20, rms.length)));
+  const totalFoes = rms.reduce((a, rm) => a + (rm.encounters || []).reduce((s, e) => s + Math.max(1, Number(e.count || 1)), 0), 0);
+  if (pEl("wizNpcCount") && totalFoes > 0) pEl("wizNpcCount").value = String(Math.max(5, Math.min(40, totalFoes)));
+  const bossEnc = rms.length ? (rms[rms.length - 1].encounters || [])[0] : null;
+  if (pEl("wizVillainName") && bossEnc?.name) pEl("wizVillainName").value = bossEnc.name;
+
+  // Sync Stage 02 Dramatis Personae from saved cast OR from room NPCs so user can tweak/redo dialogues across stages!
+  if (Array.isArray(plan.dramatisPersonae) && plan.dramatisPersonae.length) {
+    procState.dramatisPersonae = JSON.parse(JSON.stringify(plan.dramatisPersonae));
+  } else {
+    const cast = [];
+    rms.forEach((rm, rIdx) => {
+      const list = Array.isArray(rm.npcs) && rm.npcs.length ? rm.npcs : (rm.npc && rm.npc.name ? [rm.npc] : []);
+      list.forEach((n) => {
+        cast.push({
+          name: n.name || "Dungeon NPC",
+          role: n.role || "quest_giver",
+          gender: n.gender || inferUiGender(n.name, n.role),
+          roomIndex: rIdx + 1,
+          triggerMode: n.triggerMode || "on_click",
+          greeting: n.dialogue?.greeting || "",
+          dialogue: n.dialogue || null,
+        });
+      });
+    });
+    procState.dramatisPersonae = cast;
+  }
+  renderDramatisPersonae();
+
   applyFactionsToUi(plan.factions);
   ensureSpatialGrid(plan, !plan.spatialGrid || !(plan.spatialGrid.buildings || []).length);
   procState.selectedRoomId = plan.rooms?.[0]?.id || null;
@@ -2181,7 +2216,7 @@ async function loadProceduralModulesList() {
           <div style="font-size:12px; color:var(--text-dim);">${m.areas} area${m.areas === 1 ? "" : "s"} • ${escapeHtml(m.modifiedAt)}${m.protected ? " • Base Shell" : ""}</div>
         </div>
         <div style="display:flex; gap:5px; flex-shrink:0;">
-          ${m.hasPlan ? `<button type="button" class="pill-btn mod-load-btn" aria-label="Load plan for ${escapeHtml(m.folder)}">Load</button>` : ""}
+          <button type="button" class="pill-btn mod-load-btn" title="${m.hasPlan ? "Load full project into all 4 stages" : "Reconstruct this NWN2 module directly into the 1:1 Map & Editor"}" aria-label="Load or reconstruct ${escapeHtml(m.folder)}">${m.hasPlan ? "📂 Load" : "🔧 Reconstruct"}</button>
           <button type="button" class="pill-btn mod-dup-btn" title="Duplicate module" aria-label="Duplicate module ${escapeHtml(m.folder)}">${dupSvg} Dup</button>
           ${
             m.protected
@@ -3728,3 +3763,93 @@ function bindNwn2PathsSettings() {
 }
 
 window.addEventListener("DOMContentLoaded", bindNwn2PathsSettings);
+
+// ==================== PROJECT FILE OPEN / SAVE & COMMIT CAST TO MAP (v2.15.0) ====================
+function bindProjectFileControls() {
+  // 💾 Save complete 4-stage project (.dmforge.json)
+  pEl("procSaveProjectBtn")?.addEventListener("click", () => {
+    const plan = procState.plan ? JSON.parse(JSON.stringify(procState.plan)) : {
+      schemaVersion: "1.0",
+      mode: "dungeon",
+      rooms: [],
+      edges: [],
+    };
+    plan.moduleName = pEl("procModuleFolder")?.value.trim() || pEl("procTheme")?.value.trim() || plan.moduleName || "Untitled Dungeon";
+    plan.moduleFolder = pEl("procModuleFolder")?.value.trim() || plan.moduleName;
+    plan.theme = pEl("procTheme")?.value.trim() || plan.theme || "";
+    plan.storyHooks = pEl("procHooks")?.value.trim() || plan.storyHooks || "";
+    plan.difficulty = parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8;
+    plan.dramatisPersonae = JSON.parse(JSON.stringify(procState.dramatisPersonae || []));
+    plan.savedAt = new Date().toISOString();
+
+    const slug = (plan.moduleName || "dungeon").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40) || "dungeon";
+    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${slug}.dmforge.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 250);
+    showToast(`💾 Saved project "${slug}.dmforge.json" (all 4 stages, cast, dialogues & 1:1 map)!`);
+  });
+
+  // 📂 Open saved .dmforge.json project into all 4 stages
+  pEl("procOpenProjectInput")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const loaded = JSON.parse(String(reader.result || "{}"));
+        if (!loaded || !Array.isArray(loaded.rooms)) {
+          throw new Error("File is not a valid DM Forge project (.dmforge.json).");
+        }
+        applyPlanToFullStudioUi(loaded, loaded.moduleFolder || loaded.moduleName || "");
+        setAiProgress(5, 5, `Opened project "${loaded.moduleName || file.name}" (${loaded.rooms.length} chambers) — edit any stage 01–04!`, "done");
+        showToast(`📂 Opened "${file.name}" across all 4 stages!`);
+      } catch (err) {
+        showToast(`Could not open project: ${err.message}`, true);
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // ✓ Commit Stage 02 Cast & Dialogues directly into existing Stage 03 Map (without regenerating layout!)
+  pEl("commitCastToMapBtn")?.addEventListener("click", () => {
+    if (!procState.plan || !(procState.plan.rooms || []).length) {
+      showToast("Generate or load a map first, then commit cast & dialogue updates to it!", true);
+      return;
+    }
+    const rooms = procState.plan.rooms;
+    rooms.forEach((rm) => { rm.npcs = []; rm.npc = null; });
+    (procState.dramatisPersonae || []).forEach((cn) => {
+      const rIdx = Math.max(0, Math.min(rooms.length - 1, (parseInt(cn.roomIndex, 10) || 1) - 1));
+      const role = String(cn.role || "quest_giver").toLowerCase();
+      const fac = role === "vendor" ? 3 : role === "guard" ? 4 : role === "quest_giver" ? 5 : 2;
+      const npcObj = {
+        name: cn.name || "Dungeon NPC",
+        role,
+        gender: cn.gender || inferUiGender(cn.name, role),
+        faction: fac,
+        triggerMode: cn.triggerMode || "on_click",
+        dialogue: cn.dialogue || (cn.greeting ? { greeting: cn.greeting, choices: [] } : null),
+      };
+      rooms[rIdx].npcs.push(npcObj);
+      if (!rooms[rIdx].npc) rooms[rIdx].npc = npcObj;
+    });
+    const villain = pEl("wizVillainName")?.value.trim();
+    if (villain && rooms[rooms.length - 1]?.encounters?.length) {
+      rooms[rooms.length - 1].encounters[0].name = villain;
+    }
+    procState.plan.storyHooks = pEl("procHooks")?.value.trim() || procState.plan.storyHooks;
+    procState.plan.dramatisPersonae = JSON.parse(JSON.stringify(procState.dramatisPersonae || []));
+    renderSelectedRoomInspector();
+    syncPlanJsonView();
+    drawProcMap();
+    showToast(`✓ Committed ${(procState.dramatisPersonae || []).length} NPC(s) & updated dialogues to your Stage 03 map!`);
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindProjectFileControls);

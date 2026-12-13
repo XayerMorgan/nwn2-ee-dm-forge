@@ -1265,23 +1265,31 @@ def export_procedural_nwn2_module(
                     c_cursor += 1
                     bx, by = _pick_dispersed_combat_spot(pref_idx, is_boss_zone)
                     ang = (2.0 * math.pi * c_i) / max(1, count)
-                    # Honor per-room dispersion pattern so squad members spread naturally without stacking
+                    # Honor per-room dispersion pattern with generous personal space so evil NPCs are NEVER tightly packed!
                     if r_disp == "back_wall":
-                        ex = round(bx + (c_i - (count - 1) / 2.0) * 1.6, 2)
-                        ey = round(by + (0.6 if c_i % 2 == 0 else -0.6), 2)
+                        ex = round(bx + (c_i - (count - 1) / 2.0) * 2.6, 2)
+                        ey = round(by + (1.1 if c_i % 2 == 0 else -1.1), 2)
                     elif r_disp == "flanks":
                         side = -1.0 if (c_i % 2 == 0) else 1.0
-                        ex = round(bx + side * 2.4, 2)
-                        ey = round(by + (c_i // 2) * 1.5, 2)
+                        ex = round(bx + side * 3.6, 2)
+                        ey = round(by + (c_i // 2) * 2.4, 2)
                     elif r_disp == "patrol":
-                        rad = 2.8 if count > 1 else 0.0
+                        rad = 4.2 if count > 1 else 0.0
                         ex = round(bx + math.cos(ang) * rad, 2)
                         ey = round(by + math.sin(ang) * rad, 2)
                     else:
-                        # spread across zone
-                        rad = 2.1 if count > 1 else 0.0
+                        # spread across room with comfortable 3.8m radius
+                        rad = 3.8 if count > 1 else 0.0
                         ex = round(bx + math.cos(ang) * rad, 2)
                         ey = round(by + math.sin(ang) * rad, 2)
+                    # Enforce minimum 3.2m personal-space separation between any two hostiles!
+                    for _step in range(8):
+                        too_close = any(math.hypot(ex - hx, ey - hy) < 3.2 for hx, hy in placed_hostile_coords)
+                        if not too_close:
+                            break
+                        push_ang = ang + (_step + 1) * 0.85
+                        ex = round(bx + math.cos(push_ang) * (3.4 + _step * 0.65), 2)
+                        ey = round(by + math.sin(push_ang) * (3.4 + _step * 0.65), 2)
                     # Final safety clamp: never let dispersion push a hostile closer than 20m to spawn!
                     if math.hypot(ex - entry_x, ey - entry_y) < 20.0:
                         ex, ey = round(bx, 2), round(by, 2)
@@ -2257,12 +2265,206 @@ def list_nwn2_modules(nwn2_root: Path) -> List[Dict[str, Any]]:
     return out
 
 
+def _reconstruct_floorplan_from_area(are_path: Path, git_path: Optional[Path], entry_xy: Tuple[float, float]) -> Optional[Dict[str, Any]]:
+    """Extract a true 1:1 floorplan from any existing NWN2 .ARE + .GIT on disk."""
+    try:
+        are_root = parse_gff(are_path.read_bytes()).root
+        w = int(are_root.get("Width", 16) or 16)
+        h = int(are_root.get("Height", 16) or 16)
+        tiles = are_root.get("TileList") or []
+        floor_tiles: List[List[int]] = []
+        for t in tiles:
+            if not isinstance(t, GffStruct):
+                continue
+            if int(t.get("Appearance", 39) or 39) == 39:
+                continue
+            pos = t.get("Position")
+            if isinstance(pos, GffStruct):
+                c = int(round((float(pos.get("x", 4.5)) - 4.5) / 9.0))
+                r = int(round((float(pos.get("y", 4.5)) - 4.5) / 9.0))
+                if 0 <= c < w and 0 <= r < h:
+                    floor_tiles.append([c, r])
+        if not floor_tiles:
+            return None
+        doors: List[List[float]] = []
+        if git_path and git_path.is_file():
+            git_root = parse_gff(git_path.read_bytes()).root
+            for d in (git_root.get("Door List") or []):
+                if isinstance(d, GffStruct):
+                    doors.append([round(float(d.get("X", 0.0)), 1), round(float(d.get("Y", 0.0)), 1)])
+        return {
+            "shellResRef": are_path.stem.lower(),
+            "shellLabel": f"Reconstructed Area ({are_path.stem})",
+            "width": w,
+            "height": h,
+            "tileSize": 9.0,
+            "floorTiles": floor_tiles,
+            "entrySpot": [round(entry_xy[0], 1), round(entry_xy[1], 1)],
+            "doors": doors,
+            "safeRadiusMeters": 22.0,
+        }
+    except Exception:
+        return None
+
+
+def _read_dlg_summary(dlg_path: Path) -> Optional[Dict[str, Any]]:
+    """Read greeting & player choices back from a compiled NWN2 .DLG binary."""
+    if not dlg_path.is_file():
+        return None
+    try:
+        root = parse_gff(dlg_path.read_bytes()).root
+        entries = root.get("EntryList") or []
+        replies = root.get("ReplyList") or []
+        if not entries:
+            return None
+        def _loc_txt(s: GffStruct) -> str:
+            v = s.get("Text")
+            if hasattr(v, "substrings") and v.substrings:
+                return str(v.substrings[0][1])
+            return str(v or "")
+        greeting = _loc_txt(entries[0])
+        choices = []
+        for idx, rep in enumerate(replies[:4]):
+            ptxt = _loc_txt(rep)
+            ntxt = _loc_txt(entries[idx + 1]) if (idx + 1) < len(entries) else ""
+            if ptxt:
+                choices.append({"player": ptxt, "npc": ntxt})
+        return {"greeting": greeting, "choices": choices}
+    except Exception:
+        return None
+
+
+def reconstruct_plan_from_nwn2_module(target: Path) -> Dict[str, Any]:
+    """Reconstruct a full editable DM Forge plan (all 4 stages!) from ANY existing NWN2:EE module directory."""
+    ifo_p = next((x for x in target.iterdir() if x.is_file() and x.name.lower() == "module.ifo"), None)
+    mod_name = target.name
+    story_hooks = ""
+    entry_xy = (20.0, 20.0)
+    entry_area = ""
+    if ifo_p:
+        ifo = parse_gff(ifo_p.read_bytes()).root
+        mn = ifo.get("Mod_Name")
+        if hasattr(mn, "substrings") and mn.substrings and mn.substrings[0][1]:
+            mod_name = str(mn.substrings[0][1])
+        md = ifo.get("Mod_Description")
+        if hasattr(md, "substrings") and md.substrings and md.substrings[0][1]:
+            story_hooks = str(md.substrings[0][1])
+        entry_xy = (float(ifo.get("Mod_Entry_X", 20.0) or 20.0), float(ifo.get("Mod_Entry_Y", 20.0) or 20.0))
+        entry_area = str(ifo.get("Mod_Entry_Area", "") or "").lower()
+
+    are_files = sorted([x for x in target.iterdir() if x.is_file() and x.suffix.lower() == ".are"])
+    if not are_files:
+        raise FileNotFoundError(f"Module '{target.name}' contains no .ARE area files to reconstruct.")
+
+    primary_are = next((a for a in are_files if a.stem.lower() == entry_area), are_files[0])
+    primary_git = next((x for x in target.iterdir() if x.is_file() and x.stem.lower() == primary_are.stem.lower() and x.suffix.lower() == ".git"), None)
+    fp = _reconstruct_floorplan_from_area(primary_are, primary_git, entry_xy)
+
+    rooms: List[Dict[str, Any]] = []
+    if primary_git and primary_git.is_file():
+        git_root = parse_gff(primary_git.read_bytes()).root
+        wps = [w for w in (git_root.get("WaypointList") or []) if isinstance(w, GffStruct) and int(w.get("HasMapNote", 0) or 0) == 1]
+        crs = [c for c in (git_root.get("Creature List") or []) if isinstance(c, GffStruct)]
+
+        # Create chambers from map-note waypoints (or entry + clusters if none)
+        if not wps:
+            rooms.append({
+                "id": "room_1", "name": f"{mod_name} Entrance", "archetype": "entrance", "level": 1,
+                "worldPos": [round(entry_xy[0], 1), round(entry_xy[1], 1)], "x": round(entry_xy[0], 1), "y": round(entry_xy[1], 1),
+                "description": story_hooks or "Reconstructed starting chamber.",
+                "lighting": {"color": "#ffd8a8", "intensity": 1.0, "flicker": True},
+                "audio": {"musicDay": 103, "musicBattle": 40, "ambient": 15},
+                "props": [], "encounters": [], "loot": [], "npcs": [], "npc": None, "traps": [], "dispersion": "spread",
+            })
+        else:
+            for i, w in enumerate(wps[:20]):
+                ln = w.get("LocalizedName")
+                wname = ln.substrings[0][1] if hasattr(ln, "substrings") and ln.substrings else f"Chamber {i + 1}"
+                wx, wy = round(float(w.get("XPosition", entry_xy[0])), 1), round(float(w.get("YPosition", entry_xy[1])), 1)
+                rooms.append({
+                    "id": f"room_{i + 1}", "name": str(wname),
+                    "archetype": "entrance" if i == 0 else ("boss_chamber" if i == len(wps[:20]) - 1 else "combat_arena"),
+                    "level": 1, "worldPos": [wx, wy], "x": wx, "y": wy,
+                    "description": f"Reconstructed chamber from {target.name}.",
+                    "lighting": {"color": "#ffd8a8", "intensity": 1.0, "flicker": True},
+                    "audio": {"musicDay": 103, "musicBattle": 40, "ambient": 15},
+                    "props": [], "encounters": [], "loot": [], "npcs": [], "npc": None, "traps": [], "dispersion": "spread",
+                })
+
+        # Assign every creature in .GIT to its nearest reconstructed chamber!
+        for c in crs:
+            cx, cy = float(c.get("XPosition", entry_xy[0])), float(c.get("YPosition", entry_xy[1]))
+            nearest = min(rooms, key=lambda rm: math.hypot(cx - rm["worldPos"][0], cy - rm["worldPos"][1]))
+            fid = int(c.get("FactionID", 1) or 1)
+            fn = c.get("FirstName")
+            cname = fn.substrings[0][1] if hasattr(fn, "substrings") and fn.substrings else str(c.get("Tag") or "Creature")
+            if fid in (1, 7):
+                # Group identical hostiles into a squad
+                existing = next((e for e in nearest["encounters"] if e["name"] == cname), None)
+                if existing:
+                    existing["count"] = int(existing.get("count", 1)) + 1
+                else:
+                    nearest["encounters"].append({
+                        "name": cname, "template": str(c.get("TemplateResRef") or "c_orc"),
+                        "cr": max(1, int(round(float(c.get("ChallengeRating", 5.0) or 5.0)))),
+                        "count": 1, "faction": fid, "behavior": "guard", "spawnRule": "placed",
+                    })
+            else:
+                conv = str(c.get("Conversation") or "").strip()
+                dlg = _read_dlg_summary(target / f"{conv}.dlg") if conv else None
+                npc_obj = {
+                    "name": cname,
+                    "gender": "female" if int(c.get("Gender", 0) or 0) == 1 else "male",
+                    "role": "vendor" if fid == 3 else ("guard" if fid == 4 else "quest_giver"),
+                    "faction": fid,
+                    "xOffset": round(cx - nearest["worldPos"][0], 1),
+                    "yOffset": round(cy - nearest["worldPos"][1], 1),
+                    "dialogue": dlg,
+                }
+                nearest["npcs"].append(npc_obj)
+                if not nearest["npc"]:
+                    nearest["npc"] = npc_obj
+
+    edges = [{"from": rooms[i]["id"], "to": rooms[i + 1]["id"], "type": "corridor"} for i in range(max(0, len(rooms) - 1))]
+    plan: Dict[str, Any] = {
+        "schemaVersion": "1.0",
+        "generator": "reconstructed_nwn2_module",
+        "mode": "dungeon",
+        "contiguousMap": True,
+        "moduleName": mod_name,
+        "moduleFolder": target.name,
+        "theme": mod_name,
+        "difficulty": 8,
+        "levels": 1,
+        "faction": "Antagonist Forces",
+        "storyHooks": story_hooks or f"Reconstructed directly from NWN2:EE module '{target.name}'.",
+        "factions": default_module_factions("Antagonist Forces"),
+        "rooms": rooms,
+        "edges": edges,
+        "aiNote": f"Reconstructed from NWN2 Module '{target.name}' ({len(rooms)} chambers)",
+    }
+    if fp:
+        plan["realFloorplan"] = fp
+    return plan
+
+
 def load_module_procedural_plan(nwn2_root: Path, folder_name: str) -> Dict[str, Any]:
     target = _safe_module_dir(nwn2_root, folder_name)
+    if not target.is_dir():
+        raise FileNotFoundError(f"Module '{folder_name}' not found.")
     plan_p = target / "procedural_plan.json"
-    if not plan_p.is_file():
-        raise FileNotFoundError(f"Module '{folder_name}' has no procedural_plan.json.")
-    return json.loads(plan_p.read_text(encoding="utf-8"))
+    if plan_p.is_file():
+        pl = json.loads(plan_p.read_text(encoding="utf-8"))
+        # Backfill 1:1 floorplan if loading an older procedural module!
+        if not pl.get("realFloorplan"):
+            are_files = sorted([x for x in target.iterdir() if x.is_file() and x.suffix.lower() == ".are"])
+            if are_files:
+                git_p = next((x for x in target.iterdir() if x.is_file() and x.stem.lower() == are_files[0].stem.lower() and x.suffix.lower() == ".git"), None)
+                fp = _reconstruct_floorplan_from_area(are_files[0], git_p, (20.0, 20.0))
+                if fp:
+                    pl["realFloorplan"] = fp
+        return pl
+    return reconstruct_plan_from_nwn2_module(target)
 
 
 def duplicate_nwn2_module(nwn2_root: Path, source_folder: str, new_title: str) -> Dict[str, Any]:
