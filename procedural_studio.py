@@ -225,6 +225,121 @@ def pick_best_lm_model(models: List[str]) -> str:
     return ranked[0]
 
 
+_CREATIVE_RNG = random.SystemRandom()
+_RECENT_VILLAINS: List[str] = []
+
+_BANNED_AI_CLICHES = (
+    "Grand Archon",
+    "Archon",
+    "Obsidian Seal",
+    "Shadow Syndicate",
+    "Lord Malakor",
+    "Vaelor",
+    "planar rift",
+)
+
+_VILLAIN_TITLES = [
+    "Ironmatron", "Dredge-Captain", "Bonewright", "Cinder-Duchess", "Houndmaster",
+    "Glass-Alchemist", "Tide-Reaver", "Plague-Cantor", "Ruin-Warden", "Oathbreaker",
+    "Salt-Baroness", "Gloom-Tinkerer", "Frost-Bailiff", "Ash-Scribe", "Hex-Butcher",
+    "Coin-Vicar", "Dusk-Executioner", "Toll-Warlord", "Relic-Broker", "Silt-Prophet",
+    "Bell-Ringer", "Forge-Tyrant", "Blight-Matriarch", "Sable-Quartermaster",
+]
+
+_VILLAIN_GIVEN_NAMES = [
+    "Vexra", "Korvath", "Selene", "Maelis", "Thorgar", "Orin", "Nym", "Brynn",
+    "Kaelen", "Irya", "Fen", "Torin", "Morwen", "Drax", "Hester", "Bram",
+    "Ysolde", "Garrick", "Tamsin", "Rurik", "Sable", "Lothar", "Nadia", "Oskar",
+]
+
+_VILLAIN_ARCHETYPES = [
+    "a corrupt guild-banker foreclosing on souls and relics",
+    "an exiled pirate commodore running a subterranean smuggling empire",
+    "a manic clockwork artificer animating war-golems from scrap",
+    "a fungal druid-matriarch reclaiming stone halls with spore-beasts",
+    "a disgraced paladin-bailiff enforcing twisted martial law",
+    "a cursed royal mint-master forging blood-gold coins",
+    "a ruthless beast-taming warlord breeding subterranean hounds",
+    "a sunken lich-navigator obsessed with charting lost sea-routes",
+    "an alchemical smuggler-baroness brewing volatile fire-oils",
+    "a rival theatre-master & assassin running a masked syndicate",
+    "an obsessed antiquarian collector hoarding living statues",
+    "a frost-bitten mercenary captain holding hostages for ransom",
+    "a blind bell-founder whose cursed chimes enthrall the garrison",
+    "a dwarven siege-engineer who betrayed his own clan for black powder",
+    "a fey-touched tax collector demanding memories instead of coin",
+    "a plague-doctor apothecary testing mutagens on captured sellswords",
+]
+
+_STORY_TWISTS = [
+    "a double-cross inside the allied watch is feeding the villain patrol schedules",
+    "rising subterranean floodwaters or toxic vents threaten to seal the lower wing",
+    "the villain is hosting a secret black-market auction for the stolen relic tonight",
+    "a splinter faction of the villain's own lieutenants is plotting a mutiny inside",
+    "the captive actually knows a hidden flaw in the villain's defenses",
+    "a cursed contract loophole forces the villain to honor parleys if challenged correctly",
+    "two rival enemy gangs are fighting each other in the middle chambers",
+    "the 'stolen treasure' is actually a dormant construct waking up room by room",
+    "forged orders lured the local guard into an ambush just before the party arrived",
+    "the dungeon's ancient security wards attack anyone carrying unmarked iron",
+    "the villain believes they are preventing an even worse catastrophe",
+    "a disgruntled smuggler inside the dungeon will trade safe passage for coin or mercy",
+]
+
+_STORY_TONES = [
+    "Gritty Sword-and-Sorcery Noir",
+    "High-Seas Swashbuckling & Smuggler Intrigue",
+    "Dwarven Industrial Siege & Black Powder",
+    "Gothic Mystery & Cursed Lineage",
+    "Fey-Touched Folk Horror",
+    "Mercenary Heist Gone Wrong",
+    "Frontier Survival & Monster Hunt",
+    "Political Conspiracy & Guild Warfare",
+]
+
+
+def _remember_villain(name: str) -> None:
+    clean = str(name or "").strip()
+    if not clean or len(clean) < 3:
+        return
+    low = clean.lower()
+    if any(b.lower() in low for b in _BANNED_AI_CLICHES):
+        return
+    if clean not in _RECENT_VILLAINS:
+        _RECENT_VILLAINS.append(clean)
+        if len(_RECENT_VILLAINS) > 16:
+            del _RECENT_VILLAINS[0]
+
+
+def _random_villain_name(evil_faction: str = "", seed: Optional[int] = None) -> str:
+    rng = random.Random(seed) if seed is not None else _CREATIVE_RNG
+    recent_low = {v.lower() for v in _RECENT_VILLAINS}
+    for _ in range(12):
+        title = rng.choice(_VILLAIN_TITLES)
+        given = rng.choice(_VILLAIN_GIVEN_NAMES)
+        cand = f"{title} {given}"
+        if cand.lower() not in recent_low:
+            _remember_villain(cand)
+            return cand
+    return f"{rng.choice(_VILLAIN_TITLES)} {rng.choice(_VILLAIN_GIVEN_NAMES)}"
+
+
+def _build_creativity_directive(seed: Optional[int] = None) -> str:
+    rng = random.Random(seed) if seed is not None else _CREATIVE_RNG
+    arch = rng.choice(_VILLAIN_ARCHETYPES)
+    twist = rng.choice(_STORY_TWISTS)
+    tone = rng.choice(_STORY_TONES)
+    recent_str = ", ".join(_RECENT_VILLAINS[-10:]) if _RECENT_VILLAINS else "none yet"
+    banned_str = ", ".join(_BANNED_AI_CLICHES)
+    return (
+        f"CREATIVE VARIANCE DIRECTIVE (Token #{rng.randint(1000, 999999)}):\n"
+        f"- Tone: {tone}\n"
+        f"- Villain Concept Inspiration: {arch} (give them a memorable, grounded, original name + epithet — NEVER use '{banned_str}')\n"
+        f"- Story Twist Inspiration: {twist}\n"
+        f"- STRICT ANTI-REPETITION: Do NOT reuse any of these previously used villains or clichés: {banned_str}; {recent_str}.\n"
+    )
+
+
 def call_lm_studio_chat(
     *,
     base_url: str,
@@ -237,6 +352,7 @@ def call_lm_studio_chat(
     api_key: str = "lm-studio",
     timeout: float = 180.0,
     action_label: str = "AI Chat",
+    creative_diversity: bool = False,
 ) -> Tuple[Optional[str], Optional[str]]:
     resolved_model = (model or "").strip()
     if not resolved_model or resolved_model == "local-model":
@@ -247,15 +363,23 @@ def call_lm_studio_chat(
             resolved_model = str(probe["models"][0])
     url = base_url.rstrip("/") + "/chat/completions"
     t0 = time.perf_counter()
+    eff_temp = float(temperature)
+    if creative_diversity:
+        eff_temp = max(eff_temp, 0.85)
     payload: Dict[str, Any] = {
         "model": resolved_model or "local-model",
         "messages": [
             {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
         ],
-        "temperature": float(temperature),
+        "temperature": round(min(1.2, eff_temp), 2),
         "max_tokens": int(max_tokens),
     }
+    if creative_diversity:
+        payload["top_p"] = 0.92
+        payload["presence_penalty"] = 0.45
+        payload["frequency_penalty"] = 0.35
+        payload["seed"] = _CREATIVE_RNG.randint(1, 2_000_000_000)
     if stop:
         cleaned = [s for s in stop if s]
         if cleaned:
@@ -666,16 +790,18 @@ def generate_plan_with_lm_studio(
         return base_plan
 
     locked_ids = [r["id"] for r in (locked_rooms or []) if r.get("locked")]
+    creativity_block = _build_creativity_directive()
     prompt = (
         f"Design a Neverwinter Nights 2: Enhanced Edition {params.get('mode', 'dungeon')} plan.\n"
         f"Theme: {params.get('theme')}\n"
         f"Rooms: {params.get('roomCount', 7)}, Levels: {params.get('levels', 1)}, Difficulty CR: {params.get('difficulty', 5)}\n"
         f"Primary Faction: {params.get('faction')}, Treasure: {params.get('treasure')}\n"
         f"Story Hooks: {params.get('storyHooks', '')}\n"
+        f"{creativity_block}\n"
         f"{('User Refinement Feedback: ' + feedback + chr(10)) if feedback else ''}"
         f"{('Keep these locked room IDs unchanged: ' + ', '.join(locked_ids) + chr(10)) if locked_ids else ''}"
         f"Valid archetype IDs: {[a['id'] for a in ROOM_ARCHETYPES]}\n"
-        "Return ONLY JSON with keys: moduleName (evocative 2-6 word English fantasy adventure title in Title Case, no underscores or prefixes, e.g. 'Shadows of Flea Bottom' or 'Citadel of the Ironfang'), storyHooks (string), rooms (array of objects with "
+        "Return ONLY JSON with keys: moduleName (evocative 2-6 word English fantasy adventure title in Title Case, no underscores or prefixes), storyHooks (string), rooms (array of objects with "
         "id, name, archetype, level, description, props (string[]), encounters (array of {name, cr, count, role}), "
         "loot (array of {name, baseKey, enhancement, value}), npc ({name, personality, speakingStyle} or null))."
     )
@@ -685,11 +811,12 @@ def generate_plan_with_lm_studio(
         model=str(ai_cfg.get("model", "")),
         system_prompt=str(ai_cfg.get("systemPrompt", DEFAULT_SYSTEM_PROMPT)),
         user_prompt=prompt,
-        temperature=float(ai_cfg.get("temperature", 0.7)),
+        temperature=float(ai_cfg.get("temperature", 0.85)),
         max_tokens=int(ai_cfg.get("maxTokens", 2400)),
         stop=ai_cfg.get("stop") or [],
         api_key=str(ai_cfg.get("apiKey", "lm-studio")),
         action_label=f"Plan {str(params.get('mode', 'dungeon')).title()}",
+        creative_diversity=True,
     )
 
     if err or not text:
@@ -2783,56 +2910,86 @@ def extract_story_factions_and_npcs(
     }
 
     # Optional LM Studio refinement if enabled
+    extracted_villain = ""
     if isinstance(ai_cfg, dict) and ai_cfg.get("useAi"):
         ai_prompt = (
-            "Extract the key NWN2 factions and named NPCs from this storyline:\n"
+            "Extract the key NWN2 factions, the EXACT named Main Villain/Boss, and named NPCs from this storyline:\n"
             f"{txt[:2600]}\n\n"
+            "Rules:\n"
+            "- Put the story's exact named antagonist/boss in 'villainName'. If the story doesn't name one, invent a fresh, original fantasy villain name + epithet (NEVER 'Grand Archon').\n"
+            "- Include allied NPCs, scouts, captives, or merchants in 'keyNpcs'.\n"
             "Return ONLY JSON: {\"moduleTitle\": \"2-5 word Title Case title\", "
+            "\"villainName\": \"Exact named Boss/Villain from the story\", "
             "\"goodFactionName\": \"...\", \"guildFactionName\": \"...\", \"evilFactionName\": \"...\", "
-            "\"keyNpcs\": [{\"name\": \"...\", \"role\": \"quest_giver|guard|vendor|patron\", \"gender\": \"female|male\", \"personality\": \"...\"}]}"
+            "\"keyNpcs\": [{\"name\": \"...\", \"role\": \"quest_giver|guard|vendor|patron|captive|villain\", \"gender\": \"female|male\", \"personality\": \"...\"}]}"
         )
         raw_out, err = call_lm_studio_chat(
             base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
             model=str(ai_cfg.get("model", "")),
             system_prompt="You are a Forgotten Realms Dungeon Master. Return ONLY valid JSON.",
             user_prompt=ai_prompt,
-            temperature=0.3,
+            temperature=0.45,
             max_tokens=1024,
             api_key=str(ai_cfg.get("apiKey", "lm-studio")),
             action_label="Extract Story Factions & NPCs",
+            creative_diversity=False,
         )
         parsed = _extract_json_block(raw_out) if (raw_out and not err) else None
         if isinstance(parsed, dict):
             if parsed.get("moduleTitle"):
                 suggested_title = _clean_english_module_folder(str(parsed["moduleTitle"]))
+            if parsed.get("villainName"):
+                extracted_villain = str(parsed["villainName"]).strip()[:48]
+                _remember_villain(extracted_villain)
             for k in ("goodFactionName", "guildFactionName", "evilFactionName"):
                 if parsed.get(k):
                     fac_cfg[k] = str(parsed[k]).strip()[:32]
             if isinstance(parsed.get("keyNpcs"), list) and parsed["keyNpcs"]:
-                found_npcs = [
-                    {
-                        "name": str(n.get("name", ""))[:36],
-                        "role": str(n.get("role", "quest_giver")).lower(),
-                        "gender": str(n.get("gender", "male")).lower(),
-                        "faction": 4 if str(n.get("role", "")).lower() == "guard" else (3 if str(n.get("role", "")).lower() == "vendor" else 2),
-                        "personality": str(n.get("personality", ""))[:160],
-                    }
-                    for n in parsed["keyNpcs"][:6]
-                    if isinstance(n, dict) and n.get("name")
-                ]
+                found_npcs = []
+                for n in parsed["keyNpcs"][:7]:
+                    if not isinstance(n, dict) or not n.get("name"):
+                        continue
+                    r_low = str(n.get("role", "quest_giver")).lower()
+                    nm_clean = str(n.get("name", ""))[:36]
+                    if "villain" in r_low or "boss" in r_low:
+                        if not extracted_villain:
+                            extracted_villain = nm_clean
+                            _remember_villain(extracted_villain)
+                        fac_id = 7
+                    elif r_low == "guard":
+                        fac_id = 4
+                    elif r_low == "vendor":
+                        fac_id = 3
+                    else:
+                        fac_id = 2
+                    found_npcs.append(
+                        {
+                            "name": nm_clean,
+                            "role": r_low,
+                            "gender": str(n.get("gender", "male")).lower(),
+                            "faction": fac_id,
+                            "personality": str(n.get("personality", ""))[:160],
+                        }
+                    )
+            if not extracted_villain:
+                extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""))
             return {
                 "ok": True,
                 "source": "lm_studio",
                 "moduleTitle": suggested_title,
+                "villainName": extracted_villain,
                 "factions": fac_cfg,
                 "keyNpcs": found_npcs,
                 "detectedFactions": found_factions,
             }
 
+    if not extracted_villain:
+        extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""))
     return {
         "ok": True,
         "source": "deterministic",
         "moduleTitle": suggested_title,
+        "villainName": extracted_villain,
         "factions": fac_cfg,
         "keyNpcs": found_npcs[:6],
         "detectedFactions": found_factions,
@@ -3355,7 +3512,7 @@ def _apply_story_plot_sequence(
     key_npcs = list((extracted or {}).get("keyNpcs") or [])
     ally_name = f"Captain of the {good_faction}"
     captive_name = "Bound Captive" if is_rescue else "Trapped Archivist"
-    villain_name = f"Grand Archon of {primary_antag}"
+    villain_name = str((extracted or {}).get("villainName") or "").strip() or _random_villain_name(primary_antag)
     scout_name = f"Wounded {good_faction} Scout"
 
     for kn in key_npcs:
@@ -3366,6 +3523,7 @@ def _apply_story_plot_sequence(
             continue
         if kfac == 7 or any(w in krole for w in ("villain", "boss", "lord", "cult", "enemy", "antag")):
             villain_name = kname
+            _remember_villain(villain_name)
         elif any(w in krole for w in ("captive", "prisoner", "king", "noble", "hostage", "victim")):
             captive_name = kname
         elif ally_name.startswith("Captain of the"):
@@ -3381,25 +3539,27 @@ def _apply_story_plot_sequence(
             "You are a Neverwinter Nights 2 Narrative Plot Architect.\n"
             f"Storyline:\n{(story_text or plan.get('theme', ''))[:1600]}\n\n"
             f"Ordered Dungeon Rooms: {room_list_str}\n"
-            f"Good Faction: {good_faction} | Evil Faction: {primary_antag}\n\n"
+            f"Good Faction: {good_faction} | Evil Faction: {primary_antag}\n"
+            f"{_build_creativity_directive()}\n"
             "Return ONLY valid JSON with exact plot-consistent characters:\n"
             "{\n"
             '  "allyGuide": {"name": "...", "greeting": "2 sentences briefing the player on this exact story mission", "clueReply": "2 sentences warning about the enemy ahead"},\n'
             '  "midNpc": {"name": "...", "role": "wounded_scout or informant", "greeting": "2 sentences as an intermediate NPC met mid-dungeon giving a plot clue", "clueReply": "2 sentences explaining where the captive/relic is held"},\n'
             '  "captiveNpc": {"name": "...", "greeting": "2 sentences as the captive/prisoner who KNOWS they are being rescued and names their captor", "thanksReply": "2 sentences thanking the hero and warning about the boss in the next room"},\n'
-            '  "villainName": "Exact named Boss from the story",\n'
+            '  "villainName": "Exact named Boss from the story (or a fresh original name — NEVER Grand Archon)",\n'
             '  "relicName": "Exact named Relic/Treasure from the story"\n'
             "}"
         )
         raw_out, err = call_lm_studio_chat(
             base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
             model=str(ai_cfg.get("model", "")),
-            system_prompt="You output strict JSON only for NWN2 narrative plot beats.",
+            system_prompt="You output strict JSON only for NWN2 narrative plot beats. Never reuse cliché names like Grand Archon.",
             user_prompt=prompt,
             api_key=str(ai_cfg.get("apiKey", "lm-studio")),
-            temperature=0.5,
+            temperature=0.8,
             max_tokens=1400,
             action_label="Plan Story Plot Beats",
+            creative_diversity=True,
         )
         if raw_out and not err:
             parsed = _extract_json_block(raw_out)
@@ -3407,7 +3567,10 @@ def _apply_story_plot_sequence(
                 ai_beats = parsed
 
     if ai_beats.get("villainName"):
-        villain_name = str(ai_beats["villainName"]).strip()
+        cand_v = str(ai_beats["villainName"]).strip()
+        if cand_v and "grand archon" not in cand_v.lower():
+            villain_name = cand_v
+            _remember_villain(villain_name)
     if ai_beats.get("relicName"):
         relic_name = str(ai_beats["relicName"]).strip()
 
@@ -3544,39 +3707,60 @@ def generate_story_from_seed(
     theme: str,
     ai_cfg: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Expand a 1-sentence dungeon seed into a rich Forgotten Realms dungeon backstory via LM Studio."""
-    seed = str(seed_sentence or theme or "A forgotten crypt beneath Neverwinter hides a stolen infernal relic.").strip()
+    """Expand a 1-sentence dungeon seed into a rich, wildly varied Forgotten Realms adventure premise via LM Studio."""
+    seed = str(seed_sentence or theme or "An ancient stronghold hides a dangerous conspiracy.").strip()
+    creativity_block = _build_creativity_directive()
     prompt = (
-        f"Write a vivid, evocative 3-paragraph Neverwinter Nights 2 (Forgotten Realms) dungeon adventure premise based on this seed:\n"
+        f"Write a vivid, original 3-paragraph Neverwinter Nights 2 (Forgotten Realms) adventure premise based on this seed:\n"
         f"Seed: {seed}\n\n"
+        f"{creativity_block}\n"
         "Include:\n"
         "- A markdown heading on line 1: ### The Premise: <2-6 word Title Case Adventure Title>\n"
-        "- At least 2 distinct named factions (e.g., an allied guard/order and a rival cult/antagonist)\n"
-        "- At least 2 named NPCs with titles (e.g., Captain/Lady/Master/Grand ...)\n"
-        "- A clear dungeon objective and final Raid Boss threat.\n"
-        "Keep it crisp (~200 words), atmospheric, and ready to play with friends."
+        "- At least 2 distinct, original named factions (an allied order/guild/watch and a rival antagonist faction)\n"
+        "- At least 2 named allied/neutral NPCs AND 1 unmistakably named Main Villain/Boss with a memorable, non-cliché epithet\n"
+        "- A clear adventure objective, a surprise twist, and a climactic showdown.\n"
+        "Keep it crisp (~220 words), surprising, atmospheric, and ready to play with friends."
     )
     if ai_cfg.get("useAi", True):
         text, err = call_lm_studio_chat(
             base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
             model=str(ai_cfg.get("model", "")),
-            system_prompt="You are a master Forgotten Realms Dungeon Master writing crisp, atmospheric adventure hooks.",
+            system_prompt=(
+                "You are an inventive, unpredictable Forgotten Realms Dungeon Master. "
+                "Every adventure you write must feel fresh, distinct, and surprising — NEVER recycle generic clichés like 'Grand Archon', 'Obsidian Seal', or 'planar rift'."
+            ),
             user_prompt=prompt,
-            temperature=float(ai_cfg.get("temperature", 0.75)),
+            temperature=max(0.9, float(ai_cfg.get("temperature", 0.9))),
             max_tokens=min(1200, int(ai_cfg.get("maxTokens", 1200))),
             api_key=str(ai_cfg.get("apiKey", "lm-studio")),
             action_label="Write Story Genesis",
+            creative_diversity=True,
         )
         if text and not err:
             return {"ok": True, "source": "lm_studio", "story": text.strip()}
 
-    # Clean offline fallback if LM Studio is disabled/unreachable
+    # Randomized offline fallback if LM Studio is disabled/unreachable (no more static Grand Archon!)
     clean_t = _clean_english_module_folder(theme or seed[:36])
+    fb_villain = _random_villain_name()
+    fb_ally = _CREATIVE_RNG.choice([
+        "Warden Brenna of the Lantern Watch",
+        "Quartermaster Torv of the Copper Guild",
+        "Ranger-Captain Halia of the High Road",
+        "Master Mason Durnan of the Stonewrights",
+    ])
+    fb_evil_fac = _CREATIVE_RNG.choice([
+        "The Brass Ledger Corsairs",
+        "The Red-Kiln Smugglers",
+        "The Pale-Tide Reavers",
+        "The Iron-Hound Mercenaries",
+        "The Cinder-Bell Conclave",
+    ])
+    fb_twist = _CREATIVE_RNG.choice(_STORY_TWISTS)
     fallback_story = (
         f"### The Premise: {clean_t}\n\n"
         f"{seed}\n\n"
-        f"Captain Aldric of the Neverwinter Guard has sealed the outer catacombs after scouts from the Cult of the Obsidian Seal breached the ancient wards. "
-        f"Scholar Lady Lyra warns that if the cult's Grand Archon completes the ritual in the deepest vault, a planar rift will tear open beneath the city.\n\n"
-        f"Gather your party, fight through the outer skirmishers and elite wardens, claim the hidden vault relics, and confront the Raid Overlord before the final seal shatters."
+        f"{fb_ally} has sealed the outer approach after raiders from {fb_evil_fac} seized the inner halls under {fb_villain}. "
+        f"Scouts report a dangerous complication: {fb_twist}.\n\n"
+        f"Gather your party, cut through the skirmishers and wing wardens, recover the stolen strongboxes, and confront {fb_villain} before their scheme succeeds."
     )
     return {"ok": True, "source": "fallback", "story": fallback_story}

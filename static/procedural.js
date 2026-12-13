@@ -2419,8 +2419,16 @@ async function runStoryExtraction(advanceToStage2 = false) {
       builtCast.push({ name: "Bound Captive", role: "captive", roomIndex: maxRooms - 1, triggerMode: "on_click", greeting: "" });
     }
     procState.dramatisPersonae = builtCast;
-    if (pEl("wizVillainName") && (!pEl("wizVillainName").value.trim() || villainFound)) {
-      pEl("wizVillainName").value = villainFound || `Grand Archon of ${evilFac}`;
+    const _randVillainFallback = () => {
+      const titles = ["Ironmatron", "Dredge-Captain", "Bonewright", "Cinder-Duchess", "Houndmaster", "Glass-Alchemist", "Tide-Reaver", "Ruin-Warden", "Salt-Baroness", "Frost-Bailiff", "Hex-Butcher", "Forge-Tyrant"];
+      const names = ["Vexra", "Korvath", "Selene", "Maelis", "Thorgar", "Orin", "Nym", "Brynn", "Kaelen", "Irya", "Morwen", "Drax"];
+      return `${titles[Math.floor(Math.random() * titles.length)]} ${names[Math.floor(Math.random() * names.length)]}`;
+    };
+    const resolvedVillain = (res.villainName && !/grand\s+archon/i.test(res.villainName))
+      ? res.villainName
+      : (villainFound || _randVillainFallback());
+    if (pEl("wizVillainName")) {
+      pEl("wizVillainName").value = resolvedVillain;
     }
     renderDramatisPersonae();
     await refreshAiConsole();
@@ -2486,7 +2494,17 @@ function bindProceduralEvents() {
 
   // Stage 01: AI Story Writer from 1-Sentence Seed
   pEl("procWriteStoryBtn")?.addEventListener("click", async () => {
-    const seed = pEl("procStorySeed")?.value.trim() || "An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter.";
+    const randomSeeds = [
+      "A disgraced naval commodore has flooded an ancient sea-fortress to auction off a stolen royal cipher.",
+      "Clockwork siege-engines are waking beneath a dwarven foundry after a guild-banker foreclosed on a cursed clan.",
+      "A fungal druid-matriarch has overtaken a frontier watchtower, turning captured mercenaries into spore-bound wardens.",
+      "A masked theatre syndicate is using a ruined abbey's catacombs to mint cursed blood-gold coins.",
+      "Rival smuggler crews are trapped inside a collapsing cliffside mine with a starving beast-lord blocking the exit.",
+      "A blind bell-founder's cursed chimes are enthralling the harbor watch from an abandoned lighthouse keep.",
+      "A fey-touched tax collector has locked a merchant caravan inside a sunken manor, demanding memories as toll.",
+      "An alchemical smuggler-baroness is brewing volatile dragon-oil in the sewers beneath a bustling trade district.",
+    ];
+    const seed = pEl("procStorySeed")?.value.trim() || randomSeeds[Math.floor(Math.random() * randomSeeds.length)];
     const btn = pEl("procWriteStoryBtn");
     btn.disabled = true;
     const aiCfg = collectAiConfig();
