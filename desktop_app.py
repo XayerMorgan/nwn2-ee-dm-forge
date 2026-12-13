@@ -48,15 +48,22 @@ def main() -> None:
                             return {"ok": True, "reused": True}
                         except Exception:
                             self.palette_win = None
-                    self.palette_win = webview.create_window(
+                    win = webview.create_window(
                         "NWN2 DM Palette",
                         url=f"{self.base_url}/palette.html",
-                        width=360,
+                        width=365,
                         height=680,
                         min_size=(310, 440),
                         on_top=True,
                         background_color="#0d0c11",
                     )
+                    def _on_closed():
+                        self.palette_win = None
+                    try:
+                        win.events.closed += _on_closed
+                    except Exception:
+                        pass
+                    self.palette_win = win
                     return {"ok": True, "onTop": True}
                 except Exception as exc:
                     return {"ok": False, "error": str(exc)}

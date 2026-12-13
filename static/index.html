@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.2.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.2.1</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1786,8 +1786,8 @@
                       <select id="dmActiveModuleSel" class="forge-input" style="min-width:240px; padding:5px 10px; font-size:13px;" aria-label="Active adventure module">
                         <option value="">-- Load Active Adventure Module --</option>
                       </select>
-                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:#5eead4; cursor:pointer; padding:5px 10px; border-radius:8px; background:rgba(45,212,191,0.1); border:1px solid rgba(45,212,191,0.35);">
-                        <input type="checkbox" id="dmAutoSendChk" checked /> ⚡ Auto-Send to NWN2
+                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#5eead4; cursor:pointer; padding:5px 10px; border-radius:8px; background:rgba(45,212,191,0.1); border:1px solid rgba(45,212,191,0.35);" title="OFF (Recommended): Silently copies to clipboard with zero camera spin — hover over your target in NWN2 and press Enter → Ctrl+V → Enter. ON: Attempts to auto-focus NWN2.">
+                        <input type="checkbox" id="dmAutoSendChk" /> ⚡ Auto-Focus Send (Experimental)
                       </label>
                     </div>
                   </div>
@@ -1818,7 +1818,7 @@
                   <article class="lcars-panel accent-gold" id="dmCard_actions">
                     <div class="lcars-panel-head" style="margin-bottom:10px;">
                       <h3>⚡ INSTANT DM ACTION DECK</h3>
-                      <span style="font-size:11.5px; color:var(--text-dim);">1-click fires straight into NWN2:EE chat (or copies)</span>
+                      <span style="font-size:11.5px; color:var(--text-dim);">Click any tile → hover over target PC/NPC in NWN2 → press <strong>Enter → Ctrl+V → Enter</strong></span>
                     </div>
                     <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
                       <button type="button" class="dm-visual-tile" data-cmd="##dm_heal" style="padding:14px 8px; border-radius:11px; border:1px solid rgba(52,211,153,0.4); background:linear-gradient(180deg, rgba(16,46,38,0.85), rgba(14,24,26,0.92)); color:#ecfdf5; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; font-weight:700; font-size:12.5px;"><span style="font-size:22px;">❤️</span>Full Heal</button>

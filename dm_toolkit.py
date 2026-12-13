@@ -58,7 +58,7 @@ DEFAULT_TOOLKIT_STATE: Dict[str, Any] = {
     ],
     "macros": DEFAULT_MACROS,
     "stagingTray": [],
-    "autoSend": True,
+    "autoSend": False,
     "activeModule": "",
     "paletteWidgets": {
         "actions": True,
@@ -202,10 +202,62 @@ def launch_nwn2_client(
     return {"ok": True, "launched": args}
 
 
-def send_command_to_nwn2(text: str, auto_send: bool = True) -> Dict[str, Any]:
+def _set_windows_clipboard(text: str) -> bool:
+    """Write Unicode text directly to the Windows clipboard via Win32 API (ZERO terminal flash!)."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        CF_UNICODETEXT = 13
+        GMEM_MOVEABLE = 0x0002
+
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+
+        user32.OpenClipboard.argtypes = [wintypes.HWND]
+        user32.OpenClipboard.restype = wintypes.BOOL
+        user32.EmptyClipboard.argtypes = []
+        user32.EmptyClipboard.restype = wintypes.BOOL
+        user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+        user32.SetClipboardData.restype = wintypes.HANDLE
+        user32.CloseClipboard.argtypes = []
+        user32.CloseClipboard.restype = wintypes.BOOL
+
+        kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+        kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+        kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+        kernel32.GlobalUnlock.restype = wintypes.BOOL
+
+        data = (text + "\x00").encode("utf-16le")
+        hmem = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not hmem:
+            return False
+        ptr = kernel32.GlobalLock(hmem)
+        if not ptr:
+            return False
+        ctypes.memmove(ptr, data, len(data))
+        kernel32.GlobalUnlock(hmem)
+
+        if not user32.OpenClipboard(None):
+            return False
+        try:
+            user32.EmptyClipboard()
+            user32.SetClipboardData(CF_UNICODETEXT, hmem)
+            return True
+        finally:
+            user32.CloseClipboard()
+    except Exception:
+        return False
+
+
+def send_command_to_nwn2(text: str, auto_send: bool = False) -> Dict[str, Any]:
     """
-    Copy command/dialogue to Windows clipboard and, if auto_send is True and a
-    Neverwinter Nights 2 window is running, focus it and paste into chat (Enter -> Ctrl+V -> Enter).
+    Silently copy command/dialogue to Windows clipboard (zero terminal flash, zero camera spin!).
+    If auto_send is explicitly enabled, attempts to focus NWN2 and paste into chat.
     """
     import time
 
@@ -213,17 +265,10 @@ def send_command_to_nwn2(text: str, auto_send: bool = True) -> Dict[str, Any]:
     if not clean:
         return {"ok": False, "error": "Empty command."}
 
-    # Always place on Windows clipboard cleanly via clip.exe
-    try:
-        subprocess.run(["clip"], input=clean.encode("utf-16le"), check=True)
-    except Exception:
-        try:
-            subprocess.run(["clip"], input=clean.encode("utf-8"), check=True)
-        except Exception:
-            pass
+    _set_windows_clipboard(clean)
 
     if not auto_send or os.name != "nt":
-        return {"ok": True, "mode": "clipboard", "sent": clean}
+        return {"ok": True, "mode": "clipboard", "sent": clean, "note": f"Copied silently — hover target in NWN2 & press Enter → Ctrl+V → Enter"}
 
     try:
         import ctypes

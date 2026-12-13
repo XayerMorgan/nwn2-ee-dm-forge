@@ -24,8 +24,8 @@
 <body>
   <div class="pal-head">
     <span class="pal-title">🎲 NWN2 DM Palette</span>
-    <label style="font-size:11px; color:#5eead4; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-      <input type="checkbox" id="palAutoSend" checked /> ⚡ Auto-Send
+    <label style="font-size:11px; color:#5eead4; display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="OFF (Recommended): Silent clipboard copy with zero camera spin. Hover target in NWN2 and press Enter -> Ctrl+V -> Enter.">
+      <input type="checkbox" id="palAutoSend" /> ⚡ Auto-Focus
     </label>
   </div>
 
@@ -111,7 +111,7 @@
         const r = await fetch("/api/dm/status");
         const d = await r.json();
         const st = d.state || {};
-        el("palAutoSend").checked = st.autoSend !== false;
+        el("palAutoSend").checked = st.autoSend === true;
         const w = st.paletteWidgets || {};
         if (w.actions === false) el("palSecActions").style.display = "none";
         if (w.voice === false) el("palSecVoice").style.display = "none";

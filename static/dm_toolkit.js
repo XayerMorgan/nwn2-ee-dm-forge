@@ -534,7 +534,7 @@
       dmState.vaultBics = data.vaultBics || [];
       dmState.modules = modData.modules || [];
 
-      if (dmEl("dmAutoSendChk")) dmEl("dmAutoSendChk").checked = dmState.state.autoSend !== false;
+      if (dmEl("dmAutoSendChk")) dmEl("dmAutoSendChk").checked = dmState.state.autoSend === true;
       const goatBadge = dmEl("dmGoatStatusBadge");
       if (goatBadge) {
         goatBadge.textContent = dmState.install.goatInstalled ? "✓ G.O.A.T. (version.dll) Active" : "○ G.O.A.T. Not Installed (Optional)";
