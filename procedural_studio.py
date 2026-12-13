@@ -1282,8 +1282,11 @@ def export_procedural_nwn2_module(
                 if idx == 0:
                     nx_pos, ny_pos = friendly_spots[min(n_i, len(friendly_spots) - 1)]
                 else:
-                    nf_idx = min(len(friendly_spots) - 1, int(round(frac * (len(friendly_spots) - 1))) + n_i)
-                    nx_pos, ny_pos = friendly_spots[nf_idx]
+                    # Place NPC directly inside THEIR assigned room (zx, zy), never back in the starting room!
+                    ang_n = (2.0 * math.pi * n_i) / max(1, len(cast_list))
+                    rad_n = 1.6 if n_i > 0 else 0.0
+                    nx_pos = round(zx + math.cos(ang_n) * rad_n, 2)
+                    ny_pos = round(zy + math.sin(ang_n) * rad_n, 2)
                 # Honor granular drag-and-drop placement offset from the Room Container Editor!
                 if npc.get("xOffset") is not None or npc.get("yOffset") is not None:
                     nx_pos = round(nx_pos + float(npc.get("xOffset", 0.0)), 2)
