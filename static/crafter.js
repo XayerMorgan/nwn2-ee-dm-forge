@@ -240,6 +240,7 @@ const MODULE_META = {
   "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
   "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
   "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.jpg" },
+  "dm-toolkit": { label: "Live DM Command Deck", icon: "assets/nav_dm_toolkit.jpg" },
   "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
 };
 
@@ -252,6 +253,7 @@ function switchForgeModule(mod) {
     "creature-tuner": cEl("creatureTunerStage"),
     "procedural-studio": cEl("proceduralStudioStage"),
     "world-atlas": cEl("worldAtlasStage"),
+    "dm-toolkit": cEl("dmToolkitStage"),
     "settings": cEl("settingsStage"),
   };
   for (const [key, node] of Object.entries(stages)) {
@@ -288,6 +290,9 @@ function switchForgeModule(mod) {
   }
   if (target === "world-atlas" && typeof window.initWorldAtlas === "function") {
     window.initWorldAtlas();
+  }
+  if (target === "dm-toolkit" && typeof window.initDmToolkit === "function") {
+    window.initDmToolkit();
   }
   if (target === "settings") {
     if (typeof window.loadVoiceMicrophones === "function") window.loadVoiceMicrophones();

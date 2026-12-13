@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v3.4.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.0.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -184,9 +184,23 @@
                 <span class="got-tile-enter" aria-hidden="true">OPEN ATLAS →</span>
               </button>
 
-              <button type="button" class="got-tile accent-steel" data-module="settings">
+              <button type="button" class="got-tile accent-crimson" data-module="dm-toolkit">
                 <span class="got-tile-rail" aria-hidden="true"></span>
                 <span class="got-tile-num">06</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_dm_toolkit.jpg" alt="" width="84" height="84" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">ALL-IN-ONE LIVE DM SUITE</div>
+                  <h3 class="got-tile-title">Live DM Command Deck</h3>
+                  <p class="got-tile-desc">1-click <code>-dmc</code> &amp; G.O.A.T. launcher, <code>dm_*</code> Console &amp; Macro Bar, Caos81-style Item Flags &amp; Local Vars editor, DMFI Language Scrambler, VFX Catalog, 20-Slot Tray &amp; DM Spec.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN DM DECK →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-steel" data-module="settings">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">07</span>
                 <div class="got-tile-medallion">
                   <img src="assets/nav_settings.jpg" alt="" width="84" height="84" />
                 </div>
@@ -200,7 +214,7 @@
 
               <button type="button" id="openGuideHeaderBtn" class="got-tile accent-sapphire">
                 <span class="got-tile-rail" aria-hidden="true"></span>
-                <span class="got-tile-num">07</span>
+                <span class="got-tile-num">08</span>
                 <div class="got-tile-medallion">
                   <img src="assets/nav_race_guide.jpg" alt="" width="84" height="84" />
                 </div>
@@ -214,7 +228,7 @@
 
               <button type="button" id="openHelpTileBtn" class="got-tile accent-emerald">
                 <span class="got-tile-rail" aria-hidden="true"></span>
-                <span class="got-tile-num">08</span>
+                <span class="got-tile-num">09</span>
                 <div class="got-tile-medallion">
                   <img src="assets/nav_mode_help.jpg" alt="" width="84" height="84" />
                 </div>
@@ -1699,7 +1713,193 @@
           </div>
         </div>
 
-        <!-- MODULE 6: DEDICATED AI & AUDIO SETTINGS STAGE -->
+        <!-- MODULE 6: ALL-IN-ONE LIVE DM COMMAND DECK (v4.0.0) -->
+        <div id="dmToolkitStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="lcars-shell" style="max-width:1380px;">
+              <div class="settings-hero-card" style="border-left:4px solid var(--crimson-bright); justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; align-items:center; gap:14px;">
+                  <div class="got-tile-medallion" style="width:68px; height:68px;">
+                    <img src="assets/nav_dm_toolkit.jpg" alt="" width="68" height="68" />
+                  </div>
+                  <div>
+                    <div class="got-hero-kicker">ALL-IN-ONE LIVE DM SUITE • LAUNCHER • CONSOLE • FLAGS &amp; VARS • DMFI RP • SPEC</div>
+                    <h2 style="font-family:var(--font-display); color:var(--gold-bright); font-size:22px; margin:2px 0 4px;">Live DM Command Deck</h2>
+                    <p style="font-size:13px; color:var(--text-muted); margin:0;">Everything a Neverwinter Nights 2: Enhanced Edition Dungeon Master needs in one place — Official <code>-dmc</code> &amp; G.O.A.T. launcher, interactive <code>dm_*</code> Console &amp; Macros, live GFF Local Variables &amp; Item Flags, Fantasy Languages, VFX Catalog, 20-Slot Staging Tray, and full DM Reference Specification.</p>
+                  </div>
+                </div>
+                <span id="dmGoatStatusBadge" class="pill-btn" style="cursor:default;">Checking G.O.A.T....</span>
+              </div>
+
+              <!-- 5 Sub-Tabs -->
+              <div class="quick-pills" role="tablist" aria-label="Live DM Command Deck Sections" style="margin:12px 0; gap:8px;">
+                <button type="button" class="pill-btn dm-subtab-btn active" role="tab" aria-selected="true" data-dmtab="launch">🚀 Launch &amp; G.O.A.T.</button>
+                <button type="button" class="pill-btn dm-subtab-btn" role="tab" aria-selected="false" data-dmtab="console">⌨️ dm_* Console &amp; Macros</button>
+                <button type="button" class="pill-btn dm-subtab-btn" role="tab" aria-selected="false" data-dmtab="vars">🎒 Item Flags &amp; Local Vars</button>
+                <button type="button" class="pill-btn dm-subtab-btn" role="tab" aria-selected="false" data-dmtab="rp">🎭 Roleplay, Languages &amp; VFX</button>
+                <button type="button" class="pill-btn dm-subtab-btn" role="tab" aria-selected="false" data-dmtab="spec">📚 NWN2:EE DM Spec</button>
+              </div>
+
+              <!-- SUB-TAB 1: LAUNCHER & G.O.A.T. -->
+              <section id="dmTab_launch" class="dm-subtab-panel">
+                <article class="lcars-panel accent-gold">
+                  <div class="lcars-panel-head">
+                    <h3>🚀 OFFICIAL DM CLIENT (-dmc), PLAYER &amp; TOOLSET LAUNCHER</h3>
+                    <span id="dmExePathLbl" style="font-size:11.5px; color:var(--text-dim); font-family:Consolas,monospace;">Detecting nwn2.exe...</span>
+                  </div>
+                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+                    <input type="text" id="dmQuickConnectAddr" class="forge-input" style="max-width:260px;" placeholder="Optional +connect IP:Port (e.g. 127.0.0.1:5121)" />
+                    <button type="button" id="dmLaunchDmcBtn" class="btn-gold" style="padding:8px 18px;">🎲 Launch Official DM Client (-dmc)</button>
+                    <button type="button" id="dmLaunchPlayerBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea; padding:8px 14px;">⚔ Launch Player Client</button>
+                    <button type="button" id="dmLaunchToolsetBtn" class="pill-btn" style="padding:8px 14px;">🛠 Launch Electron Toolset</button>
+                  </div>
+                  <div class="lcars-subcard">
+                    <h4 style="margin-top:0;">🌐 Saved Direct-Connect Server Presets</h4>
+                    <div id="dmServerPresetsList" style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;"></div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <input type="text" id="dmPresetName" class="forge-input" style="flex:1; min-width:150px;" placeholder="Server Name (e.g. Friday Night Co-op)" />
+                      <input type="text" id="dmPresetAddr" class="forge-input" style="flex:1; min-width:150px;" placeholder="IP:Port (e.g. 192.168.4.50:5121)" />
+                      <input type="text" id="dmPresetNotes" class="forge-input" style="flex:1; min-width:150px;" placeholder="Notes (optional)" />
+                      <button type="button" id="dmAddPresetBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">+ Save Preset</button>
+                    </div>
+                  </div>
+                  <p class="card-note" style="margin-top:10px;"><strong>G.O.A.T. Client Extender for NWN2:EE:</strong> Drop <code>version.dll</code> + <code>nwn2-goat.ini</code> next to <code>nwn2.exe</code> for multi-client support, DM Creator speedup, <code>{braced}</code> toolset notes, and UI window persistence.</p>
+                </article>
+              </section>
+
+              <!-- SUB-TAB 2: dm_* CONSOLE & MACROS -->
+              <section id="dmTab_console" class="dm-subtab-panel hidden">
+                <article class="lcars-panel accent-teal">
+                  <div class="lcars-panel-head">
+                    <h3>⌨️ INTERACTIVE dm_* CONSOLE BUILDER &amp; CUSTOM MACRO HOTBAR</h3>
+                    <label style="font-size:12px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                      <input type="checkbox" id="dmCmdChatPrefixChk" checked /> Prefix with <code>##</code> for direct in-game chat
+                    </label>
+                  </div>
+                  <div class="lcars-subcard" style="margin-bottom:12px;">
+                    <div style="font-size:12px; color:var(--gold-bright); font-weight:700; margin-bottom:6px;">⚡ Pinned DM Macro Hotbar (1-Click Copy — Persisted Locally)</div>
+                    <div id="dmMacrosBar" style="display:flex; flex-wrap:wrap; gap:7px;"></div>
+                  </div>
+                  <input type="text" id="dmCmdSearch" class="forge-input" placeholder="Search commands (e.g. giveXP, jumptopoint, varint, runscript, login)..." style="margin-bottom:10px;" />
+                  <div id="dmCommandsList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(420px, 1fr)); gap:8px; max-height:460px; overflow-y:auto;"></div>
+                </article>
+              </section>
+
+              <!-- SUB-TAB 3: ITEM FLAGS & LOCAL VARIABLES (CAOS81-STYLE) -->
+              <section id="dmTab_vars" class="dm-subtab-panel hidden">
+                <article class="lcars-panel accent-amethyst">
+                  <div class="lcars-panel-head">
+                    <h3>🎒 PC / NPC INVENTORY FLAGS, WEALTH AUDIT &amp; LOCAL VARIABLES (VarTable)</h3>
+                    <button type="button" id="dmRefreshBicsBtn" class="pill-btn">↻ Refresh Vaults</button>
+                  </div>
+                  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+                    <select id="dmBicSelect" class="forge-input" style="max-width:440px;"></select>
+                    <div id="dmWealthSummary" style="font-size:12.5px; color:var(--text-muted);">Select a character to audit Gold, Equipped Value, Carried Value, Item Flags &amp; Local Variables.</div>
+                  </div>
+                  <div class="lcars-2col">
+                    <div class="lcars-subcard">
+                      <h4 style="margin-top:0;">🛡 Live Item Flag Editor (Identified / Plot / Stolen / Cursed / Droppable)</h4>
+                      <div id="dmItemFlagsList" style="display:flex; flex-direction:column; gap:6px; max-height:420px; overflow-y:auto;">
+                        <div class="empty-state" style="padding:12px;">Choose a <code>.bic</code> file above to inspect &amp; toggle item flags.</div>
+                      </div>
+                    </div>
+                    <div class="lcars-subcard">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <h4 style="margin:0;">🧬 Local Variables (GFF VarTable)</h4>
+                        <div style="display:flex; gap:6px;">
+                          <button type="button" id="dmAddLocalVarBtn" class="pill-btn">+ Add Variable</button>
+                          <button type="button" id="dmSaveLocalVarsBtn" class="btn-gold" style="padding:4px 12px; font-size:12px;">💾 Save Variables</button>
+                        </div>
+                      </div>
+                      <div id="dmLocalVarsList" style="display:flex; flex-direction:column; gap:6px; max-height:420px; overflow-y:auto;">
+                        <div class="empty-state" style="padding:12px;">Choose a <code>.bic</code> file above to view, create, edit, or delete NWScript local variables.</div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </section>
+
+              <!-- SUB-TAB 4: ROLEPLAY, LANGUAGES, VFX & 20-SLOT STAGING TRAY -->
+              <section id="dmTab_rp" class="dm-subtab-panel hidden">
+                <div class="lcars-2col">
+                  <article class="lcars-panel accent-gold">
+                    <div class="lcars-panel-head">
+                      <h3>🎭 DMFI-STYLE LANGUAGE SCRAMBLER &amp; VOICE THROW</h3>
+                    </div>
+                    <div class="mini-grid" style="margin-bottom:8px;">
+                      <div class="field-row" style="margin-bottom:0;">
+                        <label for="dmRpLangSel">Fantasy Language</label>
+                        <select id="dmRpLangSel" class="forge-input">
+                          <option value="Elven">Elven</option>
+                          <option value="Dwarven">Dwarven</option>
+                          <option value="Abyssal">Abyssal</option>
+                          <option value="Infernal">Infernal</option>
+                          <option value="Draconic">Draconic</option>
+                          <option value="Thieves' Cant">Thieves' Cant</option>
+                          <option value="Orcish">Orcish</option>
+                          <option value="Undercommon">Undercommon</option>
+                        </select>
+                      </div>
+                      <div class="field-row" style="margin-bottom:0;">
+                        <label for="dmRpSpeaker">Voice-Throw Speaker (Optional)</label>
+                        <input type="text" id="dmRpSpeaker" class="forge-input" placeholder="e.g. Ironmatron Vexra" />
+                      </div>
+                    </div>
+                    <textarea id="dmRpInput" rows="3" class="forge-input" placeholder="Type what your NPC says in Common..." style="margin-bottom:8px;"></textarea>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="dmRpScrambledOut" class="forge-input" readonly placeholder="Scrambled output for non-speakers..." />
+                        <button type="button" id="dmCopyScrambledBtn" class="pill-btn">📋 Copy</button>
+                      </div>
+                      <div style="display:flex; gap:6px;">
+                        <input type="text" id="dmRpClearOut" class="forge-input" readonly placeholder="Translated output for speakers..." />
+                        <button type="button" id="dmCopyClearBtn" class="pill-btn">📋 Copy</button>
+                      </div>
+                    </div>
+
+                    <div class="lcars-subcard" style="margin-top:12px;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <strong style="font-size:12.5px; color:var(--gold-bright);">📦 20-Slot Live DM Staging Tray</strong>
+                        <span id="dmStagingCountLbl" style="font-size:11.5px; color:var(--text-dim);">0 / 20 Slots Used</span>
+                      </div>
+                      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+                        <select id="dmStageKind" class="forge-input" style="width:105px; padding:4px 6px; font-size:12px;">
+                          <option value="Item">Item</option>
+                          <option value="Creature">Creature</option>
+                        </select>
+                        <input type="text" id="dmStageName" class="forge-input" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" placeholder="Label (e.g. Boss Key)" />
+                        <input type="text" id="dmStageResref" class="forge-input" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" placeholder="ResRef (e.g. nw_it_key01)" />
+                        <button type="button" id="dmAddStagingBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">+ Pin</button>
+                      </div>
+                      <div id="dmStagingTrayList" style="display:flex; flex-direction:column; gap:5px; max-height:200px; overflow-y:auto;"></div>
+                    </div>
+                  </article>
+
+                  <article class="lcars-panel accent-teal">
+                    <div class="lcars-panel-head">
+                      <h3>✨ NWN2:EE VISUAL EFFECTS (VFX) PALETTE</h3>
+                    </div>
+                    <input type="text" id="dmVfxSearch" class="forge-input" placeholder="Search VFX (Fireball, Lightning, Portal, Holy, Darkness, Earthquake)..." style="margin-bottom:8px;" />
+                    <div id="dmVfxList" style="display:flex; flex-direction:column; gap:6px; max-height:490px; overflow-y:auto;"></div>
+                  </article>
+                </div>
+              </section>
+
+              <!-- SUB-TAB 5: FULL NWN2:EE DM TOOLS SPECIFICATION -->
+              <section id="dmTab_spec" class="dm-subtab-panel hidden">
+                <article class="lcars-panel accent-gold">
+                  <div class="lcars-panel-head">
+                    <h3>📚 DEFINITIVE NWN2:EE DM TOOLS REFERENCE SPECIFICATION</h3>
+                    <input type="text" id="dmSpecSearch" class="forge-input" style="max-width:300px; padding:5px 9px; font-size:12px;" placeholder="Filter specification by keyword..." />
+                  </div>
+                  <pre id="dmSpecViewer" style="white-space:pre-wrap; font-family:Consolas,monospace; font-size:12px; line-height:1.55; color:var(--text-main); background:rgba(12,11,18,0.85); border:1px solid var(--border-subtle); border-radius:10px; padding:14px; max-height:560px; overflow-y:auto; margin:0;">Loading specification...</pre>
+                </article>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 7: DEDICATED AI & AUDIO SETTINGS STAGE -->
         <div id="settingsStage" class="module-stage hidden">
           <div class="crafter-scroll">
             <div class="lcars-shell" style="max-width:1180px;">
@@ -2009,5 +2209,6 @@
   <script type="module" src="creature3d.js"></script>
   <script src="creature_tuner.js"></script>
   <script src="procedural.js"></script>
+  <script src="dm_toolkit.js"></script>
 </body>
 </html>

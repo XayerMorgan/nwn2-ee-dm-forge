@@ -90,6 +90,18 @@ from procedural_studio import (
     test_lm_studio,
 )
 from world_stitcher import scan_world_map_with_vision, stitch_nwn2_campaign
+from dm_toolkit import (
+    NWN2_DM_COMMANDS,
+    NWN2_VFX_CATALOG,
+    audit_bic_inventory_flags,
+    detect_nwn2_install_and_goat,
+    launch_nwn2_client,
+    load_toolkit_state,
+    read_gff_local_vars,
+    save_toolkit_state,
+    update_bic_item_flags,
+    write_gff_local_vars,
+)
 from procedural_tools import (
     BEHAVIORS,
     PLACEABLE_CATALOG,
@@ -314,7 +326,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "3.4.0"
+APP_VERSION = "4.0.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1263,6 +1275,50 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json(_get_paths_status())
                 return
 
+            if route == "/api/dm/status":
+                install = detect_nwn2_install_and_goat(_find_data_dir())
+                state = load_toolkit_state()
+                # Collect all .bic files across localvault / dmvault / servervault for quick inspection
+                bics: List[Dict[str, str]] = []
+                for vdir_name in ("localvault", "dmvault", "servervault"):
+                    vdir = NWN2_ROOT / vdir_name
+                    if vdir.exists():
+                        for bp in sorted(vdir.rglob("*.bic")):
+                            rel = str(bp.relative_to(NWN2_ROOT)).replace("\\", "/")
+                            bics.append({"vault": vdir_name, "name": bp.stem, "relPath": rel})
+                self.send_json({
+                    "ok": True,
+                    "install": install,
+                    "state": state,
+                    "commands": NWN2_DM_COMMANDS,
+                    "vfxCatalog": NWN2_VFX_CATALOG,
+                    "vaultBics": bics[:120],
+                })
+                return
+
+            if route == "/api/dm/spec":
+                spec_path = APP_DIR / "docs" / "nwn2-ee-dm-tools-spec.md"
+                txt = spec_path.read_text(encoding="utf-8") if spec_path.exists() else "# NWN2:EE DM Tools Specification\n\nSpecification file not found."
+                self.send_json({"ok": True, "markdown": txt})
+                return
+
+            if route == "/api/dm/inspect-bic":
+                rel = qs.get("relPath", [""])[0].strip()
+                if not rel:
+                    self.send_json({"error": "Missing relPath"}, 400)
+                    return
+                target_path = (NWN2_ROOT / rel).resolve()
+                if not str(target_path).lower().startswith(str(NWN2_ROOT.resolve()).lower()) or not target_path.exists():
+                    self.send_json({"error": f"Vault file not found: {rel}"}, 404)
+                    return
+                self.send_json({
+                    "ok": True,
+                    "relPath": rel,
+                    "localVars": read_gff_local_vars(target_path),
+                    "inventory": audit_bic_inventory_flags(target_path),
+                })
+                return
+
             if route == "/api/procedural/modules":
                 self.send_json({"modules": list_nwn2_modules(NWN2_ROOT)})
                 return
@@ -1586,6 +1642,55 @@ class ForgeHandler(BaseHTTPRequestHandler):
                     start_module=str(body.get("startModule", "")),
                 )
                 self.send_json(res)
+                return
+
+            if route == "/api/dm/launch":
+                install = detect_nwn2_install_and_goat(_find_data_dir())
+                is_ts = bool(body.get("toolset", False))
+                exe = str(body.get("exePath") or (install["toolsetExe"] if is_ts else install["nwn2Exe"])).strip()
+                res = launch_nwn2_client(
+                    exe_path=exe,
+                    dm_mode=bool(body.get("dmMode", True)),
+                    connect_address=str(body.get("connectAddress", "")),
+                    launch_toolset=is_ts,
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/dm/state":
+                cur = load_toolkit_state()
+                for k in ("serverPresets", "macros", "stagingTray"):
+                    if k in body and isinstance(body[k], list):
+                        cur[k] = body[k]
+                saved = save_toolkit_state(cur)
+                self.send_json({"ok": True, "state": saved})
+                return
+
+            if route == "/api/dm/gff/vars":
+                rel = str(body.get("relPath", "")).strip()
+                target_path = (NWN2_ROOT / rel).resolve()
+                if not rel or not str(target_path).lower().startswith(str(NWN2_ROOT.resolve()).lower()) or not target_path.exists():
+                    self.send_json({"error": f"Vault file not found: {rel}"}, 404)
+                    return
+                backup_file(target_path, "dm_vars")
+                updated = write_gff_local_vars(target_path, body.get("variables", []))
+                self.send_json({"ok": True, "localVars": updated})
+                return
+
+            if route == "/api/dm/item-flags":
+                rel = str(body.get("relPath", "")).strip()
+                target_path = (NWN2_ROOT / rel).resolve()
+                if not rel or not str(target_path).lower().startswith(str(NWN2_ROOT.resolve()).lower()) or not target_path.exists():
+                    self.send_json({"error": f"Vault file not found: {rel}"}, 404)
+                    return
+                backup_file(target_path, "dm_flags")
+                inv = update_bic_item_flags(
+                    target_path,
+                    container=str(body.get("container", "Backpack")),
+                    index=int(body.get("index", 0)),
+                    flags=body.get("flags", {}),
+                )
+                self.send_json({"ok": True, "inventory": inv})
                 return
 
             if route == "/api/procedural/export":

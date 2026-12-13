@@ -50,6 +50,8 @@ def main() -> None:
         str(CREST_ICO),
         "--add-data",
         f"{TOOL_DIR / 'static'};static",
+        "--add-data",
+        f"{TOOL_DIR / 'docs'};docs",
         str(TOOL_DIR / "desktop_app.py"),
     ]
     print("Running:", " ".join(cmd))
