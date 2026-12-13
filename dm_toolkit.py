@@ -256,71 +256,20 @@ def _set_windows_clipboard(text: str) -> bool:
 
 def send_command_to_nwn2(text: str, auto_send: bool = False) -> Dict[str, Any]:
     """
-    Silently copy command/dialogue to Windows clipboard (zero terminal flash, zero camera spin!).
-    If auto_send is explicitly enabled, attempts to focus NWN2 and paste into chat.
+    Silently copy command/dialogue to Windows clipboard via Win32 API.
+    Never steals window focus or injects synthetic keys into DirectInput (which spins the NWN2 camera).
     """
-    import time
-
     clean = str(text or "").strip()
     if not clean:
         return {"ok": False, "error": "Empty command."}
 
     _set_windows_clipboard(clean)
-
-    if not auto_send or os.name != "nt":
-        return {"ok": True, "mode": "clipboard", "sent": clean, "note": f"Copied silently — hover target in NWN2 & press Enter → Ctrl+V → Enter"}
-
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        user32 = ctypes.windll.user32
-        found_hwnds: List[int] = []
-
-        WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-        def _enum_cb(hwnd, _lparam):
-            if user32.IsWindowVisible(hwnd):
-                length = user32.GetWindowTextLengthW(hwnd)
-                if length > 0:
-                    buf = ctypes.create_unicode_buffer(length + 1)
-                    user32.GetWindowTextW(hwnd, buf, length + 1)
-                    title = buf.value.lower()
-                    if "neverwinter nights 2" in title and "dm forge" not in title and "dm palette" not in title:
-                        found_hwnds.append(hwnd)
-            return True
-
-        user32.EnumWindows(WNDENUMPROC(_enum_cb), 0)
-        if not found_hwnds:
-            return {"ok": True, "mode": "clipboard_fallback", "sent": clean, "note": "NWN2:EE window not running — copied to clipboard!"}
-
-        hwnd = found_hwnds[0]
-        SW_RESTORE = 9
-        if user32.IsIconic(hwnd):
-            user32.ShowWindow(hwnd, SW_RESTORE)
-        user32.SetForegroundWindow(hwnd)
-        time.sleep(0.08)
-
-        VK_RETURN = 0x0D
-        VK_CONTROL = 0x11
-        VK_V = 0x56
-        KEYEVENTF_KEYUP = 0x0002
-
-        # Open chat (Enter), Paste (Ctrl+V), Send (Enter)
-        user32.keybd_event(VK_RETURN, 0, 0, 0)
-        user32.keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0)
-        time.sleep(0.06)
-        user32.keybd_event(VK_CONTROL, 0, 0, 0)
-        user32.keybd_event(VK_V, 0, 0, 0)
-        user32.keybd_event(VK_V, 0, KEYEVENTF_KEYUP, 0)
-        user32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-        time.sleep(0.06)
-        user32.keybd_event(VK_RETURN, 0, 0, 0)
-        user32.keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0)
-
-        return {"ok": True, "mode": "nwn2_sent", "sent": clean}
-    except Exception as exc:
-        return {"ok": True, "mode": "clipboard_fallback", "sent": clean, "note": f"Copied to clipboard ({exc})"}
+    return {
+        "ok": True,
+        "mode": "clipboard",
+        "sent": clean,
+        "note": "Copied silently — click NWN2 chat (Enter → Ctrl+V → Enter)",
+    }
 
 
 # ---------------------------------------------------------------------------
