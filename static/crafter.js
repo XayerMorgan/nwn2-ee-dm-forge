@@ -269,9 +269,16 @@ function switchForgeModule(mod) {
   // Compact header context controls (hide Back button & Active pill on Home Launcher)
   const isHome = target === "home-launcher";
   cEl("backToHomeBtn")?.classList.toggle("hidden", isHome);
+  const forgeGroup = ["character-forge", "item-crafter", "creature-tuner"];
+  const worldGroup = ["world-atlas", "procedural-studio"];
+  cEl("forgePillarNav")?.classList.toggle("hidden", !forgeGroup.includes(target));
+  cEl("worldPillarNav")?.classList.toggle("hidden", !worldGroup.includes(target));
+  document.querySelectorAll(".pillar-sub-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.module === target);
+  });
   const badge = cEl("activeModuleBadge");
   if (badge) {
-    badge.classList.toggle("hidden", isHome);
+    badge.classList.toggle("hidden", isHome || forgeGroup.includes(target) || worldGroup.includes(target));
     const meta = MODULE_META[target];
     if (meta) {
       const lbl = cEl("activeModuleLabel");

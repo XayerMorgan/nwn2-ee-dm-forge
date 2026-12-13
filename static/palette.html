@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NWN2 DM Palette</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body { margin:0; padding:10px; background:#0d0c13; color:#f4efe6; font-family:var(--font-ui, system-ui, sans-serif); overflow-x:hidden; }
+    .pal-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid rgba(217,174,95,0.35); margin-bottom:10px; }
+    .pal-title { font-family:var(--font-display, Georgia, serif); color:#f2cf84; font-size:15px; font-weight:700; letter-spacing:0.04em; }
+    .pal-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px; }
+    .pal-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:10px 6px; border-radius:10px; border:1px solid rgba(217,174,95,0.28); background:linear-gradient(180deg, rgba(30,26,42,0.95), rgba(18,16,28,0.95)); color:#f4efe6; cursor:pointer; font-size:12px; font-weight:600; transition:transform 0.1s, border-color 0.15s; }
+    .pal-btn:hover { border-color:#f2cf84; transform:translateY(-1px); }
+    .pal-btn:active { transform:scale(0.97); }
+    .pal-btn .ico { font-size:18px; }
+    .pal-card { padding:9px; border-radius:10px; background:rgba(19,17,28,0.88); border:1px solid rgba(255,255,255,0.09); margin-bottom:10px; }
+    .pal-kicker { font-size:10.5px; text-transform:uppercase; letter-spacing:0.09em; color:#d9ae5f; font-weight:700; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; }
+    .pal-toast { position:fixed; bottom:10px; left:10px; right:10px; padding:8px 10px; border-radius:8px; background:rgba(20,42,40,0.96); border:1px solid #2dd4bf; color:#ccfbf1; font-size:11.5px; text-align:center; display:none; z-index:99; }
+    .pal-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:999px; border:1px solid rgba(217,174,95,0.35); background:rgba(217,174,95,0.12); color:#f2cf84; font-size:11px; cursor:pointer; }
+    .pal-chip:hover { background:rgba(217,174,95,0.25); }
+  </style>
+</head>
+<body>
+  <div class="pal-head">
+    <span class="pal-title">🎲 NWN2 DM Palette</span>
+    <label style="font-size:11px; color:#5eead4; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+      <input type="checkbox" id="palAutoSend" checked /> ⚡ Auto-Send
+    </label>
+  </div>
+
+  <!-- BIG VISUAL ACTION TILES -->
+  <div class="pal-card" id="palSecActions">
+    <div class="pal-kicker"><span>⚡ Instant DM Actions</span><button type="button" id="palLaunchBtn" class="pal-chip" style="padding:2px 7px;">🎲 -dmc</button></div>
+    <div class="pal-grid">
+      <button type="button" class="pal-btn" data-cmd="##dm_heal"><span class="ico">❤️</span><span>Full Heal</span></button>
+      <button type="button" class="pal-btn" data-cmd="##dm_god"><span class="ico">🛡️</span><span>God Mode</span></button>
+      <button type="button" class="pal-btn" data-cmd="##dm_showarea"><span class="ico">🗺️</span><span>Reveal Map</span></button>
+      <button type="button" class="pal-btn" data-cmd="##dm_giveXP 500"><span class="ico">⭐</span><span>+500 XP</span></button>
+      <button type="button" class="pal-btn" data-cmd="##dm_givegold 500"><span class="ico">💰</span><span>+500 Gold</span></button>
+      <button type="button" class="pal-btn" data-cmd="##dm_givelevel 1"><span class="ico">⬆️</span><span>+1 Level</span></button>
+    </div>
+  </div>
+
+  <!-- VOICE-THROW & LANGUAGE -->
+  <div class="pal-card" id="palSecVoice">
+    <div class="pal-kicker"><span>🎭 Live Voice-Throw</span></div>
+    <div style="display:flex; gap:5px; margin-bottom:6px;">
+      <input type="text" id="palSpeaker" class="forge-input" placeholder="NPC Name..." style="flex:1; padding:4px 7px; font-size:12px;" />
+      <select id="palLang" class="forge-input" style="width:105px; padding:4px 5px; font-size:11.5px;">
+        <option value="Common" selected>Common</option>
+        <option value="Elven">Elven</option>
+        <option value="Dwarven">Dwarven</option>
+        <option value="Infernal">Infernal</option>
+        <option value="Abyssal">Abyssal</option>
+        <option value="Draconic">Draconic</option>
+      </select>
+    </div>
+    <textarea id="palLine" rows="2" class="forge-input" placeholder="Speak as this NPC..." style="width:100%; font-size:12px; margin-bottom:6px;"></textarea>
+    <button type="button" id="palSendVoiceBtn" class="btn-gold" style="width:100%; padding:6px; font-size:12px;">📣 Speak in NWN2</button>
+  </div>
+
+  <!-- PINNED MACROS & SPAWNS -->
+  <div class="pal-card" id="palSecMacros">
+    <div class="pal-kicker"><span>📌 Pinned Macros &amp; Spawns</span><button type="button" id="palRefreshBtn" class="pal-chip" style="padding:1px 6px;">↻</button></div>
+    <div id="palPinnedList" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+  </div>
+
+  <div id="palToast" class="pal-toast"></div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const SYLS = {
+      Elven: ["ael","sil","thal","lor","vyn","iel","ser","mir"],
+      Dwarven: ["khaz","dorn","grum","bar","thrak","kuld","mor"],
+      Infernal: ["asmo","vel","keth","syr","zar","vok","rax"],
+      Abyssal: ["xar","goth","vraz","krax","norg","thaz","mal"],
+      Draconic: ["bah","kras","vyrm","saur","thax","vor","drak"],
+    };
+    let toastTimer = null;
+    function notify(msg) {
+      const t = el("palToast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.style.display = "none"; }, 2600);
+    }
+    function scramble(txt, lang) {
+      if (lang === "Common") return txt;
+      const s = SYLS[lang] || SYLS.Elven;
+      return txt.replace(/[A-Za-z]+/g, (w) => {
+        let h = 0; for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) >>> 0;
+        const o = s[h % s.length] + (w.length > 6 ? s[(h + 5) % s.length] : "");
+        return w[0] === w[0].toUpperCase() ? o[0].toUpperCase() + o.slice(1) : o;
+      });
+    }
+    async function fireCmd(text) {
+      try {
+        const autoSend = el("palAutoSend").checked;
+        const r = await fetch("/api/dm/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, autoSend }),
+        });
+        const d = await r.json();
+        notify(d.mode === "nwn2_sent" ? `⚡ Sent to NWN2: ${text}` : (d.note || `📋 Copied: ${text}`));
+      } catch (e) { notify(`Error: ${e.message}`); }
+    }
+    async function loadPalette() {
+      try {
+        const r = await fetch("/api/dm/status");
+        const d = await r.json();
+        const st = d.state || {};
+        el("palAutoSend").checked = st.autoSend !== false;
+        const w = st.paletteWidgets || {};
+        if (w.actions === false) el("palSecActions").style.display = "none";
+        if (w.voice === false) el("palSecVoice").style.display = "none";
+        const box = el("palPinnedList");
+        box.innerHTML = "";
+        (st.macros || []).forEach((m) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "pal-chip";
+          b.textContent = m.name; b.title = m.cmd;
+          b.onclick = () => fireCmd(m.cmd);
+          box.appendChild(b);
+        });
+        (st.stagingTray || []).forEach((s) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "pal-chip";
+          b.style.borderColor = "#2dd4bf"; b.style.color = "#99f6e4";
+          b.textContent = `📦 ${s.name}`;
+          b.onclick = () => fireCmd(s.kind === "Creature" ? `CreateObject(OBJECT_TYPE_CREATURE, "${s.resref}", GetLocation(GetFirstPC()));` : `##giveitem ${s.resref}`);
+          box.appendChild(b);
+        });
+      } catch (_) {}
+    }
+    document.querySelectorAll(".pal-btn[data-cmd]").forEach((b) => {
+      b.addEventListener("click", () => fireCmd(b.dataset.cmd));
+    });
+    el("palSendVoiceBtn").addEventListener("click", () => {
+      const txt = el("palLine").value.trim();
+      if (!txt) return notify("Type a line first!");
+      const sp = el("palSpeaker").value.trim();
+      const lang = el("palLang").value;
+      const body = lang === "Common" ? txt : `[${lang}]: ${scramble(txt, lang)}`;
+      fireCmd(sp ? `[${sp}] ${body}` : body);
+    });
+    el("palLaunchBtn").addEventListener("click", async () => {
+      const r = await fetch("/api/dm/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dmMode: true }) });
+      const d = await r.json();
+      notify(d.ok ? "🚀 Launching NWN2 DM Client (-dmc)..." : (d.error || "Launch failed"));
+    });
+    el("palRefreshBtn").addEventListener("click", loadPalette);
+    loadPalette();
+  </script>
+</body>
+</html>

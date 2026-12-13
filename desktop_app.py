@@ -35,6 +35,33 @@ def main() -> None:
     try:
         import webview
 
+        class DesktopBridge:
+            def __init__(self, base_url: str) -> None:
+                self.base_url = base_url
+                self.palette_win = None
+
+            def open_floating_palette(self) -> dict:
+                try:
+                    if self.palette_win is not None:
+                        try:
+                            self.palette_win.restore()
+                            return {"ok": True, "reused": True}
+                        except Exception:
+                            self.palette_win = None
+                    self.palette_win = webview.create_window(
+                        "NWN2 DM Palette",
+                        url=f"{self.base_url}/palette.html",
+                        width=360,
+                        height=680,
+                        min_size=(310, 440),
+                        on_top=True,
+                        background_color="#0d0c11",
+                    )
+                    return {"ok": True, "onTop": True}
+                except Exception as exc:
+                    return {"ok": False, "error": str(exc)}
+
+        bridge = DesktopBridge(url)
         webview.create_window(
             "NWN2 EE DM Forge",
             url=url,
@@ -42,6 +69,7 @@ def main() -> None:
             height=900,
             min_size=(1024, 680),
             background_color="#0d0c11",
+            js_api=bridge,
         )
         webview.start()
     except Exception:

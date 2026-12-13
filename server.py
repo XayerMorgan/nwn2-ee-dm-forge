@@ -99,6 +99,7 @@ from dm_toolkit import (
     load_toolkit_state,
     read_gff_local_vars,
     save_toolkit_state,
+    send_command_to_nwn2,
     update_bic_item_flags,
     write_gff_local_vars,
 )
@@ -326,7 +327,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.1.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1662,8 +1663,46 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 for k in ("serverPresets", "macros", "stagingTray"):
                     if k in body and isinstance(body[k], list):
                         cur[k] = body[k]
+                if "autoSend" in body:
+                    cur["autoSend"] = bool(body["autoSend"])
+                if "activeModule" in body:
+                    cur["activeModule"] = str(body["activeModule"] or "")
+                if "paletteWidgets" in body and isinstance(body["paletteWidgets"], dict):
+                    cur["paletteWidgets"] = body["paletteWidgets"]
                 saved = save_toolkit_state(cur)
                 self.send_json({"ok": True, "state": saved})
+                return
+
+            if route == "/api/dm/send":
+                res = send_command_to_nwn2(
+                    text=str(body.get("text", "")),
+                    auto_send=bool(body.get("autoSend", True)),
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/dm/improv":
+                npc_name = str(body.get("npcName", "Mysterious Guide")).strip()
+                scene = str(body.get("scene", "a dark dungeon chamber")).strip()
+                prompt_hint = str(body.get("hint", "Respond dramatically to the approaching heroes.")).strip()
+                ai_cfg = body.get("aiConfig", {})
+                if ai_cfg.get("useAi", True):
+                    from procedural_studio import call_lm_studio_chat, DEFAULT_LM_ENDPOINTS
+                    reply, err = call_lm_studio_chat(
+                        base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+                        model=str(ai_cfg.get("model", "")),
+                        system_prompt="You are an in-character Neverwinter Nights 2 NPC speaking in live tabletop play. Reply in 1-2 crisp, atmospheric spoken sentences ONLY (no quotes, no stage directions).",
+                        user_prompt=f"Character: {npc_name}\nCurrent Scene: {scene}\nSituation/Prompt: {prompt_hint}",
+                        temperature=0.9,
+                        max_tokens=160,
+                        api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+                        action_label=f"Live Improv ({npc_name})",
+                        creative_diversity=True,
+                    )
+                    if reply and not err:
+                        self.send_json({"ok": True, "line": reply.strip().strip('"')})
+                        return
+                self.send_json({"ok": True, "line": f"Hold your weapons, travelers — {scene} holds darker secrets than you know."})
                 return
 
             if route == "/api/dm/gff/vars":
