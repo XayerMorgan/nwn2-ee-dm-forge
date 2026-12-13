@@ -269,3 +269,95 @@ def stitch_nwn2_campaign(
         "copiedResources": total_resources,
         "startModule": start_m,
     }
+
+
+def scan_world_map_with_vision(
+    image_data_url: str,
+    ai_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Use a local/LAN LM Studio Vision-LLM (e.g. qwen3-vl / gemma-3) to read an illustrated
+    fantasy world map (like 'The Obsidian Citadels') and extract named Cities, Dungeons/Citadels,
+    Wilderness regions, their (xPct, yPct) positions, and travel routes!"""
+    import urllib.request
+    from procedural_studio import _extract_json_block
+
+    base_url = str(ai_cfg.get("baseUrl") or "http://192.168.4.152:1234/v1").rstrip("/")
+    model = str(ai_cfg.get("model") or "").strip()
+    api_key = str(ai_cfg.get("apiKey") or "lm-studio").strip()
+    if not image_data_url or not image_data_url.startswith("data:image"):
+        raise ValueError("Please upload a PNG or JPG world map image first.")
+
+    prompt = (
+        "Analyze this illustrated fantasy world map image and identify all named locations, settlements, "
+        "citadels/fortresses/dungeons, and wilderness regions.\n"
+        "Output ONLY valid JSON in this exact schema (no markdown fences):\n"
+        "{\n"
+        '  "campaignName": "Map Title",\n'
+        '  "pins": [\n'
+        '    {"name": "Location Name", "worldKind": "city|dungeon|outdoor", "xPct": 25.0, "yPct": 60.0, "description": "Short 1-sentence lore hook"}\n'
+        "  ],\n"
+        '  "routes": [\n'
+        '    {"from": "Location A", "to": "Location B"}\n'
+        "  ]\n"
+        "}\n"
+        "Rules: xPct is 0..100 left-to-right, yPct is 0..100 top-to-bottom. "
+        "Use worldKind='city' for towns/villages/harbors, 'dungeon' for citadels/fortresses/keeps/deeps/ruins, "
+        "and 'outdoor' for forests/thickets/mountain passes/wilderness regions."
+    )
+    payload = {
+        "model": model or "local-model",
+        "temperature": 0.25,
+        "max_tokens": 2000,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": image_data_url}},
+                ],
+            }
+        ],
+    }
+    req = urllib.request.Request(
+        f"{base_url}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        content = raw.get("choices", [{}])[0].get("message", {}).get("content", "")
+        parsed = _extract_json_block(content)
+        if not parsed or not isinstance(parsed.get("pins"), list):
+            return {"ok": False, "error": "Model did not return structured pins JSON. Make sure a Vision-capable model (like gemma-3 or qwen3-vl) is selected in AI Settings, or click directly on the map to place pins manually!"}
+        clean_pins = []
+        for idx, p in enumerate(parsed.get("pins") or []):
+            if not isinstance(p, dict) or not p.get("name"):
+                continue
+            wk = str(p.get("worldKind", "dungeon")).lower()
+            if wk not in ("city", "dungeon", "outdoor"):
+                wk = "dungeon"
+            clean_pins.append({
+                "id": f"pin_{idx + 1}",
+                "name": str(p["name"]).strip()[:48],
+                "worldKind": wk,
+                "xPct": max(3.0, min(97.0, float(p.get("xPct", 50.0)))),
+                "yPct": max(3.0, min(97.0, float(p.get("yPct", 50.0)))),
+                "description": str(p.get("description", "")).strip()[:200],
+                "linkedModule": "",
+            })
+        clean_routes = []
+        for rt in (parsed.get("routes") or []):
+            if isinstance(rt, dict) and rt.get("from") and rt.get("to"):
+                clean_routes.append({"from": str(rt["from"]).strip(), "to": str(rt["to"]).strip()})
+        return {
+            "ok": True,
+            "campaignName": str(parsed.get("campaignName") or "Forged World Campaign").strip()[:64],
+            "pins": clean_pins,
+            "routes": clean_routes,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "error": f"Vision scan failed ({exc}). Select a Vision model (e.g. gemma-3-27b or qwen3-vl) in AI Settings — or simply click anywhere on your map to drop pins manually!",
+        }

@@ -1366,6 +1366,9 @@ function applyPlanToFullStudioUi(plan, folderOverride = "") {
     pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
   }
   if (plan.seed && pEl("procSeed")) pEl("procSeed").value = String(plan.seed);
+  if (pEl("wizWorldKind") && (plan.worldKind || plan.realFloorplan?.biome)) {
+    pEl("wizWorldKind").value = String(plan.worldKind || plan.realFloorplan?.biome || "dungeon").toLowerCase();
+  }
   if (pEl("wizTargetLvl") && plan.difficulty) pEl("wizTargetLvl").value = String(plan.difficulty);
   const rms = plan.rooms || [];
   if (pEl("wizScope") && rms.length) pEl("wizScope").value = String(Math.max(3, Math.min(20, rms.length)));
@@ -3944,6 +3947,7 @@ function bindProjectFileControls() {
     plan.moduleFolder = pEl("procModuleFolder")?.value.trim() || plan.moduleName;
     plan.theme = pEl("procTheme")?.value.trim() || plan.theme || "";
     plan.storyHooks = pEl("procHooks")?.value.trim() || plan.storyHooks || "";
+    plan.worldKind = pEl("wizWorldKind")?.value || plan.worldKind || "dungeon";
     plan.difficulty = parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8;
     plan.dramatisPersonae = JSON.parse(JSON.stringify(procState.dramatisPersonae || []));
     plan.savedAt = new Date().toISOString();
@@ -4012,17 +4016,193 @@ function bindProjectFileControls() {
 
 window.addEventListener("DOMContentLoaded", bindProjectFileControls);
 
-// ==================== CAMPAIGN & WORLD STITCHER UI (v3.0.0) ====================
+// ==================== CAMPAIGN & WORLD MAP PINBOARD UI (v3.1.0) ====================
+const worldCampState = {
+  mapImageData: "",
+  mapImageObj: null,
+  pins: [],      // { id, name, worldKind, xPct, yPct, description, linkedModule }
+  routes: [],    // { fromId, toId }
+  connectMode: false,
+  connectFromId: null,
+  availableMods: [],
+};
+
+function drawWorldMapPinboard() {
+  const cv = pEl("worldMapCanvas");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0e0c16";
+  ctx.fillRect(0, 0, W, H);
+
+  if (worldCampState.mapImageObj) {
+    ctx.drawImage(worldCampState.mapImageObj, 0, 0, W, H);
+    ctx.fillStyle = "rgba(8, 7, 14, 0.16)";
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    // Subtle parchment grid backdrop before an image is uploaded
+    ctx.strokeStyle = "rgba(217, 174, 95, 0.12)";
+    ctx.lineWidth = 1;
+    for (let x = 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.fillStyle = "rgba(242, 207, 132, 0.55)";
+    ctx.font = "600 14px Cinzel, Segoe UI, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Upload a Fantasy World Map Image (PNG/JPG) — or click anywhere to drop World Pins", W / 2, H / 2);
+  }
+
+  // Draw dotted golden travel routes between connected pins
+  const pinById = new Map(worldCampState.pins.map((p) => [p.id, p]));
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash([6, 5]);
+  for (const rt of worldCampState.routes) {
+    const a = pinById.get(rt.fromId);
+    const b = pinById.get(rt.toId);
+    if (!a || !b) continue;
+    ctx.beginPath();
+    ctx.moveTo((a.xPct / 100) * W, (a.yPct / 100) * H);
+    ctx.lineTo((b.xPct / 100) * W, (b.yPct / 100) * H);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Draw pins (🏘 Gold = City, 🏰 Crimson = Dungeon, 🌲 Emerald = Outdoor)
+  for (const p of worldCampState.pins) {
+    const px = (p.xPct / 100) * W;
+    const py = (p.yPct / 100) * H;
+    const isConnSrc = worldCampState.connectFromId === p.id;
+    const col = p.worldKind === "city" ? "#eab308" : p.worldKind === "outdoor" ? "#22c55e" : "#dc2626";
+    const ico = p.worldKind === "city" ? "🏘" : p.worldKind === "outdoor" ? "🌲" : "🏰";
+
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(px, py, isConnSrc ? 13 : 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isConnSrc ? "#55d6eb" : p.linkedModule ? "#86efac" : "#fff8e7";
+    ctx.lineWidth = isConnSrc || p.linkedModule ? 3 : 2;
+    ctx.stroke();
+
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ico, px, py + 4);
+
+    // Label pill
+    const lbl = p.linkedModule ? `${p.name} ✓` : p.name;
+    ctx.font = "700 10.5px Segoe UI, sans-serif";
+    const tw = ctx.measureText(lbl).width + 10;
+    ctx.fillStyle = "rgba(12, 10, 18, 0.86)";
+    ctx.fillRect(px - tw / 2, py - 27, tw, 15);
+    ctx.strokeStyle = p.linkedModule ? "#4ade80" : "rgba(217, 174, 95, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px - tw / 2, py - 27, tw, 15);
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText(lbl, px, py - 16);
+  }
+}
+
+function renderWorldPinsAndPortals() {
+  const box = pEl("worldPinsList");
+  if (box) {
+    box.innerHTML = "";
+    if (!worldCampState.pins.length) {
+      box.innerHTML = `<span style="color:var(--text-dim);">Upload a world map and click on any City, Citadel, or Forest to pin it — then link or click <strong>⚡ Forge</strong> to build it!</span>`;
+    } else {
+      worldCampState.pins.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "padding:6px 8px; border-radius:8px; background:rgba(28,24,40,0.9); border:1px solid rgba(217,174,95,0.28); display:flex; flex-direction:column; gap:5px;";
+        const modOpts = [`<option value="">— Not linked to a module yet —</option>`]
+          .concat(worldCampState.availableMods.map((m) => `<option value="${escapeHtml(m.folder)}" ${p.linkedModule === m.folder ? "selected" : ""}>${escapeHtml(m.folder)}</option>`))
+          .join("");
+        row.innerHTML = `
+          <div style="display:flex; gap:5px; align-items:center;">
+            <input type="text" class="forge-input wp-name" value="${escapeHtml(p.name)}" style="flex:1; padding:3px 6px; font-size:12px; font-weight:700;" />
+            <select class="forge-input wp-kind" style="width:94px; padding:3px 4px; font-size:11px;">
+              <option value="city" ${p.worldKind === "city" ? "selected" : ""}>🏘 City</option>
+              <option value="dungeon" ${p.worldKind === "dungeon" ? "selected" : ""}>🏰 Dungeon</option>
+              <option value="outdoor" ${p.worldKind === "outdoor" ? "selected" : ""}>🌲 Outdoor</option>
+            </select>
+            <button type="button" class="pill-btn wp-forge" style="padding:2px 7px; font-size:11px; border-color:var(--gold); color:var(--gold-bright);" title="Jump to Stage 01/02 pre-filled to forge this exact City, Dungeon, or Wilderness!">⚡ Forge</button>
+            <button type="button" class="pill-x wp-del" title="Remove pin">✕</button>
+          </div>
+          <select class="forge-input wp-mod" style="padding:3px 6px; font-size:11.5px;">${modOpts}</select>
+        `;
+        row.querySelector(".wp-name").addEventListener("input", (e) => { p.name = e.target.value; drawWorldMapPinboard(); renderWorldPortalsList(); });
+        row.querySelector(".wp-kind").addEventListener("change", (e) => { p.worldKind = e.target.value; drawWorldMapPinboard(); });
+        row.querySelector(".wp-mod").addEventListener("change", (e) => {
+          p.linkedModule = e.target.value;
+          // Auto-check the linked module in the stitch checklist!
+          if (p.linkedModule) {
+            document.querySelectorAll(".stitch-mod-chk").forEach((chk) => {
+              if (chk.value === p.linkedModule) chk.checked = true;
+            });
+          }
+          drawWorldMapPinboard();
+          renderWorldPortalsList();
+        });
+        row.querySelector(".wp-forge").addEventListener("click", () => {
+          if (pEl("wizWorldKind")) pEl("wizWorldKind").value = p.worldKind || "dungeon";
+          if (pEl("procTheme")) pEl("procTheme").value = p.name;
+          if (pEl("procModuleFolder")) pEl("procModuleFolder").value = p.name;
+          if (pEl("procHooks")) {
+            pEl("procHooks").value = p.description || `### The Premise: ${p.name}\n\nPart of the "${pEl("stitchCampaignName")?.value || "World"}" campaign. Build this ${p.worldKind} zone for players to explore, battle faction forces, and connect back into the overarching world map.`;
+            pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          goToLcarsStage(2);
+          showToast(`⚡ Ready to forge ${p.worldKind.toUpperCase()} "${p.name}" — tune settings and click Generate 2D Map!`);
+        });
+        row.querySelector(".wp-del").addEventListener("click", () => {
+          worldCampState.routes = worldCampState.routes.filter((rt) => rt.fromId !== p.id && rt.toId !== p.id);
+          worldCampState.pins.splice(idx, 1);
+          renderWorldPinsAndPortals();
+          drawWorldMapPinboard();
+        });
+        box.appendChild(row);
+      });
+    }
+  }
+  renderWorldPortalsList();
+}
+
+function renderWorldPortalsList() {
+  const pBox = pEl("stitchPortalsList");
+  if (!pBox) return;
+  const pinById = new Map(worldCampState.pins.map((p) => [p.id, p]));
+  if (!worldCampState.routes.length) {
+    pBox.innerHTML = `<span style="font-size:11.5px; color:var(--text-dim);">Auto-chains checked modules sequentially, or use <strong>🔗 Connect Portals</strong> on the World Map above.</span>`;
+    return;
+  }
+  pBox.innerHTML = "";
+  worldCampState.routes.forEach((rt, idx) => {
+    const a = pinById.get(rt.fromId);
+    const b = pinById.get(rt.toId);
+    if (!a || !b) return;
+    const sp = document.createElement("span");
+    sp.className = "prop-pill";
+    sp.innerHTML = `🔗 ${escapeHtml(a.name)} ↔ ${escapeHtml(b.name)} <button type="button" class="pill-x">✕</button>`;
+    sp.querySelector("button").addEventListener("click", () => {
+      worldCampState.routes.splice(idx, 1);
+      renderWorldPortalsList();
+      drawWorldMapPinboard();
+    });
+    pBox.appendChild(sp);
+  });
+}
+
 function renderWorldStitcherModuleList(mods) {
   const listEl = pEl("stitchModuleCheckList");
   const startSel = pEl("stitchStartModuleSel");
   if (!listEl || !startSel) return;
   const usable = (mods || []).filter((m) => !m.protected);
+  worldCampState.availableMods = usable;
   if (!usable.length) {
     listEl.innerHTML = `<span style="font-size:12px; color:var(--text-dim);">Export at least 2 Dungeons, Cities, or Outdoor Wildernesses first to stitch them into a unified campaign!</span>`;
     startSel.innerHTML = "";
+    renderWorldPinsAndPortals();
     return;
   }
+  const prevChecked = new Set(Array.from(document.querySelectorAll(".stitch-mod-chk:checked")).map((c) => c.value));
   const prevStart = startSel.value;
   listEl.innerHTML = "";
   startSel.innerHTML = "";
@@ -4030,7 +4210,8 @@ function renderWorldStitcherModuleList(mods) {
     const lbl = document.createElement("label");
     lbl.className = "prop-pill";
     lbl.style.cssText = "cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;";
-    lbl.innerHTML = `<input type="checkbox" class="stitch-mod-chk" value="${escapeHtml(m.folder)}" /> <span>${escapeHtml(m.folder)}</span> <em style="opacity:0.7;">(${m.areas}a)</em>`;
+    const isChk = prevChecked.has(m.folder) || worldCampState.pins.some((p) => p.linkedModule === m.folder);
+    lbl.innerHTML = `<input type="checkbox" class="stitch-mod-chk" value="${escapeHtml(m.folder)}" ${isChk ? "checked" : ""} /> <span>${escapeHtml(m.folder)}</span> <em style="opacity:0.7;">(${m.areas}a)</em>`;
     listEl.appendChild(lbl);
 
     const opt = document.createElement("option");
@@ -4039,14 +4220,190 @@ function renderWorldStitcherModuleList(mods) {
     startSel.appendChild(opt);
   });
   if (prevStart && usable.some((m) => m.folder === prevStart)) startSel.value = prevStart;
+  renderWorldPinsAndPortals();
+  drawWorldMapPinboard();
 }
 
 function bindWorldStitcherEvents() {
-  pEl("stitchCampaignBtn")?.addEventListener("click", async () => {
-    const checked = Array.from(document.querySelectorAll(".stitch-mod-chk:checked")).map((c) => c.value);
-    if (checked.length < 2) {
-      showToast("Check at least 2 modules below to stitch into a unified NWN2 campaign!", true);
+  // Upload illustrated fantasy world map image (like The Obsidian Citadels)
+  pEl("worldMapImgInput")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      worldCampState.mapImageData = String(reader.result || "");
+      const img = new Image();
+      img.onload = () => {
+        worldCampState.mapImageObj = img;
+        drawWorldMapPinboard();
+        showToast(`🗺️ Loaded world map "${file.name}" — click on any location to drop pins or click ✦ AI Scan Map Labels!`);
+      };
+      img.src = worldCampState.mapImageData;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  });
+
+  // AI Vision-LLM Scan of uploaded World Map
+  pEl("worldMapAiScanBtn")?.addEventListener("click", async () => {
+    if (!worldCampState.mapImageData) {
+      showToast("Upload a fantasy world map image first!", true);
       return;
+    }
+    const btn = pEl("worldMapAiScanBtn");
+    btn.disabled = true;
+    btn.textContent = "✦ Scanning Map...";
+    try {
+      const res = await apiPost("/api/world/scan-map", {
+        imageData: worldCampState.mapImageData,
+        aiConfig: collectAiConfig(),
+      });
+      if (!res.ok) {
+        showToast(res.error || "Vision scan failed.", true);
+        return;
+      }
+      if (res.campaignName && pEl("stitchCampaignName")) pEl("stitchCampaignName").value = res.campaignName;
+      worldCampState.pins = res.pins || [];
+      const byName = new Map(worldCampState.pins.map((p) => [p.name.toLowerCase(), p.id]));
+      worldCampState.routes = [];
+      for (const rt of res.routes || []) {
+        const a = byName.get(String(rt.from || "").toLowerCase());
+        const b = byName.get(String(rt.to || "").toLowerCase());
+        if (a && b && a !== b) worldCampState.routes.push({ fromId: a, toId: b });
+      }
+      renderWorldPinsAndPortals();
+      drawWorldMapPinboard();
+      showToast(`✦ AI Vision detected ${worldCampState.pins.length} locations & ${worldCampState.routes.length} routes on your world map!`);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✦ AI Scan Map Labels";
+    }
+  });
+
+  // Toggle Portal Connect mode on World Map canvas
+  pEl("worldPinConnectBtn")?.addEventListener("click", () => {
+    worldCampState.connectMode = !worldCampState.connectMode;
+    worldCampState.connectFromId = null;
+    pEl("worldPinConnectBtn").classList.toggle("active", worldCampState.connectMode);
+    if (pEl("worldMapStatusLbl")) {
+      pEl("worldMapStatusLbl").textContent = worldCampState.connectMode
+        ? "🔗 Portal Mode ON: Click Pin A, then Pin B to connect!"
+        : "Click anywhere on the canvas to drop a World Pin.";
+    }
+    drawWorldMapPinboard();
+  });
+
+  // Click on World Map Canvas: drop new pin OR connect two existing pins
+  const wcv = pEl("worldMapCanvas");
+  if (wcv) {
+    wcv.addEventListener("pointerdown", (e) => {
+      const rect = wcv.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / rect.width) * wcv.width;
+      const my = ((e.clientY - rect.top) / rect.height) * wcv.height;
+      const hit = worldCampState.pins.find((p) => Math.hypot(mx - (p.xPct / 100) * wcv.width, my - (p.yPct / 100) * wcv.height) <= 18);
+
+      if (worldCampState.connectMode) {
+        if (!hit) return;
+        if (!worldCampState.connectFromId) {
+          worldCampState.connectFromId = hit.id;
+          drawWorldMapPinboard();
+        } else if (worldCampState.connectFromId !== hit.id) {
+          worldCampState.routes.push({ fromId: worldCampState.connectFromId, toId: hit.id });
+          worldCampState.connectFromId = null;
+          renderWorldPortalsList();
+          drawWorldMapPinboard();
+        }
+        return;
+      }
+      if (hit) return; // Already pinned here
+      const kind = pEl("worldPinKindSel")?.value || "dungeon";
+      const defName = kind === "city" ? `Town ${worldCampState.pins.length + 1}` : kind === "outdoor" ? `Wilds ${worldCampState.pins.length + 1}` : `Citadel ${worldCampState.pins.length + 1}`;
+      const nm = window.prompt(`Name this ${kind.toUpperCase()} location:`, defName);
+      if (!nm || !nm.trim()) return;
+      worldCampState.pins.push({
+        id: `pin_${Date.now().toString().slice(-4)}_${worldCampState.pins.length + 1}`,
+        name: nm.trim(),
+        worldKind: kind,
+        xPct: Math.round((mx / wcv.width) * 1000) / 10,
+        yPct: Math.round((my / wcv.height) * 1000) / 10,
+        description: "",
+        linkedModule: "",
+      });
+      renderWorldPinsAndPortals();
+      drawWorldMapPinboard();
+    });
+  }
+
+  // 💾 Save Campaign Project (.campaign.json in NWN2 modules/)
+  pEl("saveCampaignBtn")?.addEventListener("click", async () => {
+    const checked = Array.from(document.querySelectorAll(".stitch-mod-chk:checked")).map((c) => c.value);
+    const campaign = {
+      schemaVersion: "3.1",
+      campaignName: pEl("stitchCampaignName")?.value.trim() || "Forged Realms Campaign",
+      startModule: pEl("stitchStartModuleSel")?.value || checked[0] || "",
+      modules: checked,
+      pins: worldCampState.pins,
+      routes: worldCampState.routes,
+      mapImageData: worldCampState.mapImageData || "",
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      const res = await apiPost("/api/world/campaign/save", { campaign });
+      if (res.cancelled) return;
+      showToast(`💾 Saved World Campaign "${res.filename}" in your NWN2 modules/ folder!`);
+    } catch (err) {
+      showToast(`Could not save campaign: ${err.message}`, true);
+    }
+  });
+
+  // 📂 Open Campaign Project (.campaign.json or campaign_manifest.json from NWN2 modules/)
+  pEl("openCampaignBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/world/campaign/open", {});
+      if (res.cancelled) return;
+      const c = res.campaign || {};
+      if (c.campaignName && pEl("stitchCampaignName")) pEl("stitchCampaignName").value = c.campaignName;
+      worldCampState.pins = Array.isArray(c.pins) ? c.pins : [];
+      worldCampState.routes = Array.isArray(c.routes) ? c.routes : [];
+      worldCampState.mapImageData = c.mapImageData || "";
+      if (worldCampState.mapImageData) {
+        const img = new Image();
+        img.onload = () => { worldCampState.mapImageObj = img; drawWorldMapPinboard(); };
+        img.src = worldCampState.mapImageData;
+      } else {
+        worldCampState.mapImageObj = null;
+      }
+      const modSet = new Set(c.modules || []);
+      document.querySelectorAll(".stitch-mod-chk").forEach((chk) => { chk.checked = modSet.has(chk.value); });
+      if (c.startModule && pEl("stitchStartModuleSel")) pEl("stitchStartModuleSel").value = c.startModule;
+      renderWorldPinsAndPortals();
+      drawWorldMapPinboard();
+      showToast(`📂 Opened World Campaign "${c.campaignName || res.filename}" (${worldCampState.pins.length} pins, ${(c.modules || []).length} modules)!`);
+    } catch (err) {
+      showToast(`Could not open campaign: ${err.message}`, true);
+    }
+  });
+
+  // 🗺️ Stitch Unified NWN2 Campaign Module
+  pEl("stitchCampaignBtn")?.addEventListener("click", async () => {
+    const checked = new Set(Array.from(document.querySelectorAll(".stitch-mod-chk:checked")).map((c) => c.value));
+    worldCampState.pins.forEach((p) => { if (p.linkedModule) checked.add(p.linkedModule); });
+    const modList = Array.from(checked);
+    if (modList.length < 2) {
+      showToast("Link or check at least 2 exported modules below to stitch into a unified campaign!", true);
+      return;
+    }
+    // Convert pin routes to explicit module-to-module portals!
+    const pinById = new Map(worldCampState.pins.map((p) => [p.id, p]));
+    const portals = [];
+    for (const rt of worldCampState.routes) {
+      const a = pinById.get(rt.fromId);
+      const b = pinById.get(rt.toId);
+      if (a?.linkedModule && b?.linkedModule && a.linkedModule !== b.linkedModule) {
+        portals.push({ from: a.linkedModule, to: b.linkedModule, label: "" });
+      }
     }
     const btn = pEl("stitchCampaignBtn");
     btn.disabled = true;
@@ -4054,9 +4411,9 @@ function bindWorldStitcherEvents() {
     try {
       const res = await apiPost("/api/world/stitch", {
         campaignName: pEl("stitchCampaignName")?.value.trim() || "Forged Realms Campaign",
-        modules: checked,
-        startModule: pEl("stitchStartModuleSel")?.value || checked[0],
-        portals: [],
+        modules: modList,
+        startModule: pEl("stitchStartModuleSel")?.value || modList[0],
+        portals,
       });
       if (window.ForgeAudio) window.ForgeAudio.playSfx("fanfare");
       showToast(`🗺️ Stitched "${res.campaignFolder}"! (${res.modulesStitched} modules, ${res.totalAreas} areas, ${res.wiredPortals} bidirectional portals, ${res.mergedQuests} quests)`);

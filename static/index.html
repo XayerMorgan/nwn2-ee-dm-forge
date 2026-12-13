@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v3.0.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v3.1.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1295,27 +1295,71 @@
                     </div>
                   </div>
 
-                  <!-- CAMPAIGN & WORLD STITCHER (v3.0.0: Connect 2 to 20+ Cities, Outdoor Maps & Dungeons!) -->
+                  <!-- CAMPAIGN & WORLD STITCHER + INTERACTIVE WORLD MAP PINBOARD (v3.1.0) -->
                   <div class="lcars-subcard" id="worldStitcherCard" style="margin-top:16px; border-color:var(--border-gold);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                       <div>
-                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ Campaign &amp; World Stitcher — Connect 2 to 20+ Modules Into One Seamless NWN2 World</h4>
-                        <span style="font-size:12px; color:var(--text-dim);">Check any Cities, Outdoor Wildernesses, and Dungeons below, pick your Starting Hub, and stitch them into ONE unified multi-area campaign with automatic bidirectional portals and merged 3-Act Quest Journals (<code>module.JRL</code>)!</span>
+                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ World Map Pinboard &amp; Campaign Stitcher (Saveable &amp; Editable Over Time)</h4>
+                        <span style="font-size:12px; color:var(--text-dim);">Upload a fantasy world map (e.g. <em>The Obsidian Citadels</em>), click anywhere to pin Cities, Dungeons &amp; Wildernesses (or click <strong>✦ AI Scan Map</strong>), link/forge each zone, wire portals, and save/re-stitch your <code>.campaign.json</code> anytime!</span>
                       </div>
-                      <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:8px 16px; font-size:13px;">🗺️ Stitch Unified Campaign</button>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="openCampaignBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">📂 Open Campaign</button>
+                        <button type="button" id="saveCampaignBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">💾 Save Campaign</button>
+                        <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:7px 15px; font-size:12.5px;">🗺️ Stitch Unified Campaign</button>
+                      </div>
                     </div>
+
                     <div class="mini-grid" style="margin-bottom:10px;">
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchCampaignName">Unified Campaign Title</label>
-                        <input type="text" id="stitchCampaignName" class="forge-input" value="Forged Realms Campaign" placeholder="e.g. Chronicles of the Sword Coast" />
+                        <input type="text" id="stitchCampaignName" class="forge-input" value="The Obsidian Citadels" placeholder="e.g. The Obsidian Citadels" />
                       </div>
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchStartModuleSel">Starting Hub Module (Where Players Spawn)</label>
                         <select id="stitchStartModuleSel" class="forge-input"></select>
                       </div>
                     </div>
-                    <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:8px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
-                      <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load your NWN2 modules for stitching...</span>
+
+                    <!-- World Map Image Ingestion & Pinning Toolbar -->
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                      <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
+                      <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
+                      <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
+                        <option value="city">🏘 Pin: City / Town</option>
+                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                      </select>
+                      <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                    </div>
+
+                    <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
+                    <div style="display:grid; grid-template-columns:minmax(360px, 1.35fr) minmax(260px, 0.85fr); gap:12px; margin-bottom:10px;">
+                      <div style="border-radius:10px; border:1px solid var(--border-gold); background:#0d0b14; overflow:hidden;">
+                        <canvas id="worldMapCanvas" width="760" height="360" style="width:100%; height:310px; display:block; cursor:crosshair;"></canvas>
+                      </div>
+                      <div style="display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:10px; background:rgba(15,13,22,0.75); border:1px solid var(--border-subtle); max-height:310px; overflow-y:auto;">
+                        <strong style="font-size:12.5px; color:var(--gold-bright);">📍 World Pins &amp; Linked Modules</strong>
+                        <div id="worldPinsList" style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                          <span style="color:var(--text-dim);">Upload a world map and click on any City, Citadel, or Forest to pin it — then link or click <strong>⚡ Forge</strong> to build it!</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Manual Module Checklist + Explicit Portals List -->
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Modules Included in Campaign</strong> (auto-checked when linked to pins, or check manually):</div>
+                        <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load modules...</span>
+                        </div>
+                      </div>
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Bidirectional World Portals</strong> (connected routes):</div>
+                        <div id="stitchPortalsList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:11.5px; color:var(--text-dim);">Auto-chains checked modules sequentially, or use <strong>🔗 Connect Portals</strong> on the World Map above.</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -1542,27 +1586,71 @@
                     </div>
                   </div>
 
-                  <!-- CAMPAIGN & WORLD STITCHER (v3.0.0: Connect 2 to 20+ Cities, Outdoor Maps & Dungeons!) -->
+                  <!-- CAMPAIGN & WORLD STITCHER + INTERACTIVE WORLD MAP PINBOARD (v3.1.0) -->
                   <div class="lcars-subcard" id="worldStitcherCard" style="margin-top:16px; border-color:var(--border-gold);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                       <div>
-                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ Campaign &amp; World Stitcher — Connect 2 to 20+ Modules Into One Seamless NWN2 World</h4>
-                        <span style="font-size:12px; color:var(--text-dim);">Check any Cities, Outdoor Wildernesses, and Dungeons below, pick your Starting Hub, and stitch them into ONE unified multi-area campaign with automatic bidirectional portals and merged 3-Act Quest Journals (<code>module.JRL</code>)!</span>
+                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ World Map Pinboard &amp; Campaign Stitcher (Saveable &amp; Editable Over Time)</h4>
+                        <span style="font-size:12px; color:var(--text-dim);">Upload a fantasy world map (e.g. <em>The Obsidian Citadels</em>), click anywhere to pin Cities, Dungeons &amp; Wildernesses (or click <strong>✦ AI Scan Map</strong>), link/forge each zone, wire portals, and save/re-stitch your <code>.campaign.json</code> anytime!</span>
                       </div>
-                      <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:8px 16px; font-size:13px;">🗺️ Stitch Unified Campaign</button>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="openCampaignBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">📂 Open Campaign</button>
+                        <button type="button" id="saveCampaignBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">💾 Save Campaign</button>
+                        <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:7px 15px; font-size:12.5px;">🗺️ Stitch Unified Campaign</button>
+                      </div>
                     </div>
+
                     <div class="mini-grid" style="margin-bottom:10px;">
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchCampaignName">Unified Campaign Title</label>
-                        <input type="text" id="stitchCampaignName" class="forge-input" value="Forged Realms Campaign" placeholder="e.g. Chronicles of the Sword Coast" />
+                        <input type="text" id="stitchCampaignName" class="forge-input" value="The Obsidian Citadels" placeholder="e.g. The Obsidian Citadels" />
                       </div>
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchStartModuleSel">Starting Hub Module (Where Players Spawn)</label>
                         <select id="stitchStartModuleSel" class="forge-input"></select>
                       </div>
                     </div>
-                    <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:8px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
-                      <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load your NWN2 modules for stitching...</span>
+
+                    <!-- World Map Image Ingestion & Pinning Toolbar -->
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                      <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
+                      <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
+                      <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
+                        <option value="city">🏘 Pin: City / Town</option>
+                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                      </select>
+                      <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                    </div>
+
+                    <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
+                    <div style="display:grid; grid-template-columns:minmax(360px, 1.35fr) minmax(260px, 0.85fr); gap:12px; margin-bottom:10px;">
+                      <div style="border-radius:10px; border:1px solid var(--border-gold); background:#0d0b14; overflow:hidden;">
+                        <canvas id="worldMapCanvas" width="760" height="360" style="width:100%; height:310px; display:block; cursor:crosshair;"></canvas>
+                      </div>
+                      <div style="display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:10px; background:rgba(15,13,22,0.75); border:1px solid var(--border-subtle); max-height:310px; overflow-y:auto;">
+                        <strong style="font-size:12.5px; color:var(--gold-bright);">📍 World Pins &amp; Linked Modules</strong>
+                        <div id="worldPinsList" style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                          <span style="color:var(--text-dim);">Upload a world map and click on any City, Citadel, or Forest to pin it — then link or click <strong>⚡ Forge</strong> to build it!</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Manual Module Checklist + Explicit Portals List -->
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Modules Included in Campaign</strong> (auto-checked when linked to pins, or check manually):</div>
+                        <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load modules...</span>
+                        </div>
+                      </div>
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Bidirectional World Portals</strong> (connected routes):</div>
+                        <div id="stitchPortalsList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:11.5px; color:var(--text-dim);">Auto-chains checked modules sequentially, or use <strong>🔗 Connect Portals</strong> on the World Map above.</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -1609,27 +1697,71 @@
                     </div>
                   </div>
 
-                  <!-- CAMPAIGN & WORLD STITCHER (v3.0.0: Connect 2 to 20+ Cities, Outdoor Maps & Dungeons!) -->
+                  <!-- CAMPAIGN & WORLD STITCHER + INTERACTIVE WORLD MAP PINBOARD (v3.1.0) -->
                   <div class="lcars-subcard" id="worldStitcherCard" style="margin-top:16px; border-color:var(--border-gold);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                       <div>
-                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ Campaign &amp; World Stitcher — Connect 2 to 20+ Modules Into One Seamless NWN2 World</h4>
-                        <span style="font-size:12px; color:var(--text-dim);">Check any Cities, Outdoor Wildernesses, and Dungeons below, pick your Starting Hub, and stitch them into ONE unified multi-area campaign with automatic bidirectional portals and merged 3-Act Quest Journals (<code>module.JRL</code>)!</span>
+                        <h4 style="margin:0; color:var(--gold-bright);">🗺️ World Map Pinboard &amp; Campaign Stitcher (Saveable &amp; Editable Over Time)</h4>
+                        <span style="font-size:12px; color:var(--text-dim);">Upload a fantasy world map (e.g. <em>The Obsidian Citadels</em>), click anywhere to pin Cities, Dungeons &amp; Wildernesses (or click <strong>✦ AI Scan Map</strong>), link/forge each zone, wire portals, and save/re-stitch your <code>.campaign.json</code> anytime!</span>
                       </div>
-                      <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:8px 16px; font-size:13px;">🗺️ Stitch Unified Campaign</button>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="openCampaignBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">📂 Open Campaign</button>
+                        <button type="button" id="saveCampaignBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">💾 Save Campaign</button>
+                        <button type="button" id="stitchCampaignBtn" class="btn-gold" style="padding:7px 15px; font-size:12.5px;">🗺️ Stitch Unified Campaign</button>
+                      </div>
                     </div>
+
                     <div class="mini-grid" style="margin-bottom:10px;">
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchCampaignName">Unified Campaign Title</label>
-                        <input type="text" id="stitchCampaignName" class="forge-input" value="Forged Realms Campaign" placeholder="e.g. Chronicles of the Sword Coast" />
+                        <input type="text" id="stitchCampaignName" class="forge-input" value="The Obsidian Citadels" placeholder="e.g. The Obsidian Citadels" />
                       </div>
                       <div class="field-row" style="margin-bottom:0;">
                         <label for="stitchStartModuleSel">Starting Hub Module (Where Players Spawn)</label>
                         <select id="stitchStartModuleSel" class="forge-input"></select>
                       </div>
                     </div>
-                    <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:8px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
-                      <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load your NWN2 modules for stitching...</span>
+
+                    <!-- World Map Image Ingestion & Pinning Toolbar -->
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                      <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
+                      <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
+                      <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
+                        <option value="city">🏘 Pin: City / Town</option>
+                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                      </select>
+                      <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                    </div>
+
+                    <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
+                    <div style="display:grid; grid-template-columns:minmax(360px, 1.35fr) minmax(260px, 0.85fr); gap:12px; margin-bottom:10px;">
+                      <div style="border-radius:10px; border:1px solid var(--border-gold); background:#0d0b14; overflow:hidden;">
+                        <canvas id="worldMapCanvas" width="760" height="360" style="width:100%; height:310px; display:block; cursor:crosshair;"></canvas>
+                      </div>
+                      <div style="display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:10px; background:rgba(15,13,22,0.75); border:1px solid var(--border-subtle); max-height:310px; overflow-y:auto;">
+                        <strong style="font-size:12.5px; color:var(--gold-bright);">📍 World Pins &amp; Linked Modules</strong>
+                        <div id="worldPinsList" style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                          <span style="color:var(--text-dim);">Upload a world map and click on any City, Citadel, or Forest to pin it — then link or click <strong>⚡ Forge</strong> to build it!</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Manual Module Checklist + Explicit Portals List -->
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Modules Included in Campaign</strong> (auto-checked when linked to pins, or check manually):</div>
+                        <div id="stitchModuleCheckList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:12px; color:var(--text-dim);">Click ↻ Refresh above to load modules...</span>
+                        </div>
+                      </div>
+                      <div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:4px;"><strong>Bidirectional World Portals</strong> (connected routes):</div>
+                        <div id="stitchPortalsList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:7px; background:rgba(13,12,18,0.65); border-radius:8px; border:1px solid var(--border-subtle);">
+                          <span style="font-size:11.5px; color:var(--text-dim);">Auto-chains checked modules sequentially, or use <strong>🔗 Connect Portals</strong> on the World Map above.</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 

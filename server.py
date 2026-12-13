@@ -89,7 +89,7 @@ from procedural_studio import (
     populate_room_cast_with_lm_studio,
     test_lm_studio,
 )
-from world_stitcher import stitch_nwn2_campaign
+from world_stitcher import scan_world_map_with_vision, stitch_nwn2_campaign
 from procedural_tools import (
     BEHAVIORS,
     PLACEABLE_CATALOG,
@@ -294,7 +294,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
     safe_init = initial_dir.replace("'", "''")
     safe_name = default_name.replace("'", "''")
     cls = "SaveFileDialog" if mode == "save" else "OpenFileDialog"
-    filt = "DM Forge Project (*.dmforge.json)|*.dmforge.json|JSON Files (*.json)|*.json" if mode == "save" else "DM Forge Projects (*.dmforge.json;procedural_plan.json)|*.dmforge.json;procedural_plan.json|All JSON (*.json)|*.json"
+    filt = "DM Forge Project (*.dmforge.json;*.campaign.json)|*.dmforge.json;*.campaign.json|JSON Files (*.json)|*.json" if mode == "save" else "DM Forge Projects & Campaigns (*.dmforge.json;*.campaign.json;procedural_plan.json;campaign_manifest.json)|*.dmforge.json;*.campaign.json;procedural_plan.json;campaign_manifest.json|All JSON (*.json)|*.json"
     ps = (
         "Add-Type -AssemblyName System.Windows.Forms; "
         f"$f = New-Object System.Windows.Forms.{cls}; "
@@ -314,7 +314,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1531,6 +1531,50 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 src = Path(chosen)
                 loaded = json.loads(src.read_text(encoding="utf-8"))
                 self.send_json({"ok": True, "path": str(src), "filename": src.name, "plan": loaded})
+                return
+
+            if route == "/api/world/campaign/save":
+                camp = body.get("campaign", {})
+                mods_dir = NWN2_ROOT / "modules"
+                mods_dir.mkdir(parents=True, exist_ok=True)
+                raw_nm = str(camp.get("campaignName") or "Forged_Campaign").strip()
+                slug = "".join(ch if ch.isalnum() or ch in (" ", "_", "-") else "_" for ch in raw_nm).strip()[:48] or "Forged_Campaign"
+                chosen = _browse_windows_file(
+                    mode="save",
+                    title="Save World Campaign Project (.campaign.json in NWN2 modules/)",
+                    initial_dir=str(mods_dir),
+                    default_name=f"{slug}.campaign.json",
+                )
+                if not chosen:
+                    self.send_json({"ok": False, "cancelled": True})
+                    return
+                dest = Path(chosen)
+                dest.write_text(json.dumps(camp, indent=2), encoding="utf-8")
+                self.send_json({"ok": True, "path": str(dest), "filename": dest.name})
+                return
+
+            if route == "/api/world/campaign/open":
+                mods_dir = NWN2_ROOT / "modules"
+                mods_dir.mkdir(parents=True, exist_ok=True)
+                chosen = _browse_windows_file(
+                    mode="open",
+                    title="Open World Campaign Project (.campaign.json / campaign_manifest.json)",
+                    initial_dir=str(mods_dir),
+                )
+                if not chosen:
+                    self.send_json({"ok": False, "cancelled": True})
+                    return
+                src = Path(chosen)
+                loaded = json.loads(src.read_text(encoding="utf-8"))
+                self.send_json({"ok": True, "path": str(src), "filename": src.name, "campaign": loaded})
+                return
+
+            if route == "/api/world/scan-map":
+                res = scan_world_map_with_vision(
+                    image_data_url=str(body.get("imageData", "")),
+                    ai_cfg=body.get("aiConfig", {}),
+                )
+                self.send_json(res)
                 return
 
             if route == "/api/world/stitch":
