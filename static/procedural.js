@@ -2236,6 +2236,18 @@ async function exportProceduralModule() {
       setTimeout(() => window.ForgeAudio.playVoice("export_done"), 450);
     }
     try { await loadProceduralModulesList(); } catch (_) {}
+    // Round-trip World Atlas auto-link if this area was forged from a World Atlas pin!
+    if (worldCampState.activeForgePinId && res.moduleFolder) {
+      const targetPin = worldCampState.pins.find((p) => p.id === worldCampState.activeForgePinId);
+      if (targetPin) {
+        targetPin.linkedModule = res.moduleFolder;
+        if (pEl("procAtlasReturnText")) {
+          pEl("procAtlasReturnText").textContent = `✓ Exported & auto-linked "${res.moduleFolder}" to World Atlas Pin "${targetPin.name}"!`;
+        }
+        renderWorldPinsAndPortals();
+        drawWorldMapPinboard();
+      }
+    }
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -4202,12 +4214,23 @@ function renderWorldPinsAndPortals() {
           renderWorldPortalsList();
         });
         row.querySelector(".wp-forge").addEventListener("click", async () => {
+          worldCampState.activeForgePinId = p.id;
+          const retBar = pEl("procAtlasReturnBar");
+          if (retBar) {
+            retBar.classList.remove("hidden");
+            if (pEl("procAtlasReturnText")) {
+              pEl("procAtlasReturnText").textContent = `🗺️ Forging World Atlas Zone: "${p.name}" (${(p.worldKind || "dungeon").toUpperCase()}) — Export to auto-link on your World Map!`;
+            }
+          }
+          if (typeof window.switchForgeModule === "function") {
+            window.switchForgeModule("procedural-studio");
+          }
           if (p.linkedModule) {
             try {
               const res = await apiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(p.linkedModule)}`);
               applyPlanToFullStudioUi(res.plan, p.linkedModule);
               goToLcarsStage(3);
-              showToast(`📂 Opened linked module "${p.linkedModule}" in Stage 03!`);
+              showToast(`📂 Opened linked module "${p.linkedModule}" in Procedural Studio Stage 03!`);
               return;
             } catch (_) {}
           }
@@ -4219,7 +4242,7 @@ function renderWorldPinsAndPortals() {
             pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
           }
           goToLcarsStage(2);
-          showToast(`⚡ Ready to forge ${p.worldKind.toUpperCase()} "${p.name}" — tune settings and click Generate 2D Map!`);
+          showToast(`⚡ Ready to forge ${(p.worldKind || "dungeon").toUpperCase()} "${p.name}" — tune settings and click Generate 2D Map!`);
         });
         row.querySelector(".wp-del").addEventListener("click", () => {
           worldCampState.routes = worldCampState.routes.filter((rt) => rt.fromId !== p.id && rt.toId !== p.id);
@@ -4572,6 +4595,20 @@ function bindWorldStitcherEvents() {
       btn.textContent = "🗺️ Stitch Unified Campaign";
     }
   });
+  // ↻ Refresh Modules button inside World & Campaign Atlas
+  pEl("atlasRefreshModsBtn")?.addEventListener("click", async () => {
+    await loadProceduralModulesList();
+    renderWorldPinsAndPortals();
+    drawWorldMapPinboard();
+    showToast("↻ Refreshed NWN2 modules for World Atlas.");
+  });
 }
+
+async function initWorldAtlas() {
+  try { await loadProceduralModulesList(); } catch (_) {}
+  renderWorldPinsAndPortals();
+  drawWorldMapPinboard();
+}
+window.initWorldAtlas = initWorldAtlas;
 
 window.addEventListener("DOMContentLoaded", bindWorldStitcherEvents);

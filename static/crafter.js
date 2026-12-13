@@ -239,6 +239,7 @@ const MODULE_META = {
   "item-crafter": { label: "Item Crafter", icon: "assets/nav_item_crafter.jpg" },
   "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
   "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
+  "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.jpg" },
   "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
 };
 
@@ -250,6 +251,7 @@ function switchForgeModule(mod) {
     "item-crafter": cEl("itemCrafterStage"),
     "creature-tuner": cEl("creatureTunerStage"),
     "procedural-studio": cEl("proceduralStudioStage"),
+    "world-atlas": cEl("worldAtlasStage"),
     "settings": cEl("settingsStage"),
   };
   for (const [key, node] of Object.entries(stages)) {
@@ -283,6 +285,9 @@ function switchForgeModule(mod) {
   }
   if (target === "procedural-studio" && typeof window.initProceduralStudio === "function") {
     window.initProceduralStudio();
+  }
+  if (target === "world-atlas" && typeof window.initWorldAtlas === "function") {
+    window.initWorldAtlas();
   }
   if (target === "settings") {
     if (typeof window.loadVoiceMicrophones === "function") window.loadVoiceMicrophones();
