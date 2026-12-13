@@ -3766,8 +3766,8 @@ window.addEventListener("DOMContentLoaded", bindNwn2PathsSettings);
 
 // ==================== PROJECT FILE OPEN / SAVE & COMMIT CAST TO MAP (v2.15.0) ====================
 function bindProjectFileControls() {
-  // 💾 Save complete 4-stage project (.dmforge.json)
-  pEl("procSaveProjectBtn")?.addEventListener("click", () => {
+  // 💾 Save complete 4-stage project directly into NWN2 modules/ via native Windows Save dialog
+  pEl("procSaveProjectBtn")?.addEventListener("click", async () => {
     const plan = procState.plan ? JSON.parse(JSON.stringify(procState.plan)) : {
       schemaVersion: "1.0",
       mode: "dungeon",
@@ -3782,38 +3782,30 @@ function bindProjectFileControls() {
     plan.dramatisPersonae = JSON.parse(JSON.stringify(procState.dramatisPersonae || []));
     plan.savedAt = new Date().toISOString();
 
-    const slug = (plan.moduleName || "dungeon").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40) || "dungeon";
-    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${slug}.dmforge.json`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 250);
-    showToast(`💾 Saved project "${slug}.dmforge.json" (all 4 stages, cast, dialogues & 1:1 map)!`);
+    try {
+      const res = await apiPost("/api/procedural/project/save", { plan });
+      if (res.cancelled) return;
+      showToast(`💾 Saved "${res.filename}" right inside your NWN2 modules/ folder!`);
+    } catch (err) {
+      showToast(`Could not save project: ${err.message}`, true);
+    }
   });
 
-  // 📂 Open saved .dmforge.json project into all 4 stages
-  pEl("procOpenProjectInput")?.addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const loaded = JSON.parse(String(reader.result || "{}"));
-        if (!loaded || !Array.isArray(loaded.rooms)) {
-          throw new Error("File is not a valid DM Forge project (.dmforge.json).");
-        }
-        applyPlanToFullStudioUi(loaded, loaded.moduleFolder || loaded.moduleName || "");
-        setAiProgress(5, 5, `Opened project "${loaded.moduleName || file.name}" (${loaded.rooms.length} chambers) — edit any stage 01–04!`, "done");
-        showToast(`📂 Opened "${file.name}" across all 4 stages!`);
-      } catch (err) {
-        showToast(`Could not open project: ${err.message}`, true);
-      } finally {
-        e.target.value = "";
+  // 📂 Open saved .dmforge.json project directly from NWN2 modules/ via native Windows Open dialog
+  pEl("procOpenProjectBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await apiPost("/api/procedural/project/open", {});
+      if (res.cancelled) return;
+      const loaded = res.plan;
+      if (!loaded || !Array.isArray(loaded.rooms)) {
+        throw new Error("Selected file is not a valid DM Forge project (.dmforge.json).");
       }
-    };
-    reader.readAsText(file);
+      applyPlanToFullStudioUi(loaded, loaded.moduleFolder || loaded.moduleName || "");
+      setAiProgress(5, 5, `Opened "${loaded.moduleName || res.filename}" (${loaded.rooms.length} chambers) — edit any stage 01–04!`, "done");
+      showToast(`📂 Opened "${res.filename}" across all 4 stages!`);
+    } catch (err) {
+      showToast(`Could not open project: ${err.message}`, true);
+    }
   });
 
   // ✓ Commit Stage 02 Cast & Dialogues directly into existing Stage 03 Map (without regenerating layout!)
