@@ -4020,10 +4020,14 @@ window.addEventListener("DOMContentLoaded", bindProjectFileControls);
 const worldCampState = {
   mapImageData: "",
   mapImageObj: null,
-  pins: [],      // { id, name, worldKind, xPct, yPct, description, linkedModule }
+  pins: [],      // { id, name, worldKind, xPct, yPct, wPct?, hPct?, description, linkedModule }
   routes: [],    // { fromId, toId }
+  toolMode: "draw", // "draw" | "move" | "connect"
   connectMode: false,
   connectFromId: null,
+  dragPinId: null,
+  drawStart: null, // { xPct, yPct }
+  drawCur: null,   // { xPct, yPct }
   availableMods: [],
 };
 
@@ -4067,6 +4071,44 @@ function drawWorldMapPinboard() {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+
+  // Draw translucent painted module region boxes/zones ON TOP of the world map overlay!
+  for (const p of worldCampState.pins) {
+    if (p.wPct && p.hPct && p.wPct >= 2.0 && p.hPct >= 2.0) {
+      const rx = ((p.xPct - p.wPct / 2) / 100) * W;
+      const ry = ((p.yPct - p.hPct / 2) / 100) * H;
+      const rw = (p.wPct / 100) * W;
+      const rh = (p.hPct / 100) * H;
+      const fillCol = p.worldKind === "city"
+        ? "rgba(234, 179, 8, 0.22)"
+        : p.worldKind === "outdoor"
+          ? "rgba(34, 197, 94, 0.22)"
+          : "rgba(220, 38, 38, 0.24)";
+      const strokeCol = p.worldKind === "city" ? "#fde047" : p.worldKind === "outdoor" ? "#4ade80" : "#f87171";
+      ctx.fillStyle = fillCol;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = p.linkedModule ? "#86efac" : strokeCol;
+      ctx.lineWidth = p.linkedModule ? 2.4 : 1.8;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Live rubber-band preview while user is dragging to draw a new module region on the map overlay!
+  if (worldCampState.drawStart && worldCampState.drawCur) {
+    const x1 = (worldCampState.drawStart.xPct / 100) * W;
+    const y1 = (worldCampState.drawStart.yPct / 100) * H;
+    const x2 = (worldCampState.drawCur.xPct / 100) * W;
+    const y2 = (worldCampState.drawCur.yPct / 100) * H;
+    ctx.fillStyle = "rgba(85, 214, 235, 0.2)";
+    ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    ctx.strokeStyle = "#55d6eb";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    ctx.setLineDash([]);
+  }
 
   // Draw pins (🏘 Gold = City, 🏰 Crimson = Dungeon, 🌲 Emerald = Outdoor)
   for (const p of worldCampState.pins) {
@@ -4123,7 +4165,7 @@ function renderWorldPinsAndPortals() {
               <option value="dungeon" ${p.worldKind === "dungeon" ? "selected" : ""}>🏰 Dungeon</option>
               <option value="outdoor" ${p.worldKind === "outdoor" ? "selected" : ""}>🌲 Outdoor</option>
             </select>
-            <button type="button" class="pill-btn wp-forge" style="padding:2px 7px; font-size:11px; border-color:var(--gold); color:var(--gold-bright);" title="Jump to Stage 01/02 pre-filled to forge this exact City, Dungeon, or Wilderness!">⚡ Forge</button>
+            <button type="button" class="pill-btn wp-forge" style="padding:2px 7px; font-size:11px; border-color:var(--gold); color:var(--gold-bright);" title="Jump to Stage 01/02 pre-filled to forge this exact City, Dungeon, or Wilderness!">${p.linkedModule ? "📂 Edit" : "⚡ Forge"}</button>
             <button type="button" class="pill-x wp-del" title="Remove pin">✕</button>
           </div>
           <select class="forge-input wp-mod" style="padding:3px 6px; font-size:11.5px;">${modOpts}</select>
@@ -4141,7 +4183,16 @@ function renderWorldPinsAndPortals() {
           drawWorldMapPinboard();
           renderWorldPortalsList();
         });
-        row.querySelector(".wp-forge").addEventListener("click", () => {
+        row.querySelector(".wp-forge").addEventListener("click", async () => {
+          if (p.linkedModule) {
+            try {
+              const res = await apiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(p.linkedModule)}`);
+              applyPlanToFullStudioUi(res.plan, p.linkedModule);
+              goToLcarsStage(3);
+              showToast(`📂 Opened linked module "${p.linkedModule}" in Stage 03!`);
+              return;
+            } catch (_) {}
+          }
           if (pEl("wizWorldKind")) pEl("wizWorldKind").value = p.worldKind || "dungeon";
           if (pEl("procTheme")) pEl("procTheme").value = p.name;
           if (pEl("procModuleFolder")) pEl("procModuleFolder").value = p.name;
@@ -4282,29 +4333,53 @@ function bindWorldStitcherEvents() {
     }
   });
 
-  // Toggle Portal Connect mode on World Map canvas
-  pEl("worldPinConnectBtn")?.addEventListener("click", () => {
-    worldCampState.connectMode = !worldCampState.connectMode;
+  // World Map Overlay Tool Mode Switcher (✏️ Draw/Pin | ✋ Drag Pins | 🔗 Connect Portals)
+  const setWorldTool = (mode) => {
+    worldCampState.toolMode = mode;
+    worldCampState.connectMode = mode === "connect";
     worldCampState.connectFromId = null;
-    pEl("worldPinConnectBtn").classList.toggle("active", worldCampState.connectMode);
+    worldCampState.dragPinId = null;
+    worldCampState.drawStart = null;
+    worldCampState.drawCur = null;
+    pEl("worldPinDrawBtn")?.classList.toggle("active", mode === "draw");
+    pEl("worldPinMoveBtn")?.classList.toggle("active", mode === "move");
+    pEl("worldPinConnectBtn")?.classList.toggle("active", mode === "connect");
+    const cv = pEl("worldMapCanvas");
+    if (cv) cv.style.cursor = mode === "move" ? "grab" : mode === "connect" ? "pointer" : "crosshair";
     if (pEl("worldMapStatusLbl")) {
-      pEl("worldMapStatusLbl").textContent = worldCampState.connectMode
-        ? "🔗 Portal Mode ON: Click Pin A, then Pin B to connect!"
-        : "Click anywhere on the canvas to drop a World Pin.";
+      pEl("worldMapStatusLbl").textContent =
+        mode === "connect"
+          ? "🔗 Portal Mode: Click Pin A, then Pin B to connect!"
+          : mode === "move"
+            ? "✋ Drag Mode: Grab any pin/zone to move it on the map overlay."
+            : "✏️ Draw Mode: Click to drop a Pin, or click-and-drag to draw a Module Region!";
     }
     drawWorldMapPinboard();
-  });
+  };
+  pEl("worldPinDrawBtn")?.addEventListener("click", () => setWorldTool("draw"));
+  pEl("worldPinMoveBtn")?.addEventListener("click", () => setWorldTool("move"));
+  pEl("worldPinConnectBtn")?.addEventListener("click", () => setWorldTool(worldCampState.toolMode === "connect" ? "draw" : "connect"));
 
-  // Click on World Map Canvas: drop new pin OR connect two existing pins
+  // Interactive Map Overlay: Click-to-Pin, Click-and-Drag to Draw Module Region, Drag-to-Move, or Connect Portals!
   const wcv = pEl("worldMapCanvas");
   if (wcv) {
-    wcv.addEventListener("pointerdown", (e) => {
+    const evToPct = (e) => {
       const rect = wcv.getBoundingClientRect();
       const mx = ((e.clientX - rect.left) / rect.width) * wcv.width;
       const my = ((e.clientY - rect.top) / rect.height) * wcv.height;
+      return {
+        mx,
+        my,
+        xPct: Math.max(2, Math.min(98, (mx / wcv.width) * 100)),
+        yPct: Math.max(2, Math.min(98, (my / wcv.height) * 100)),
+      };
+    };
+
+    wcv.addEventListener("pointerdown", (e) => {
+      const { mx, my, xPct, yPct } = evToPct(e);
       const hit = worldCampState.pins.find((p) => Math.hypot(mx - (p.xPct / 100) * wcv.width, my - (p.yPct / 100) * wcv.height) <= 18);
 
-      if (worldCampState.connectMode) {
+      if (worldCampState.toolMode === "connect") {
         if (!hit) return;
         if (!worldCampState.connectFromId) {
           worldCampState.connectFromId = hit.id;
@@ -4317,23 +4392,77 @@ function bindWorldStitcherEvents() {
         }
         return;
       }
-      if (hit) return; // Already pinned here
-      const kind = pEl("worldPinKindSel")?.value || "dungeon";
-      const defName = kind === "city" ? `Town ${worldCampState.pins.length + 1}` : kind === "outdoor" ? `Wilds ${worldCampState.pins.length + 1}` : `Citadel ${worldCampState.pins.length + 1}`;
-      const nm = window.prompt(`Name this ${kind.toUpperCase()} location:`, defName);
-      if (!nm || !nm.trim()) return;
-      worldCampState.pins.push({
-        id: `pin_${Date.now().toString().slice(-4)}_${worldCampState.pins.length + 1}`,
-        name: nm.trim(),
-        worldKind: kind,
-        xPct: Math.round((mx / wcv.width) * 1000) / 10,
-        yPct: Math.round((my / wcv.height) * 1000) / 10,
-        description: "",
-        linkedModule: "",
-      });
-      renderWorldPinsAndPortals();
+
+      if (worldCampState.toolMode === "move" || hit) {
+        if (hit) {
+          worldCampState.dragPinId = hit.id;
+          wcv.style.cursor = "grabbing";
+          wcv.setPointerCapture(e.pointerId);
+        }
+        return;
+      }
+
+      // Draw Mode: start click-or-drag region on the map overlay!
+      worldCampState.drawStart = { xPct, yPct };
+      worldCampState.drawCur = { xPct, yPct };
+      wcv.setPointerCapture(e.pointerId);
       drawWorldMapPinboard();
     });
+
+    wcv.addEventListener("pointermove", (e) => {
+      const { xPct, yPct } = evToPct(e);
+      if (worldCampState.dragPinId) {
+        const p = worldCampState.pins.find((x) => x.id === worldCampState.dragPinId);
+        if (p) {
+          p.xPct = Math.round(xPct * 10) / 10;
+          p.yPct = Math.round(yPct * 10) / 10;
+          drawWorldMapPinboard();
+        }
+        return;
+      }
+      if (worldCampState.drawStart) {
+        worldCampState.drawCur = { xPct, yPct };
+        drawWorldMapPinboard();
+      }
+    });
+
+    const finishWorldMapPointer = () => {
+      if (worldCampState.dragPinId) {
+        worldCampState.dragPinId = null;
+        wcv.style.cursor = worldCampState.toolMode === "move" ? "grab" : "crosshair";
+        return;
+      }
+      if (worldCampState.drawStart && worldCampState.drawCur) {
+        const s = worldCampState.drawStart;
+        const c = worldCampState.drawCur;
+        worldCampState.drawStart = null;
+        worldCampState.drawCur = null;
+        const wPct = Math.round(Math.abs(c.xPct - s.xPct) * 10) / 10;
+        const hPct = Math.round(Math.abs(c.yPct - s.yPct) * 10) / 10;
+        const cxPct = Math.round(((s.xPct + c.xPct) / 2) * 10) / 10;
+        const cyPct = Math.round(((s.yPct + c.yPct) / 2) * 10) / 10;
+        const kind = pEl("worldPinKindSel")?.value || "dungeon";
+        const defName = kind === "city" ? `Town ${worldCampState.pins.length + 1}` : kind === "outdoor" ? `Wilds ${worldCampState.pins.length + 1}` : `Citadel ${worldCampState.pins.length + 1}`;
+        const nm = window.prompt(`Name this ${kind.toUpperCase()} ${wPct >= 3 ? "region" : "location"}:`, defName);
+        if (nm && nm.trim()) {
+          worldCampState.pins.push({
+            id: `pin_${Date.now().toString().slice(-4)}_${worldCampState.pins.length + 1}`,
+            name: nm.trim(),
+            worldKind: kind,
+            xPct: cxPct,
+            yPct: cyPct,
+            wPct: wPct >= 3.0 ? wPct : 0,
+            hPct: hPct >= 3.0 ? hPct : 0,
+            description: "",
+            linkedModule: "",
+          });
+          renderWorldPinsAndPortals();
+        }
+        drawWorldMapPinboard();
+      }
+    };
+    wcv.addEventListener("pointerup", finishWorldMapPointer);
+    wcv.addEventListener("pointercancel", finishWorldMapPointer);
   }
 
   // 💾 Save Campaign Project (.campaign.json in NWN2 modules/)

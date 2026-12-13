@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v3.1.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v3.2.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1325,12 +1325,14 @@
                       <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
                       <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
                       <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
-                        <option value="city">🏘 Pin: City / Town</option>
-                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
-                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                        <option value="city">🏘 City / Town</option>
+                        <option value="dungeon" selected>🏰 Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Outdoor Wilderness</option>
                       </select>
+                      <button type="button" id="worldPinDrawBtn" class="pill-btn active" title="Click to drop a pin or click-and-drag to draw a module region directly on the map overlay">✏️ Draw / Pin Zone</button>
+                      <button type="button" id="worldPinMoveBtn" class="pill-btn" title="Drag existing pins or zones anywhere on the map overlay">✋ Drag Pins</button>
                       <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
-                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click to drop a Pin, or click-and-drag to draw a Module Region on the map!</span>
                     </div>
 
                     <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
@@ -1616,12 +1618,14 @@
                       <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
                       <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
                       <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
-                        <option value="city">🏘 Pin: City / Town</option>
-                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
-                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                        <option value="city">🏘 City / Town</option>
+                        <option value="dungeon" selected>🏰 Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Outdoor Wilderness</option>
                       </select>
+                      <button type="button" id="worldPinDrawBtn" class="pill-btn active" title="Click to drop a pin or click-and-drag to draw a module region directly on the map overlay">✏️ Draw / Pin Zone</button>
+                      <button type="button" id="worldPinMoveBtn" class="pill-btn" title="Drag existing pins or zones anywhere on the map overlay">✋ Drag Pins</button>
                       <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
-                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click to drop a Pin, or click-and-drag to draw a Module Region on the map!</span>
                     </div>
 
                     <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
@@ -1727,12 +1731,14 @@
                       <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload World Map Image<input type="file" id="worldMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
                       <button type="button" id="worldMapAiScanBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Use your local LM Studio Vision model (e.g. gemma-3 or qwen3-vl) to auto-detect all named Cities, Citadels & Wildernesses on the map">✦ AI Scan Map Labels</button>
                       <select id="worldPinKindSel" class="forge-input" style="width:145px; padding:4px 8px; font-size:12px;" aria-label="New pin environment type">
-                        <option value="city">🏘 Pin: City / Town</option>
-                        <option value="dungeon" selected>🏰 Pin: Dungeon / Citadel</option>
-                        <option value="outdoor">🌲 Pin: Outdoor Wilderness</option>
+                        <option value="city">🏘 City / Town</option>
+                        <option value="dungeon" selected>🏰 Dungeon / Citadel</option>
+                        <option value="outdoor">🌲 Outdoor Wilderness</option>
                       </select>
+                      <button type="button" id="worldPinDrawBtn" class="pill-btn active" title="Click to drop a pin or click-and-drag to draw a module region directly on the map overlay">✏️ Draw / Pin Zone</button>
+                      <button type="button" id="worldPinMoveBtn" class="pill-btn" title="Drag existing pins or zones anywhere on the map overlay">✋ Drag Pins</button>
                       <button type="button" id="worldPinConnectBtn" class="pill-btn" title="Click two pins on the map to connect them with a bidirectional travel portal">🔗 Connect Portals</button>
-                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click anywhere on the canvas to drop a World Pin.</span>
+                      <span id="worldMapStatusLbl" style="font-size:11.5px; color:var(--text-dim); margin-left:auto;">Click to drop a Pin, or click-and-drag to draw a Module Region on the map!</span>
                     </div>
 
                     <!-- Interactive World Map Pinboard Canvas + Selected Pin Editor -->
