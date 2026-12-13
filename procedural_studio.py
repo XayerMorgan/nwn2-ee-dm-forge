@@ -1417,6 +1417,7 @@ def export_procedural_nwn2_module(
                 d.set_value("LinkedToFlags", 2, GFF_BYTE)
                 d.set_value("PartyTransition", 1, GFF_INT)
                 d.set_value("Locked", 0, GFF_BYTE)
+                d.set_value("KeyRequired", 0, GFF_BYTE)
                 d.set_value("Plot", 1, GFF_BYTE)
 
                 if proto_wp is not None:

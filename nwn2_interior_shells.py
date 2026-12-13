@@ -230,21 +230,55 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
             p_copy.set_value("TrapFlag", 0, GFF_BYTE)
         clean_plcs.append(p_copy)
 
+    # Build set of walkable floor tile coords (Appearance != 39) to detect void-facing perimeter doors!
+    floor_tile_set = set()
+    for t in (are.root.get("TileList") or []):
+        if isinstance(t, GffStruct) and int(t.get("Appearance", 39) or 39) != 39:
+            p = t.get("Position")
+            if isinstance(p, GffStruct):
+                floor_tile_set.add((
+                    int(round((float(p.get("x", 4.5)) - 4.5) / 9.0)),
+                    int(round((float(p.get("y", 4.5)) - 4.5) / 9.0)),
+                ))
+
     clean_doors: List[GffStruct] = []
+    sealed_perimeter_count = 0
     for d in orig_doors:
         if not isinstance(d, GffStruct):
             continue
+        was_transition = bool(str(d.get("LinkedTo", "") or "").strip())
+        dx, dy = float(d.get("X", 0.0)), float(d.get("Y", 0.0))
+        tc, tr = int(dx // 9.0), int(dy // 9.0)
+        fx, fy = dx % 9.0, dy % 9.0
+        on_void_edge = (
+            (fx < 1.2 and (tc - 1, tr) not in floor_tile_set)
+            or (fx > 7.8 and (tc + 1, tr) not in floor_tile_set)
+            or (fy < 1.2 and (tc, tr - 1) not in floor_tile_set)
+            or (fy > 7.8 and (tc, tr + 1) not in floor_tile_set)
+        )
         d_copy = copy.deepcopy(d)
         for sf in _OBJ_SCRIPT_FIELDS:
             if sf in d_copy.fields:
                 d_copy.set_value(sf, "", GFF_CRESREF)
         d_copy.set_value("LinkedTo", "", GFF_CEXOS_STRING)
         d_copy.set_value("LinkedToFlags", 0, GFF_BYTE)
-        d_copy.set_value("Locked", 0, GFF_BYTE)
         d_copy.set_value("OpenState", 0, GFF_BYTE)  # Closed by default to block enemy sightlines on spawn!
-        d_copy.set_value("Plot", 0, GFF_BYTE)
         if "TrapFlag" in d_copy.fields:
             d_copy.set_value("TrapFlag", 0, GFF_BYTE)
+        if was_transition or on_void_edge:
+            # SEAL perimeter / void-facing exit doors so players can NEVER open a door into pitch-black void!
+            d_copy.set_value("Locked", 1, GFF_BYTE)
+            d_copy.set_value("KeyRequired", 1, GFF_BYTE)
+            d_copy.set_value("Lockable", 0, GFF_BYTE)
+            d_copy.set_value("Plot", 1, GFF_BYTE)
+            d_copy.set_value("LocName", GffLocString(strref=-1, substrings=[(0, "Sealed Stone Passage")]), GFF_CEXOLOC_STRING)
+            d_copy.set_value("Description", GffLocString(strref=-1, substrings=[(0, "Heavy iron bars and collapsed masonry seal this outer passage.")]), GFF_CEXOLOC_STRING)
+            sealed_perimeter_count += 1
+        else:
+            # Real internal room-to-room door inside the contiguous complex: unlocked & ready to explore!
+            d_copy.set_value("Locked", 0, GFF_BYTE)
+            d_copy.set_value("KeyRequired", 0, GFF_BYTE)
+            d_copy.set_value("Plot", 0, GFF_BYTE)
         clean_doors.append(d_copy)
 
     git.root.set_value("Creature List", [], GFF_LIST)
@@ -416,18 +450,28 @@ def extract_interior_shell(
     linked_doors = [d for d in orig_doors if isinstance(d, GffStruct) and str(d.get("LinkedTo", "")).strip()]
     other_doors = [d for d in orig_doors if isinstance(d, GffStruct) and not str(d.get("LinkedTo", "")).strip()]
     ordered_doors = linked_doors + other_doors
+    perimeter_door_count = len(linked_doors)
 
     # Sanitize every door so zero campaign scripts, locks, or old links remain
-    for d in ordered_doors:
+    for d_idx, d in enumerate(ordered_doors):
         for sf in _OBJ_SCRIPT_FIELDS:
             if sf in d.fields:
                 d.set_value(sf, "", GFF_CRESREF)
         d.set_value("LinkedTo", "", GFF_CEXOS_STRING)
         d.set_value("LinkedToFlags", 0, GFF_BYTE)
-        d.set_value("Locked", 0, GFF_BYTE)
-        d.set_value("KeyRequired", 0, GFF_BYTE)
-        d.set_value("Lockable", 0, GFF_BYTE)
+        d.set_value("OpenState", 0, GFF_BYTE)
         d.set_value("TrapFlag", 0, GFF_BYTE)
+        if d_idx < perimeter_door_count:
+            # Seal perimeter exit doors by default; exporter unlocks & wires them when connected to a real room!
+            d.set_value("Locked", 1, GFF_BYTE)
+            d.set_value("KeyRequired", 1, GFF_BYTE)
+            d.set_value("Lockable", 0, GFF_BYTE)
+            d.set_value("Plot", 1, GFF_BYTE)
+            d.set_value("LocName", GffLocString(strref=-1, substrings=[(0, "Sealed Stone Passage")]), GFF_CEXOLOC_STRING)
+        else:
+            d.set_value("Locked", 0, GFF_BYTE)
+            d.set_value("KeyRequired", 0, GFF_BYTE)
+            d.set_value("Lockable", 0, GFF_BYTE)
 
     # Sanitize static indoor furniture/decor placeables (keep visuals, strip campaign scripts!)
     sanitized_plcs: List[GffStruct] = []
