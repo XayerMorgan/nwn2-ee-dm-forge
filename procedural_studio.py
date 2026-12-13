@@ -1046,8 +1046,18 @@ def export_procedural_nwn2_module(
                 chest.set_value("ItemList", [copy.deepcopy(ls) for ls in zone_loot], GFF_LIST)
                 area_plcs.append(chest)
 
-            # Place ALL Hostile Encounters in this zone (strictly >= 14m from entrance!)
-            zone_combat_anchor = min(len(combat_spots) - 1, int(round(frac * (len(combat_spots) - 1))))
+            # Place ALL Hostile Encounters using strict Pebble-in-the-Pond concentric depth bands!
+            # NEVER use modulo (%) wrap-around so the Final Boss can NEVER wrap back to index 0!
+            is_boss_zone = (idx == n_rooms - 1) or (str(room.get("archetype", "")).lower() == "boss_chamber")
+            n_cs = len(combat_spots)
+            if is_boss_zone:
+                # Boss ALWAYS holds the very deepest sanctum (farthest 10% of the dungeon!)
+                zone_combat_anchor = n_cs - 1
+            else:
+                # Regular rooms progress smoothly from index 0 (outer skirmish) -> 85% depth (pre-boss elites)
+                prog_frac = max(0.0, min(0.85, ((idx - 1) / max(1, n_rooms - 2)) * 0.85))
+                zone_combat_anchor = min(max(0, n_cs - 2), int(round(prog_frac * max(0, n_cs - 2))))
+
             for e_idx, enc in enumerate(room.get("encounters") or []):
                 tmpl = str(enc.get("template") or "c_goblin")
                 try:
@@ -1086,12 +1096,15 @@ def export_procedural_nwn2_module(
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
                     c_struct.set_value("PerceptionRange", 8, GFF_BYTE)
-                    if r_disp == "back_wall":
-                        sp_idx = min(len(combat_spots) - 1, zone_combat_anchor + max(1, len(combat_spots) // 8) + (c_i % 2))
+                    if is_boss_zone:
+                        # Boss & honor guard stay strictly in the deepest sanctum (never wrapping!)
+                        sp_idx = max(0, n_cs - 1 - (c_i % min(3, n_cs)))
+                    elif r_disp == "back_wall":
+                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
                     elif r_disp == "flanks":
-                        sp_idx = (zone_combat_anchor + (c_i * 2)) % len(combat_spots)
+                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 3))
                     else:
-                        sp_idx = (zone_combat_anchor + c_i + (c_cursor % 3)) % len(combat_spots)
+                        sp_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
                     c_cursor += 1
                     bx, by = combat_spots[sp_idx]
                     ang = (2.0 * math.pi * c_i) / max(1, count)
@@ -2721,8 +2734,12 @@ def generate_progressive_dungeon_plan(
             for i, rm in enumerate(rooms):
                 if i == 0:
                     rm["worldPos"] = [ex0, ey0]
+                elif i == n - 1:
+                    # Final Boss ALWAYS anchors on the very farthest walkable spot in the dungeon!
+                    rm["worldPos"] = [safe_spots[-1][0], safe_spots[-1][1]]
                 else:
-                    s_idx = min(len(safe_spots) - 1, int(round(((i - 1) / max(1, n - 2)) * (len(safe_spots) - 1))))
+                    s_max = max(0, len(safe_spots) - 2)
+                    s_idx = min(s_max, int(round(((i - 1) / max(1, n - 2)) * s_max)))
                     rm["worldPos"] = [safe_spots[s_idx][0], safe_spots[s_idx][1]]
             plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
 

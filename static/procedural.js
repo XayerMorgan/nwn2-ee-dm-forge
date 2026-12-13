@@ -459,20 +459,35 @@ function drawRealNwn2Floorplan(ctx, w, h, fp) {
       ctx.stroke();
     }
 
-    const rad = isSel ? 10 : isBoss ? 9 : 7.5;
-    ctx.fillStyle = idx === 0 ? "#4ade80" : isBoss ? "#b91c1c" : foes > 0 ? "#dc2626" : "#d9ae5f";
+    const rad = isSel ? 11 : isBoss ? 10 : 7.5;
+    const tierColor = idx === 0
+      ? "#4ade80"
+      : isBoss
+        ? "#e11d48"
+        : idx <= Math.max(1, Math.floor(rooms.length / 3))
+          ? "#f59e0b"
+          : foes > 0
+            ? "#dc2626"
+            : "#d9ae5f";
+    ctx.fillStyle = tierColor;
     ctx.beginPath();
     ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = isSel ? "#fff8e7" : hasNpc ? "#f2cf84" : "#18131f";
-    ctx.lineWidth = isSel ? 2.8 : 1.6;
+    ctx.strokeStyle = isSel ? "#fff8e7" : isBoss ? "#fde047" : hasNpc ? "#f2cf84" : "#18131f";
+    ctx.lineWidth = isSel || isBoss ? 2.8 : 1.6;
     ctx.stroke();
 
     // Room number inside dot
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 9px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(String(idx + 1), rp.x, rp.y + 3);
+    ctx.fillText(isBoss ? "👑" : String(idx + 1), rp.x, rp.y + 3);
+
+    if (isBoss && !isSel) {
+      ctx.fillStyle = "#fde047";
+      ctx.font = "700 9.5px Segoe UI, sans-serif";
+      ctx.fillText("BOSS SANCTUM", rp.x, rp.y - 13);
+    }
 
     if (isSel) {
       ctx.fillStyle = "#fff8e7";

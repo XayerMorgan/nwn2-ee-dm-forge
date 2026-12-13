@@ -242,6 +242,7 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
                 ))
 
     clean_doors: List[GffStruct] = []
+    perimeter_doors: List[GffStruct] = []
     sealed_perimeter_count = 0
     for d in orig_doors:
         if not isinstance(d, GffStruct):
@@ -274,6 +275,7 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
             d_copy.set_value("LocName", GffLocString(strref=-1, substrings=[(0, "Sealed Stone Passage")]), GFF_CEXOLOC_STRING)
             d_copy.set_value("Description", GffLocString(strref=-1, substrings=[(0, "Heavy iron bars and collapsed masonry seal this outer passage.")]), GFF_CEXOLOC_STRING)
             sealed_perimeter_count += 1
+            perimeter_doors.append(d_copy)
         else:
             # Real internal room-to-room door inside the contiguous complex: unlocked & ready to explore!
             d_copy.set_value("Locked", 0, GFF_BYTE)
@@ -290,9 +292,22 @@ def extract_contiguous_dungeon_shell(seed_variant: int = 0) -> Optional[Dict[str
     git.root.set_value("Door List", clean_doors, GFF_LIST)
 
     all_walkable = wp_coords + cr_coords
-    if clean_doors and all_walkable:
-        d0x, d0y = float(clean_doors[0].get("X", 0.0)), float(clean_doors[0].get("Y", 0.0))
-        near_front = sorted(all_walkable, key=lambda pt: math.hypot(pt[0] - d0x, pt[1] - d0y))
+    # ALWAYS anchor player spawn at the TRUE outer dungeon entrance (never an internal middle-of-map door!)
+    anchor_door = None
+    if perimeter_doors:
+        # Prefer a door tagged with entrance/ext/from, else the perimeter door with the highest Y or lowest Y (true outer gate)
+        pref = [d for d in perimeter_doors if any(k in str(d.get("Tag", "")).lower() for k in ("entrance", "ext", "from", "int01", "to_"))]
+        anchor_door = pref[0] if pref else perimeter_doors[0]
+    elif clean_doors:
+        anchor_door = clean_doors[0]
+
+    if anchor_door is not None and all_walkable:
+        d0x, d0y = float(anchor_door.get("X", 0.0)), float(anchor_door.get("Y", 0.0))
+        # Pick the walkable spot right inside the outer entrance (prefer 2m-12m inside so party has room)
+        near_front = sorted(
+            all_walkable,
+            key=lambda pt: (0 if 2.0 <= math.hypot(pt[0] - d0x, pt[1] - d0y) <= 12.0 else 1, math.hypot(pt[0] - d0x, pt[1] - d0y)),
+        )
         entry_spot = (round(near_front[0][0], 2), round(near_front[0][1], 2))
     elif all_walkable:
         entry_spot = (round(all_walkable[0][0], 2), round(all_walkable[0][1], 2))
