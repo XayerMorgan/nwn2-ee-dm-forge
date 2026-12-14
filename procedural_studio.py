@@ -682,10 +682,29 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
         loot = []
         if aid in ("treasure_vault", "boss_chamber", "armory", "wizard_lab", "library"):
             tier_bonus = 1 if treasure == "Low" else 3 if treasure == "Standard" else 5
+            base_choices = [
+                ("longsword", ["Runeblade", "Warblade", "Longsword", "Oathblade"]),
+                ("ring", ["Signet", "Band", "Seal Ring", "Warded Ring"]),
+                ("amulet", ["Medallion", "Talisman", "Amulet", "Reliquary"]),
+                ("fullplate", ["Plate", "Aegis", "Hauberk", "Cuirass"]),
+                ("towershield", ["Bulwark", "Aegis Shield", "Tower Shield", "Wardshield"]),
+            ]
+            b_key, b_nouns = base_choices[(i + seed_int) % len(base_choices)]
+            theme_words = [w for w in re.sub(r"[^A-Za-z0-9 ]", "", theme).split() if w.lower() not in ("a", "an", "the", "of", "in", "on", "at", "to")]
+            t_adj = theme_words[0] if theme_words else "Ancient"
+            arch_adjs = {
+                "treasure_vault": "Vault",
+                "boss_chamber": "Sovereign",
+                "armory": "Vanguard",
+                "wizard_lab": "Arcane",
+                "library": "Archivist",
+            }
+            prefix = arch_adjs.get(aid, t_adj) if i > 0 else t_adj
+            noun = b_nouns[(i + seed_int // 7) % len(b_nouns)]
             loot.append(
                 {
-                    "name": f"{theme.split()[0]} Relic +{tier_bonus}",
-                    "baseKey": rng.choice(["longsword", "ring", "amulet", "fullplate", "towershield"]),
+                    "name": f"{prefix} {noun} +{tier_bonus}",
+                    "baseKey": b_key,
                     "enhancement": tier_bonus,
                     "value": tier_bonus * 3500,
                 }
@@ -702,6 +721,8 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
                     base_rname = cand
                     break
 
+        clean_desc_theme = re.sub(r"^(?:a|an|the)\s+", "", theme.strip(), flags=re.IGNORECASE).strip() or "forgotten"
+        desc_lead = "An" if clean_desc_theme[:1].lower() in "aeiou" else "A"
         rooms.append(
             {
                 "id": rid,
@@ -713,7 +734,7 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
                 "y": nwn_y,
                 "gridX": gx,
                 "gridY": gy,
-                "description": f"A {theme.lower()} {arch['name'].lower()} shaped by {faction}.",
+                "description": f"{desc_lead} {clean_desc_theme.lower()} {arch['name'].lower()} shaped by {faction}.",
                 "lighting": {"color": arch["lightColor"], "intensity": 1.0, "flicker": bool(arch["flicker"])},
                 "audio": {"musicDay": arch["musicDay"], "musicBattle": 40, "ambient": arch["ambient"]},
                 "props": list(ARCHETYPE_PLACEABLES.get(aid, ["brazier", "crates"])),
@@ -3207,9 +3228,39 @@ def generate_progressive_dungeon_plan(
     mid_archs = ["combat_arena", "trap_corridor", "library", "armory", "prison", "shrine", "wizard_lab"]
     topo_rng.shuffle(mid_archs)
     new_edges: List[Dict[str, Any]] = []
+    used_mid_names = {rooms[0].get("name", ""), rooms[-1].get("name", "")} if rooms else set()
+    if n >= 5:
+        used_mid_names.add(rooms[-2].get("name", ""))
+    generic_arch_names = {a["name"].lower() for a in ROOM_ARCHETYPES}
     for i, r in enumerate(rooms):
-        if 0 < i < n - 2:
-            r["archetype"] = mid_archs[(i - 1) % len(mid_archs)]
+        if 0 < i < n - 2 and not r.get("locked"):
+            new_aid = mid_archs[(i - 1) % len(mid_archs)]
+            r["archetype"] = new_aid
+            arch_meta = ARCHETYPE_BY_ID.get(new_aid)
+            if arch_meta:
+                # Keep room name, lighting, audio, props, and description strictly paired with archetype (fixes U8!)
+                cur_low = str(r.get("name", "")).strip().lower()
+                is_generic = (
+                    not cur_low
+                    or cur_low in generic_arch_names
+                    or any(cur_low.endswith(" " + gn) for gn in generic_arch_names)
+                )
+                if is_generic:
+                    cand_name = arch_meta["name"]
+                    if cand_name in used_mid_names:
+                        for pfx in ("Shadowed", "Upper", "Lower", "Old", "East", "West", "Sunken", "Silent"):
+                            alt_name = f"{pfx} {arch_meta['name']}"
+                            if alt_name not in used_mid_names:
+                                cand_name = alt_name
+                                break
+                    r["name"] = cand_name
+                used_mid_names.add(r["name"])
+                r["lighting"] = {"color": arch_meta["lightColor"], "intensity": 1.0, "flicker": bool(arch_meta["flicker"])}
+                r["audio"] = {"musicDay": arch_meta["musicDay"], "musicBattle": 40, "ambient": arch_meta["ambient"]}
+                r["props"] = list(ARCHETYPE_PLACEABLES.get(new_aid, ["brazier", "crates"]))
+                clean_dt = re.sub(r"^(?:a|an|the)\s+", "", theme.strip(), flags=re.IGNORECASE).strip() or "forgotten"
+                d_lead = "An" if clean_dt[:1].lower() in "aeiou" else "A"
+                r["description"] = f"{d_lead} {clean_dt.lower()} {arch_meta['name'].lower()} shaped by {primary_antag}."
         # Assign distinct NWN2 world coordinates (10..55m) per topology
         if topo_kind == "serpentine_gauntlet":
             row = i // 3
@@ -3382,7 +3433,42 @@ def generate_progressive_dungeon_plan(
                     }
                 ]
 
-    # 5c. Attach the REAL 1:1 NWN2:EE Floorplan Blueprint (Dungeon, City, OR Outdoor Wilderness!)
+    # 5c. Final exact hostile count calibration (after Mini-Boss assignment) so chip & rooms ALWAYS agree (fixes U5!)
+    non_mb_combat = [r for r in combat_rooms if not r.get("isMiniBoss")]
+    actual_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
+    cal_guard = 0
+    while actual_foes < requested_enemies and non_mb_combat and cal_guard < 60:
+        r_pick = non_mb_combat[cal_guard % len(non_mb_combat)]
+        encs = r_pick.get("encounters") or []
+        if encs and int(encs[0].get("count", 1)) < 8:
+            encs[0]["count"] = int(encs[0].get("count", 1)) + 1
+            actual_foes += 1
+        cal_guard += 1
+    cal_guard = 0
+    while actual_foes > requested_enemies and non_mb_combat and cal_guard < 80:
+        progressed = False
+        for r_pick in reversed(non_mb_combat):
+            if actual_foes <= requested_enemies:
+                break
+            encs = r_pick.get("encounters") or []
+            for enc in reversed(encs):
+                if actual_foes <= requested_enemies:
+                    break
+                cnt = int(enc.get("count", 1))
+                if cnt > 1:
+                    enc["count"] = cnt - 1
+                    actual_foes -= 1
+                    progressed = True
+        if not progressed:
+            break
+        cal_guard += 1
+
+    # Re-sum exact final count across every room
+    actual_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
+    plan["placedHostiles"] = actual_foes
+    plan["requestedHostiles"] = requested_enemies
+
+    # 5d. Attach the REAL 1:1 NWN2:EE Floorplan Blueprint (Dungeon, City, OR Outdoor Wilderness!)
     if contiguous_map:
         bp = get_world_shell_blueprint(world_kind, seed_variant=_safe_int(plan.get("seed"), 0))
         if bp:
@@ -3402,7 +3488,12 @@ def generate_progressive_dungeon_plan(
             plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
 
     map_lbl = f"Contiguous Single Map ({plan.get('realFloorplan', {}).get('shellLabel', 'Mega-Dungeon')})" if contiguous_map else "Multi-Area Instanced"
-    plan["aiNote"] = f"{map_lbl} • {cur_foes} Hostiles (22m+ Safe Spawn) • Seed #{plan.get('seed')}"
+    foes_lbl = (
+        f"{actual_foes} Hostiles"
+        if actual_foes == requested_enemies
+        else f"{actual_foes} of {requested_enemies} foes placed"
+    )
+    plan["aiNote"] = f"{map_lbl} • {foes_lbl} (22m+ Safe Spawn) • Seed #{plan.get('seed')}"
     return plan
 
 
@@ -3766,7 +3857,33 @@ def generate_story_from_seed(
             return {"ok": True, "source": "lm_studio", "story": text.strip()}
 
     # Randomized offline fallback if LM Studio is disabled/unreachable (no more static Grand Archon!)
-    clean_t = _clean_english_module_folder(theme or seed[:36])
+    def _derive_clean_title(raw_theme: str, raw_seed: str) -> str:
+        src = (raw_theme or "").strip()
+        if not src:
+            # Extract clean 2-5 word Title Case phrase from seed without cutting mid-phrase (fixes U9!)
+            s = re.sub(r"[^A-Za-z0-9'\- ]+", " ", raw_seed or "").strip()
+            s = re.sub(r"^(?:a|an|the)\s+", "", s, flags=re.IGNORECASE)
+            words = s.split()
+            stop_tail = {"a", "an", "the", "of", "in", "on", "at", "to", "for", "with", "under", "beneath", "over", "by", "from", "into", "and", "or"}
+            # Prefer prepositional location phrase if present ("under the sunken abbey" -> "The Sunken Abbey")
+            m_loc = re.search(r"\b(?:under|beneath|inside|within|in|at|below)\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z'\-]*(?:\s+[A-Za-z][A-Za-z'\-]*){0,3})", s, flags=re.IGNORECASE)
+            if m_loc:
+                cand_words = m_loc.group(1).split()
+            else:
+                cand_words = words[:5]
+            while len(cand_words) > 2 and cand_words[-1].lower() in stop_tail:
+                cand_words.pop()
+            src = " ".join(cand_words).strip()
+        clean = _clean_english_module_folder(src) if src else ""
+        if not clean:
+            return "Shadows of the Forgotten Vault"
+        # Title-case cleanly while keeping minor words lowercase unless first
+        minor = {"of", "the", "in", "on", "at", "to", "for", "and", "or", "by", "from"}
+        parts = clean.split()
+        titled = [w.capitalize() if (idx == 0 or w.lower() not in minor) else w.lower() for idx, w in enumerate(parts)]
+        return " ".join(titled)[:48]
+
+    clean_t = _derive_clean_title(theme, seed)
     fb_villain = _random_villain_name()
     fb_ally = _CREATIVE_RNG.choice([
         "Warden Brenna of the Lantern Watch",

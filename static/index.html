@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.4.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.0.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1146,32 +1146,54 @@
           <div class="crafter-scroll">
             <div class="lcars-shell">
 
-              <!-- COMPACT PROCEDURAL TELEMETRY & LIVE PROGRESS STRIP (Full AI & Mic Config lives in Settings!) -->
+              <!-- COMPACT 40px TELEMETRY & PROJECT STATUS LINE (Phase 2.1) -->
               <section class="lcars-ai-deck" aria-label="Dungeon Forge Status">
                 <div class="lcars-deck-head">
                   <div class="lcars-deck-title">
-                    <span>◈ DUNGEON FORGE TELEMETRY</span>
+                    <span style="color:var(--pf-gold-400); font-weight:700;">◈ DUNGEON FORGE</span>
                     <span id="procStudioAiSummary" class="tag-gold">AI: Not Tested</span>
-                    <span id="procStudioMicSummary" class="tag-gold" style="border-color:rgba(217,174,95,0.35);">🎙 Mic: Default</span>
+                    <span id="procStudioMicSummary" class="tag-gold" style="border-color:rgba(217,174,95,0.28);">Mic: Default</span>
                   </div>
-                  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button id="procOpenProjectBtn" class="pill-btn" type="button" style="border-color:var(--gold); color:var(--gold-bright);" title="Open a saved .dmforge.json project directly from your NWN2 modules/ folder">📂 Open Project</button>
-                    <button id="procSaveProjectBtn" class="pill-btn" type="button" style="border-color:var(--lcars-teal); color:#b2f5ea;" title="Save current Story, Factions, Cast, Dialogues & 1:1 Map right into your NWN2 modules/ folder">💾 Save Project</button>
-                    <button type="button" class="pill-btn" data-module="settings" style="border-color:var(--lcars-teal); color:#b2f5ea;">⚙ AI &amp; Mic Settings</button>
-                    <button id="procNewBlankBtn" class="btn-secondary" type="button" style="padding:5px 12px; font-size:12px;">✦ New Blank</button>
-                    <button id="procLoadSampleBtn" class="pill-btn" type="button" style="font-size:12px;">Load Sample</button>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <div class="pf-menu-wrap">
+                      <button id="procProjectMenuBtn" class="pf-tool-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        <span>Project ▾</span>
+                      </button>
+                      <div id="procProjectMenu" class="pf-dropdown-menu hidden" role="menu">
+                        <button id="procOpenProjectBtn" class="pf-dropdown-item" type="button" role="menuitem"><span>Open Project (.dmforge.json)</span></button>
+                        <button id="procSaveProjectBtn" class="pf-dropdown-item" type="button" role="menuitem"><span>Save Project</span></button>
+                        <div class="pf-dropdown-divider"></div>
+                        <button id="procLoadSampleBtn" class="pf-dropdown-item" type="button" role="menuitem"><span>Load Sample (Dwarven Fortress)</span></button>
+                        <button id="procNewBlankBtn" class="pf-dropdown-item danger" type="button" role="menuitem"><span>New Blank Module</span></button>
+                      </div>
+                    </div>
+                    <button type="button" class="pf-tool-btn" data-module="settings">
+                      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                      <span>AI &amp; Mic</span>
+                    </button>
                   </div>
                 </div>
 
-                <!-- Live Step Progress Bar -->
-                <div id="procAiProgressBanner" class="ai-progress-banner" role="status" aria-live="polite" style="margin:6px 0 0 0;">
+                <!-- Inline AI Pre-Flight Guard Banner (Phase 5.3) -->
+                <div id="procAiGuardBanner" class="pf-ai-guard-banner hidden" role="alert">
+                  <span id="procAiGuardText">LM Studio is unreachable. Connect your local server or switch to Offline deterministic mode.</span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="procAiGuardReconnectBtn" class="pf-tool-btn">Reconnect</button>
+                    <button type="button" id="procAiGuardOfflineBtn" class="pf-tool-btn pf-primary-gold">Switch to Offline</button>
+                    <button type="button" id="procAiGuardDismissBtn" class="pf-tool-btn" aria-label="Dismiss">✕</button>
+                  </div>
+                </div>
+
+                <!-- Compact Live Step Progress Bar (auto-hidden when idle in offline mode) -->
+                <div id="procAiProgressBanner" class="ai-progress-banner pf-compact-idle" role="status" aria-live="polite">
                   <div class="ai-progress-top">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                       <span id="procAiStepBadge" class="tag-gold">Idle</span>
-                      <strong id="procAiStepText" style="color:var(--text-main); font-size:13px;">Step 1: Write or dictate your dungeon story below — or click AI &amp; Mic Settings to connect LM Studio.</strong>
+                      <strong id="procAiStepText" style="color:var(--pf-text-primary); font-size:12px;">Ready.</strong>
                     </div>
-                    <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
-                      <span id="procAiElapsed" style="font-family:Consolas,monospace; font-size:12px; color:var(--gold-bright);">0.0s</span>
+                    <div id="procAiMetricsWrap" style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                      <span id="procAiElapsed" style="font-family:Consolas,monospace; font-size:12px; color:var(--pf-gold-300);">0.0s</span>
                       <span id="procAiBannerTps" class="tag-safe">— tok/s</span>
                     </div>
                   </div>
@@ -1181,34 +1203,34 @@
                 </div>
               </section>
 
-              <!-- 4-STAGE FANTASY LCARS WIZARD RAIL -->
+              <!-- COMPACT 1-ROW STEPPER WITH SUMMARIES (Phase 2.2) -->
               <nav class="lcars-rail" aria-label="Dungeon Forge Sequence">
-                <button type="button" class="lcars-step-pill active" data-lcars-stage="1">
+                <button type="button" class="lcars-step-pill active" data-lcars-stage="1" aria-current="step">
                   <span class="lcars-step-num">01</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-kicker">Genesis</span>
                     <span class="lcars-step-label">Story &amp; Seed</span>
+                    <span id="pfStep1Summary" class="lcars-step-kicker">Write or paste premise</span>
                   </span>
                 </button>
                 <button type="button" class="lcars-step-pill" data-lcars-stage="2">
                   <span class="lcars-step-num">02</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-kicker">Parse &amp; Tune</span>
-                    <span class="lcars-step-label">Factions &amp; Scale</span>
+                    <span class="lcars-step-label">Cast &amp; Scale</span>
+                    <span id="pfStep2Summary" class="lcars-step-kicker">3 factions · Lvl 8</span>
                   </span>
                 </button>
                 <button type="button" class="lcars-step-pill" data-lcars-stage="3">
                   <span class="lcars-step-num">03</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-kicker">Visual Space</span>
                     <span class="lcars-step-label">2D Dungeon Map</span>
+                    <span id="pfStep3Summary" class="lcars-step-kicker">8 chambers</span>
                   </span>
                 </button>
                 <button type="button" class="lcars-step-pill" data-lcars-stage="4">
                   <span class="lcars-step-num">04</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-kicker">Deploy</span>
-                    <span class="lcars-step-label">Export &amp; Modules</span>
+                    <span class="lcars-step-label">Export Module</span>
+                    <span id="pfStep4Summary" class="lcars-step-kicker">NWN2:EE modules/</span>
                   </span>
                 </button>
               </nav>
@@ -1217,154 +1239,237 @@
               <section id="lcarsStage1" class="lcars-stage active" aria-label="Stage 1: Story Genesis">
                 <article class="lcars-panel">
                   <div class="lcars-panel-head">
-                    <h3>01 • STORY GENESIS — WRITE WITH AI OR PASTE YOUR OWN</h3>
-                    <span class="tag-gold">Dungeon Focus</span>
+                    <h3>01 • STORY GENESIS</h3>
+                    <span class="tag-gold">Step 1 of 4</span>
                   </div>
-                  <p class="card-note" style="margin-bottom:14px;">Start with a single sentence and let LM Studio write a Forgotten Realms dungeon backstory — or paste your own adventure storyline directly below.</p>
+                  <p class="card-note" style="margin-bottom:12px;">Enter a one-sentence idea to craft a Forgotten Realms premise with AI or Offline Templates — or paste your own adventure storyline below.</p>
 
-                  <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px; flex-wrap:wrap;">
+                  <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:12px; flex-wrap:wrap;">
                     <div class="field-row" style="flex:1; min-width:260px; margin-bottom:0;">
                       <label for="procStorySeed">One-Sentence Dungeon Seed / Idea</label>
-                      <input type="text" id="procStorySeed" class="forge-input" placeholder="e.g. An infernal auditor of Asmodeus hunts a stolen soul-vessel in a sunken crypt beneath Neverwinter..." />
+                      <input type="text" id="procStorySeed" class="forge-input" placeholder="e.g. A lich hides a phylactery under the sunken abbey beneath Neverwinter..." />
                     </div>
-                    <button type="button" id="procMicSeedBtn" class="pill-btn mic-btn" data-mic-target="procStorySeed" title="Dictate your dungeon seed with your microphone">🎙 Talk</button>
-                    <button type="button" id="procWriteStoryBtn" class="btn-gold" style="padding:10px 16px; white-space:nowrap;">✦ Write Story with AI</button>
-                    <button type="button" id="procOfflineStoryBtn" class="pill-btn" style="padding:10px 14px; white-space:nowrap;" title="Generate a story offline without AI">⚙ Offline Story</button>
+                    <button type="button" id="procMicSeedBtn" class="pf-tool-btn mic-btn" data-mic-target="procStorySeed" title="Dictate your dungeon seed with your microphone">Talk</button>
+                    <button type="button" id="procWriteStoryBtn" class="btn-gold" style="padding:9px 15px; white-space:nowrap;">✦ Write Story with AI</button>
+                    <button type="button" id="procOfflineStoryBtn" class="pf-tool-btn" style="padding:9px 13px; white-space:nowrap;" title="Generate a story offline without AI">Offline Story</button>
                   </div>
 
                   <div class="field-row">
                     <label for="procHooks" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                      <span>Dungeon Storyline (AI-Generated, Imported, Dictated, or Pasted)</span>
+                      <span>Dungeon Storyline</span>
                       <span style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                        <button type="button" id="procPasteStoryBtn" class="pill-btn" title="Paste story text from clipboard">📋 Paste</button>
-                        <label class="pill-btn" style="cursor:pointer;">📄 Import .txt / .md<input type="file" id="procImportStoryInput" accept=".txt,.md,text/plain,text/markdown" style="display:none;" /></label>
-                        <button type="button" id="procMicStoryBtn" class="pill-btn mic-btn" data-mic-target="procHooks" title="Dictate directly into your storyline">🎙 Push-to-Talk</button>
+                        <button type="button" id="procPasteStoryBtn" class="pf-tool-btn" title="Paste story text from clipboard">Paste</button>
+                        <label class="pf-tool-btn" style="cursor:pointer;">Import .txt / .md<input type="file" id="procImportStoryInput" accept=".txt,.md,text/plain,text/markdown" style="display:none;" /></label>
+                        <button type="button" id="procMicStoryBtn" class="pf-tool-btn mic-btn" data-mic-target="procHooks" title="Dictate directly into your storyline">Push-to-Talk</button>
                       </span>
                     </label>
                     <textarea id="procHooks" rows="7" class="forge-input" placeholder="Paste or import your storyline here — or click 'Write Story with AI' / 'Offline Story' above..."></textarea>
-                    <div id="procStoryCounter" style="font-size:11.5px; color:var(--text-muted); margin-top:4px; text-align:right;">0 words · 0 characters</div>
+                    <div id="procStoryCounter" style="font-size:12px; color:var(--pf-text-muted); margin-top:4px; text-align:right;">0 words · 0 characters</div>
                   </div>
 
                   <div class="lcars-action-bar">
-                    <span style="font-size:12.5px; color:var(--text-dim);">Next step builds your editable Dramatis Personae (Villain, Factions &amp; Cast) and lets you generate all NPC dialogues.</span>
-                    <button type="button" id="lcarsNextTo2Btn" class="lcars-cta-btn">NEXT: 02 DRAMATIS PERSONAE &amp; RULES →</button>
+                    <span style="font-size:12px; color:var(--pf-text-secondary);">Next step extracts Factions, Villain &amp; Cast and lets you tune dungeon scale.</span>
+                    <button type="button" id="lcarsNextTo2Btn" class="lcars-cta-btn">Next: Cast &amp; Scale →</button>
                   </div>
                 </article>
               </section>
 
-              <!-- ==================== STAGE 02: PARSE & TUNE ==================== -->
+              <!-- ==================== STAGE 02: PARSE & TUNE (Phase 4) ==================== -->
               <section id="lcarsStage2" class="lcars-stage" aria-label="Stage 2: Parse Factions & Tune Dungeon">
-                <article class="lcars-panel accent-ember">
-                  <div class="lcars-panel-head" style="gap:12px;">
-                    <h3 style="margin:0;">02 • PARSE FACTIONS, NPCS &amp; TUNE</h3>
-                    <button type="button" id="wizGenerateBtn" class="lcars-cta-btn" style="padding:8px 18px; font-size:13px;">🎲 GENERATE 2D MAP (STEP 03) →</button>
-                    <button type="button" id="procExtractStoryBtn" class="pill-btn" style="border-color:var(--lcars-gold);">↻ Re-Parse Story</button>
+                <article class="lcars-panel">
+                  <div class="lcars-panel-head" style="gap:10px;">
+                    <h3 style="margin:0;">02 • CAST, FACTIONS &amp; SCALE</h3>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                      <button type="button" id="procExtractStoryBtn" class="pf-tool-btn" title="Re-parse Stage 01 story (preserves manually edited fields)">↻ Re-Parse Story</button>
+                      <button type="button" id="wizGenerateBtn" class="lcars-cta-btn" style="padding:8px 18px; font-size:13px;" title="Forge 2D Map (Ctrl+Enter)">Forge This Map →</button>
+                    </div>
                   </div>
 
-                  <div class="lcars-3col">
-                    <!-- Card A: Dungeon Scale, Levels & Monster Escalation -->
-                    <div class="lcars-subcard">
-                      <h4>⚔ Scale &amp; Monster Curve</h4>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="procTheme">Dungeon Title / Theme</label>
-                        <input type="text" id="procTheme" class="forge-input" value="" placeholder="e.g. Vault of the Ashen Ledger" />
-                      </div>
-                      <div style="display:flex; gap:8px; align-items:flex-end;">
-                        <div class="field-row" style="flex:1; margin-bottom:0;"><label for="wizTargetLvl">Party Level</label><input type="number" id="wizTargetLvl" min="1" max="30" value="8" class="forge-input" /></div>
-                        <button type="button" id="procUseHeroLvlBtn" class="pill-btn" style="padding:8px 10px;">Use Hero Lvl</button>
-                      </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizScope">Zones / Rooms (3–20)</label>
-                          <input type="number" id="wizScope" min="3" max="20" value="8" class="forge-input" />
-                        </div>
-                        <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizNpcCount">⚔ Hostile Enemies (5–40)</label>
-                          <input type="number" id="wizNpcCount" min="5" max="40" value="20" class="forge-input" />
-                        </div>
-                      </div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="wizWorldKind">World Environment Type</label>
-                        <select id="wizWorldKind" class="forge-input">
-                          <option value="dungeon" selected>🏰 Dungeon (3-Act WoW Mega-Dungeon + Mini-Bosses)</option>
-                          <option value="city">🏘 City &amp; Settlement (Town Streets, Plazas &amp; Districts)</option>
-                          <option value="outdoor">🌲 Outdoor Wilderness (Forest Roads, Camps &amp; Ruins)</option>
-                        </select>
-                      </div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="wizMapMode">Dungeon Map Architecture</label>
-                        <select id="wizMapMode" class="forge-input">
-                          <option value="contiguous" selected>One Contiguous Map (Seamless — No Loading Screens)</option>
-                          <option value="instanced">Multi-Area Instanced (Separate Room Doors)</option>
-                        </select>
-                      </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizCurve">Monster Curve</label>
-                          <select id="wizCurve" class="forge-input">
-                            <option value="progressive" selected>Progressive → Boss</option>
-                            <option value="swarm">Swarm</option>
-                            <option value="boss_rush">Boss Rush</option>
-                          </select>
-                        </div>
-                        <div class="field-row" style="margin-bottom:0;">
-                          <label for="wizCombatDensity">Combat Density</label>
-                          <select id="wizCombatDensity" class="forge-input">
-                            <option value="standard">Standard (2–3/rm)</option>
-                            <option value="rich" selected>Rich Action (4–6/rm)</option>
-                            <option value="horde">Epic Horde (6–8/rm)</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div id="wizGearReadiness" style="font-size:12px; color:var(--gold-bright);">Recommended: Level 8+ • +2 Weapon &amp; Armor • AC 22+</div>
-                      <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizSupplyChest" checked /> Stock Entrance Supply Chest</label>
-                    </div>
+                  <!-- Shape Presets Row (Phase 4.1) -->
+                  <div class="pf-preset-row" role="group" aria-label="Adventure Shape Presets">
+                    <button type="button" class="pf-preset-card active" data-pf-preset="dungeon" aria-pressed="true">
+                      <span class="pf-preset-title">Dungeon Delve</span>
+                      <span class="pf-preset-sub">Contiguous 3-Act Crypt &amp; Boss</span>
+                    </button>
+                    <button type="button" class="pf-preset-card" data-pf-preset="city" aria-pressed="false">
+                      <span class="pf-preset-title">City District</span>
+                      <span class="pf-preset-sub">Streets, Plazas &amp; Buildings</span>
+                    </button>
+                    <button type="button" class="pf-preset-card" data-pf-preset="outdoor" aria-pressed="false">
+                      <span class="pf-preset-title">Wilderness</span>
+                      <span class="pf-preset-sub">Forest Roads, Camps &amp; Ruins</span>
+                    </button>
+                    <button type="button" class="pf-preset-card" data-pf-preset="room" aria-pressed="false">
+                      <span class="pf-preset-title">Single Room</span>
+                      <span class="pf-preset-sub">Focused Tavern / Chamber</span>
+                    </button>
+                  </div>
 
-                    <!-- Card B: Parsed Factions & Player Allegiance -->
-                    <div class="lcars-subcard">
-                      <h4>⚑ Module Factions (repute.FAC)</h4>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="procPlayerAllegiance">Player Allegiance</label>
-                        <select id="procPlayerAllegiance" class="forge-input">
-                          <option value="allied" selected>Allied Hero (Good=100, Guild=50, Evil=0)</option>
-                          <option value="freelancer">Neutral Freelancer (All=50)</option>
-                          <option value="outlaw">Outlaw (Guild=100, Watch=30)</option>
-                          <option value="peaceful">Peaceful Explorer (No Aggro)</option>
-                        </select>
+                  <div class="pf-stage2-grid">
+                    <!-- Left: Essentials + Collapsed Disclosures -->
+                    <div>
+                      <!-- Essentials (6 Key Controls — Phase 4.2) -->
+                      <div class="lcars-subcard">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                          <h4 style="margin:0;">Essentials</h4>
+                          <span id="wizGearReadiness" class="pf-num" style="font-size:12px; color:var(--pf-gold-300);">Level 8+ · +2 Gear · AC 22+</span>
+                        </div>
+                        <div class="field-row" style="margin-bottom:10px;">
+                          <label for="procTheme" style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Adventure Title / Theme</span>
+                            <span id="provBadgeTheme" class="pf-prov-badge" data-prov="default">Default</span>
+                          </label>
+                          <input type="text" id="procTheme" class="forge-input" value="" placeholder="e.g. Sunken Abbey of the Lich" />
+                        </div>
+                        <div class="mini-grid" style="margin-bottom:10px;">
+                          <div class="field-row" style="margin-bottom:0;">
+                            <label for="wizTargetLvl">Party Level (1–30)</label>
+                            <div style="display:flex; gap:6px;">
+                              <input type="number" id="wizTargetLvl" min="1" max="30" value="8" class="forge-input" />
+                              <button type="button" id="procUseHeroLvlBtn" class="pf-tool-btn" title="Match active Hero level">Hero Lvl</button>
+                            </div>
+                          </div>
+                          <div class="field-row" style="margin-bottom:0;">
+                            <label for="wizScope">Chambers / Zones (3–20)</label>
+                            <input type="number" id="wizScope" min="3" max="20" value="8" class="forge-input" />
+                          </div>
+                        </div>
+                        <div class="mini-grid">
+                          <div class="field-row" style="margin-bottom:0;">
+                            <label for="wizNpcCount">Hostile Foes (5–40)</label>
+                            <input type="number" id="wizNpcCount" min="5" max="40" value="20" class="forge-input" />
+                          </div>
+                          <div class="field-row" style="margin-bottom:0;">
+                            <label for="wizCurve">Monster Curve</label>
+                            <select id="wizCurve" class="forge-input">
+                              <option value="progressive" selected>Progressive → Boss</option>
+                              <option value="swarm">Swarm</option>
+                              <option value="boss_rush">Boss Rush</option>
+                            </select>
+                          </div>
+                        </div>
                       </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacGoodName">Good / Watch (5)</label><input type="text" id="procFacGoodName" class="forge-input" value="Neverwinter Guard" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacGoodRep">Rep</label><select id="procFacGoodRep" class="forge-input"><option value="100" selected>Friendly</option><option value="50">Neutral</option><option value="0">Hostile</option></select></div>
-                      </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacGuildName">Order / Guild (6)</label><input type="text" id="procFacGuildName" class="forge-input" value="Free Guild" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacGuildRep">Rep</label><select id="procFacGuildRep" class="forge-input"><option value="100">Friendly</option><option value="50" selected>Neutral</option><option value="0">Hostile</option></select></div>
-                      </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacEvilName">Antagonist (7)</label><input type="text" id="procFacEvilName" class="forge-input" value="Cult of the Dragon" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procFacEvilRep">Rep</label><select id="procFacEvilRep" class="forge-input"><option value="100">Friendly</option><option value="50">Neutral</option><option value="0" selected>Hostile</option></select></div>
-                      </div>
-                      <span style="font-size:11.5px; color:var(--text-dim);">Harmless NPCs are always locked to Commoner (Neutral 50).</span>
-                    </div>
 
-                    <!-- Card C: Main Villain, Traps, Triggers & Seed -->
-                    <div class="lcars-subcard">
-                      <h4>👹 Main Villain, Traps &amp; Seed</h4>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label for="wizVillainName">Main Villain (Final Chamber Boss)</label>
-                        <input type="text" id="wizVillainName" class="forge-input" placeholder="e.g. Grand Inquisitor Malakor" />
-                      </div>
-                      <div class="field-row" style="margin-bottom:0;"><label for="procFaction">Enemy Faction Troops</label><input type="text" id="procFaction" class="forge-input" value="" placeholder="Auto-filled from Antagonist" /></div>
-                      <div style="display:flex; gap:6px; align-items:flex-end;">
-                        <div class="field-row" style="flex:1; margin-bottom:0;"><label for="procSeed">Random Seed</label><input type="text" id="procSeed" class="forge-input" placeholder="Auto fresh every run" /></div>
-                        <button type="button" id="procRerollSeedBtn" class="pill-btn" style="padding:8px 10px;" title="Roll a fresh random seed for a completely new dungeon layout">🎲 Re-Roll</button>
-                      </div>
-                      <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-                        <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizIncludeTraps" checked /> Include Dungeon Traps (Spikes, Wards, Darts)</label>
-                        <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizAreaTriggers" checked /> Area-Trigger / Ambush NPC Dialogues</label>
-                      </div>
+                      <!-- Collapsed: Factions (with 3-way segmented rep controls — Phase 4.5) -->
+                      <details class="pf-disclosure" open>
+                        <summary>Factions (repute.FAC) &amp; Allegiances</summary>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                          <div class="field-row" style="margin-bottom:0;">
+                            <label for="procPlayerAllegiance">Player Allegiance Preset</label>
+                            <select id="procPlayerAllegiance" class="forge-input">
+                              <option value="allied" selected>Allied Hero (Good=100, Guild=50, Evil=0)</option>
+                              <option value="freelancer">Neutral Freelancer (All=50)</option>
+                              <option value="outlaw">Outlaw (Guild=100, Watch=30)</option>
+                              <option value="peaceful">Peaceful Explorer (No Aggro)</option>
+                            </select>
+                          </div>
+                          <div style="display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end;">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="procFacGoodName" style="display:flex; justify-content:space-between;"><span>Allied / Watch (5)</span><span id="provBadgeGood" class="pf-prov-badge" data-prov="default">Default</span></label>
+                              <input type="text" id="procFacGoodName" class="forge-input" value="Neverwinter Guard" />
+                            </div>
+                            <div class="pf-rep-seg" data-rep-target="procFacGoodRep" role="group" aria-label="Good faction reputation">
+                              <button type="button" data-rep="100" class="active">Friendly</button>
+                              <button type="button" data-rep="50">Neutral</button>
+                              <button type="button" data-rep="0">Hostile</button>
+                            </div>
+                            <select id="procFacGoodRep" class="hidden"><option value="100" selected>Friendly</option><option value="50">Neutral</option><option value="0">Hostile</option></select>
+                          </div>
+                          <div style="display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end;">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="procFacGuildName" style="display:flex; justify-content:space-between;"><span>Order / Guild (6)</span><span id="provBadgeGuild" class="pf-prov-badge" data-prov="default">Default</span></label>
+                              <input type="text" id="procFacGuildName" class="forge-input" value="Free Guild" />
+                            </div>
+                            <div class="pf-rep-seg" data-rep-target="procFacGuildRep" role="group" aria-label="Guild faction reputation">
+                              <button type="button" data-rep="100">Friendly</button>
+                              <button type="button" data-rep="50" class="active">Neutral</button>
+                              <button type="button" data-rep="0">Hostile</button>
+                            </div>
+                            <select id="procFacGuildRep" class="hidden"><option value="100">Friendly</option><option value="50" selected>Neutral</option><option value="0">Hostile</option></select>
+                          </div>
+                          <div style="display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end;">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="procFacEvilName" style="display:flex; justify-content:space-between;"><span>Antagonist (7)</span><span id="provBadgeEvil" class="pf-prov-badge" data-prov="default">Default</span></label>
+                              <input type="text" id="procFacEvilName" class="forge-input" value="Cult of the Dragon" />
+                            </div>
+                            <div class="pf-rep-seg" data-rep-target="procFacEvilRep" role="group" aria-label="Antagonist faction reputation">
+                              <button type="button" data-rep="100">Friendly</button>
+                              <button type="button" data-rep="50">Neutral</button>
+                              <button type="button" data-rep="0" class="active">Hostile</button>
+                            </div>
+                            <select id="procFacEvilRep" class="hidden"><option value="100">Friendly</option><option value="50">Neutral</option><option value="0" selected>Hostile</option></select>
+                          </div>
+                          <span style="font-size:12px; color:var(--pf-text-muted);">Harmless NPCs are always locked to Commoner (Neutral 50).</span>
+                        </div>
+                      </details>
+
+                      <!-- Collapsed: Villain, Traps & Seed -->
+                      <details class="pf-disclosure">
+                        <summary>Villain, Traps &amp; Seed</summary>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                          <div class="mini-grid">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="wizVillainName" style="display:flex; justify-content:space-between;"><span>Main Villain (Boss)</span><span id="provBadgeVillain" class="pf-prov-badge" data-prov="default">Default</span></label>
+                              <input type="text" id="wizVillainName" class="forge-input" placeholder="Auto-generated if blank" />
+                            </div>
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="procFaction">Enemy Troops Label</label>
+                              <input type="text" id="procFaction" class="forge-input" value="" placeholder="Auto-filled from Antagonist" />
+                            </div>
+                          </div>
+                          <div style="display:flex; gap:8px; align-items:flex-end;">
+                            <div class="field-row" style="flex:1; margin-bottom:0;">
+                              <label for="procSeed">Random Seed</label>
+                              <input type="text" id="procSeed" class="forge-input pf-num" placeholder="Auto fresh every run" />
+                            </div>
+                            <button type="button" id="procRerollSeedBtn" class="pf-tool-btn" style="padding:8px 12px;" title="Roll a fresh random seed">Re-Roll Seed</button>
+                          </div>
+                          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizIncludeTraps" checked /> Include Dungeon Traps</label>
+                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizAreaTriggers" checked /> Area-Trigger NPC Dialogues</label>
+                          </div>
+                        </div>
+                      </details>
+
+                      <!-- Collapsed: Advanced World & Density -->
+                      <details class="pf-disclosure">
+                        <summary>Advanced (World Type, Architecture &amp; Combat Density)</summary>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                          <div class="mini-grid">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="wizWorldKind">World Environment Type</label>
+                              <select id="wizWorldKind" class="forge-input">
+                                <option value="dungeon" selected>Dungeon (3-Act Mega-Dungeon)</option>
+                                <option value="city">City &amp; Settlement</option>
+                                <option value="outdoor">Outdoor Wilderness</option>
+                              </select>
+                            </div>
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="wizMapMode">Map Architecture</label>
+                              <select id="wizMapMode" class="forge-input">
+                                <option value="contiguous" selected>One Contiguous Map (Seamless)</option>
+                                <option value="instanced">Multi-Area Instanced</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="mini-grid">
+                            <div class="field-row" style="margin-bottom:0;">
+                              <label for="wizCombatDensity">Combat Density</label>
+                              <select id="wizCombatDensity" class="forge-input">
+                                <option value="standard">Standard (2–3/rm)</option>
+                                <option value="rich" selected>Rich Action (4–6/rm)</option>
+                                <option value="horde">Epic Horde (6–8/rm)</option>
+                              </select>
+                            </div>
+                            <div class="field-row" style="margin-bottom:0; justify-content:flex-end;">
+                              <label class="checkbox-inline" style="font-size:12px; margin-top:22px;"><input type="checkbox" id="wizSupplyChest" checked /> Stock Entrance Supply Chest</label>
+                            </div>
+                          </div>
+                        </div>
+                      </details>
+
                       <div id="lcarsParsedNpcsBox" class="hidden"></div>
-                      <!-- Hidden compatibility inputs for advanced/city modes -->
+                      <!-- Hidden compatibility inputs -->
                       <div class="hidden">
                         <button type="button" class="pill-btn active" data-proc-mode="dungeon">Dungeon</button>
                         <button type="button" class="pill-btn" data-proc-mode="city">City</button>
@@ -1377,19 +1482,32 @@
                         <button id="procGenerateBtn" type="button">Gen</button>
                       </div>
                     </div>
+
+                    <!-- Right: Live Preview Card (Phase 4.4) -->
+                    <aside class="lcars-subcard" style="display:flex; flex-direction:column; gap:10px;">
+                      <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h4 style="margin:0;">Live Map Preview</h4>
+                        <span id="pfStage2SeedTag" class="pf-num" style="font-size:12px; color:var(--pf-gold-300);">Seed: Auto</span>
+                      </div>
+                      <canvas id="pfStage2PreviewCanvas" width="330" height="200" style="width:100%; height:190px; border-radius:8px; border:1px solid oklch(75% 0.13 78 / 0.25); background:#0b0a10; display:block;"></canvas>
+                      <div id="pfStage2Stats" class="pf-num" style="font-size:12px; color:var(--pf-text-secondary); line-height:1.5;">
+                        8 chambers · 20 foes target · CR 6–12
+                      </div>
+                      <button type="button" id="wizGenerateBtnBottom" class="lcars-cta-btn" style="width:100%;">Forge This Map (Ctrl+Enter) →</button>
+                    </aside>
                   </div>
 
                   <!-- EDITABLE DRAMATIS PERSONAE & DIALOGUE ROSTER -->
-                  <div class="lcars-subcard" style="margin-top:14px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div class="lcars-subcard" style="margin-top:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                       <div>
-                        <h4 style="margin:0;">🎭 Dramatis Personae — Dungeon Cast &amp; Dialogues</h4>
-                        <span style="font-size:12px; color:var(--text-dim);">Control every NPC in the dungeon: who they are, which room they appear in, whether they trigger on entry, and their exact dialogue.</span>
+                        <h4 style="margin:0;">Dramatis Personae — Cast &amp; Dialogues</h4>
+                        <span style="font-size:12px; color:var(--pf-text-secondary);">Assign NPCs to rooms, set entry triggers, and craft their dialogue trees.</span>
                       </div>
-                      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button type="button" id="addCastMemberBtn" class="pill-btn">+ Add NPC</button>
-                        <button type="button" id="genAllCastDlgBtn" class="btn-gold" style="padding:7px 14px; font-size:12.5px;">✦ Generate Dialogues for All Cast</button>
-                        <button type="button" id="commitCastToMapBtn" class="pill-btn" style="border-color:var(--emerald); color:#86efac;" title="Push updated NPCs & Dialogues directly into your existing Stage 03 map without regenerating the layout">✓ Commit Cast &amp; Dialogues to Map</button>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="addCastMemberBtn" class="pf-tool-btn">+ Add NPC</button>
+                        <button type="button" id="genAllCastDlgBtn" class="btn-gold" style="padding:6px 12px; font-size:12px;">✦ Generate Dialogues</button>
+                        <button type="button" id="commitCastToMapBtn" class="pf-tool-btn" style="border-color:var(--pf-safe); color:#bbf7d0;" title="Push updated NPCs & Dialogues into existing map">✓ Commit to Map</button>
                       </div>
                     </div>
                     <div id="castRosterList" class="cast-roster-list">
@@ -1397,219 +1515,350 @@
                     </div>
                   </div>
 
-                  <!-- World Stitcher moved to dedicated World & Campaign Atlas module (v3.4.0) -->
-
-                  <div class="lcars-action-bar" style="margin-top:16px;">
-                    <button type="button" class="btn-secondary" data-lcars-goto="1">← Back to 01 Story</button>
-                    <button type="button" id="wizGenerateBtnBottom" class="lcars-cta-btn">🎲 GENERATE 2D MAP (STEP 03) →</button>
+                  <div class="lcars-action-bar" style="margin-top:14px;">
+                    <button type="button" class="btn-secondary" data-lcars-goto="1">← Back to Story</button>
+                    <button type="button" class="lcars-cta-btn" onclick="document.getElementById('wizGenerateBtn')?.click()">Forge This Map →</button>
                   </div>
                 </article>
               </section>
 
-              <!-- ==================== STAGE 03: 2D DUNGEON MAP & CHAMBER EDITOR ==================== -->
-              <section id="lcarsStage3" class="lcars-stage" aria-label="Stage 3: 2D Dungeon Map & Room Editor">
-                <article class="lcars-panel accent-amethyst">
-                  <div class="lcars-panel-head">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                      <h3>03 • 2D DUNGEON MAP &amp; CHAMBER INSPECTOR</h3>
-                      <div class="quick-pills" style="margin:0;">
-                        <button type="button" class="pill-btn active" id="procViewGridBtn" data-proc-view="grid">⊞ 2D Dungeon Grid</button>
-                        <button type="button" class="pill-btn" id="procViewGraphBtn" data-proc-view="graph">◎ Story Graph</button>
+              <!-- ==================== STAGE 03: MAP-FIRST 2D STUDIO (Phase 2 & 3) ==================== -->
+              <section id="lcarsStage3" class="lcars-stage" aria-label="Stage 3: 2D Dungeon Map & Chamber Inspector">
+                <article class="lcars-panel">
+                  <!-- Single-Row Segmented SVG Toolbar (Phase 2.4) -->
+                  <div class="pf-map-toolbar" role="toolbar" aria-label="Map tools">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <!-- Undo / Redo -->
+                      <div class="pf-seg-group" role="group" aria-label="History">
+                        <button type="button" id="procUndoBtn" class="pf-tool-btn" disabled title="Undo (Ctrl+Z)">
+                          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                          <span>Undo</span>
+                        </button>
+                        <button type="button" id="procRedoBtn" class="pf-tool-btn" disabled title="Redo (Ctrl+Shift+Z)">
+                          <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+                        </button>
                       </div>
-                      <div class="quick-pills" style="margin:0;">
-                        <button type="button" id="procZoomInBtn" class="pill-btn" title="Zoom In">🔍+</button>
-                        <button type="button" id="procZoomOutBtn" class="pill-btn" title="Zoom Out">🔍−</button>
-                        <button type="button" id="procZoomResetBtn" class="pill-btn" title="Reset Zoom">100%</button>
-                        <button type="button" id="procRerollMapBtn" class="pill-btn" style="border-color:var(--gold);" title="Generate a brand-new randomized layout with a fresh seed">🎲 Re-Roll Map</button>
+
+                      <!-- Grid vs Graph View -->
+                      <div class="pf-seg-group" role="group" aria-label="Map View">
+                        <button type="button" class="pf-tool-btn active" id="procViewGridBtn" data-proc-view="grid" aria-pressed="true" title="2D Dungeon Map">
+                          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                          <span>Map</span>
+                        </button>
+                        <button type="button" class="pf-tool-btn" id="procViewGraphBtn" data-proc-view="graph" aria-pressed="false" title="Story Graph">
+                          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></svg>
+                          <span>Graph</span>
+                        </button>
                       </div>
-                      <select id="procGridSizeSel" class="forge-input" style="width:128px; padding:4px 8px; font-size:12px;" aria-label="Spatial grid size">
-                        <option value="8">8×8 (80m)</option>
-                        <option value="12" selected>12×12 (120m)</option>
-                        <option value="16">16×16 (160m)</option>
-                        <option value="24">24×24 (240m)</option>
-                        <option value="32">32×32 (320m)</option>
-                      </select>
+
+                      <!-- Primary Place & Paint Tools (Grid Mode) -->
+                      <div id="procGridToolbar" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <div class="pf-seg-group" role="group" aria-label="Place tools">
+                          <button type="button" class="pf-tool-btn active" data-grid-tool="select" aria-pressed="true" title="Select / Inspect Chamber">
+                            <svg viewBox="0 0 24 24"><path d="M4 4l7 16 2.5-6.5L20 11z"/></svg>
+                            <span>Select</span>
+                          </button>
+                          <button type="button" class="pf-tool-btn" data-grid-tool="stamp_building" aria-pressed="false" title="Add Chamber">
+                            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg>
+                            <span>Chamber</span>
+                          </button>
+                          <button type="button" class="pf-tool-btn" data-grid-tool="paint_plaza" aria-pressed="false" title="Paint Stone Corridor">
+                            <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>
+                            <span>Corridor</span>
+                          </button>
+                          <button type="button" class="pf-tool-btn" data-grid-tool="stamp_prop" aria-pressed="false" title="Stamp Prop">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                            <span>Prop</span>
+                          </button>
+                          <button type="button" class="pf-tool-btn" data-grid-tool="erase" aria-pressed="false" title="Erase Tile or Chamber">
+                            <svg viewBox="0 0 24 24"><path d="M20 20H7L3 16l9-9 8 8-4 5z"/><path d="M6 13l5 5"/></svg>
+                            <span>Erase</span>
+                          </button>
+                        </div>
+                        <button type="button" id="procAutoGridBtn" class="pf-tool-btn" title="Auto-arrange layout">
+                          <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+                          <span>Auto-Layout</span>
+                        </button>
+                      </div>
+
+                      <!-- Graph Mode Tools (hidden when in Grid Mode) -->
+                      <div id="procGraphToolbar" class="pf-seg-group hidden" role="group" aria-label="Graph tools">
+                        <button type="button" class="pf-tool-btn active" data-map-tool="select">Select / Drag</button>
+                        <button type="button" class="pf-tool-btn" data-map-tool="add_room">+ Chamber</button>
+                        <button type="button" class="pf-tool-btn" data-map-tool="connect_corridor">Corridor</button>
+                        <button type="button" class="pf-tool-btn" data-map-tool="connect_secret">Secret Door</button>
+                        <button type="button" class="pf-tool-btn" data-map-tool="delete_room">Delete</button>
+                        <button type="button" id="procAutoTidyBtn" class="pf-tool-btn">Auto-Tidy</button>
+                        <button type="button" id="procMapHelpBtn" class="pf-tool-btn">Guide</button>
+                      </div>
                     </div>
-                    <span class="tag-safe" id="procAiNote">Ready</span>
+
+                    <!-- Right Toolbar: Zoom + Primary Re-Roll + More Overflow Menu -->
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <div class="pf-seg-group" role="group" aria-label="Zoom">
+                        <button type="button" id="procZoomOutBtn" class="pf-tool-btn" title="Zoom Out">−</button>
+                        <button type="button" id="procZoomResetBtn" class="pf-tool-btn pf-num" title="Reset Zoom">100%</button>
+                        <button type="button" id="procZoomInBtn" class="pf-tool-btn" title="Zoom In">+</button>
+                      </div>
+                      <button type="button" id="procRerollMapBtn" class="pf-tool-btn pf-primary-gold" title="Forge a fresh randomized layout (saves current map in Seed Codex)">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/></svg>
+                        <span>Re-Roll Map</span>
+                      </button>
+
+                      <!-- More Overflow Menu (Clear, Grid Size, Paint options, Import Image — Phase 0.2 & 2.4) -->
+                      <div class="pf-menu-wrap">
+                        <button type="button" id="procMoreMenuBtn" class="pf-tool-btn" aria-haspopup="menu" aria-expanded="false" title="More map options">More ▾</button>
+                        <div id="procMoreMenu" class="pf-dropdown-menu hidden" role="menu" style="min-width:240px;">
+                          <div style="padding:4px 8px; font-size:12px; color:var(--pf-text-muted);">Chamber &amp; Prop Stamp</div>
+                          <div style="padding:2px 8px 6px; display:flex; flex-direction:column; gap:6px;">
+                            <select id="procStampBldgSel" class="forge-input" style="padding:4px 8px; font-size:12px;" aria-label="Chamber archetype">
+                              <option value="gate">Stone Crypt</option>
+                              <option value="armory">Armory / Barracks</option>
+                              <option value="library">Arcane Library</option>
+                              <option value="shrine">Temple / Shrine</option>
+                              <option value="treasure_vault">Treasure Vault</option>
+                              <option value="throne_room">Boss / Throne Hall</option>
+                              <option value="tavern">Tavern</option>
+                              <option value="rest_sanctuary">Rest Sanctuary</option>
+                            </select>
+                            <div style="display:flex; gap:6px;">
+                              <button type="button" id="procRotateFacingBtn" class="pf-tool-btn" style="flex:1; justify-content:center;" title="Rotate doorway facing (R)">Facing: <strong id="procFacingLbl">S</strong> <span class="pf-kbd">R</span></button>
+                              <select id="procStampPropSel" class="forge-input" style="flex:1; padding:4px 6px; font-size:12px;" aria-label="Prop stamp">
+                                <option value="chest">Loot Chest</option>
+                                <option value="brazier">Brazier</option>
+                                <option value="fountain">Fountain</option>
+                                <option value="statue">Statue</option>
+                                <option value="stall">Stall</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="pf-dropdown-divider"></div>
+                          <div style="padding:4px 8px; font-size:12px; color:var(--pf-text-muted);">Terrain Brushes</div>
+                          <div style="display:flex; gap:4px; padding:2px 8px 6px; flex-wrap:wrap;">
+                            <button type="button" class="pf-tool-btn" data-grid-tool="paint_road">Path</button>
+                            <button type="button" class="pf-tool-btn" data-grid-tool="paint_water">Water</button>
+                            <button type="button" class="pf-tool-btn" data-grid-tool="paint_trees">Foliage</button>
+                          </div>
+                          <div style="padding:2px 8px 6px;">
+                            <label for="procGridSizeSel" style="font-size:12px; color:var(--pf-text-muted); display:block; margin-bottom:3px;">Grid Size</label>
+                            <select id="procGridSizeSel" class="forge-input" style="padding:4px 8px; font-size:12px;" aria-label="Spatial grid size">
+                              <option value="8">8×8 (80m)</option>
+                              <option value="12" selected>12×12 (120m)</option>
+                              <option value="16">16×16 (160m)</option>
+                              <option value="24">24×24 (240m)</option>
+                              <option value="32">32×32 (320m)</option>
+                            </select>
+                          </div>
+                          <div class="pf-dropdown-divider"></div>
+                          <label class="pf-dropdown-item" style="cursor:pointer;"><span>Import Reference Image...</span><input type="file" id="procImportImgInput" accept="image/png,image/jpeg,image/webp,image/bmp" style="display:none;" /></label>
+                          <button type="button" id="procClearGridBtn" class="pf-dropdown-item danger" role="menuitem"><span>Clear Map (Undoable)</span><span class="pf-kbd">Ctrl+Z</span></button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <!-- Rationalized 3-Group Palette -->
-                  <div id="procGridToolbar" class="palette-groups">
-                    <div class="palette-group">
-                      <span class="palette-group-lbl">1. Paint Floors</span>
-                      <div class="palette-group-row">
-                        <button type="button" class="pill-btn" data-grid-tool="paint_plaza">⬜ Stone Corridor</button>
-                        <button type="button" class="pill-btn" data-grid-tool="paint_road">🛣 Path</button>
-                        <button type="button" class="pill-btn" data-grid-tool="paint_water">💧 Water</button>
-                        <button type="button" class="pill-btn" data-grid-tool="paint_trees">🌲 Foliage</button>
-                        <button type="button" class="pill-btn" data-grid-tool="erase">🧹 Erase</button>
-                      </div>
-                    </div>
-                    <div class="palette-group">
-                      <span class="palette-group-lbl">2. Select, Stamp &amp; Props</span>
-                      <div class="palette-group-row">
-                        <button type="button" class="pill-btn active" data-grid-tool="select" title="Click any room to inspect & edit its contents without painting over it">👆 Select / Inspect</button>
-                        <button type="button" class="pill-btn" data-grid-tool="stamp_building">🏛 Add Chamber</button>
-                        <select id="procStampBldgSel" class="forge-input" style="width:148px; padding:4px 8px; font-size:12px;" aria-label="Chamber archetype">
-                          <option value="gate">Stone Crypt</option>
-                          <option value="armory">Armory / Barracks</option>
-                          <option value="library">Arcane Library</option>
-                          <option value="shrine">Temple / Shrine</option>
-                          <option value="treasure_vault">Treasure Vault</option>
-                          <option value="throne_room">Boss / Throne Hall</option>
-                          <option value="tavern">Tavern</option>
-                          <option value="rest_sanctuary">Rest Sanctuary</option>
-                        </select>
-                        <button type="button" id="procRotateFacingBtn" class="pill-btn" title="Rotate doorway facing (Hotkey: R)">↻ Facing: <strong id="procFacingLbl">S</strong></button>
-                        <button type="button" class="pill-btn" data-grid-tool="stamp_prop">📦 Prop</button>
-                        <select id="procStampPropSel" class="forge-input" style="width:110px; padding:4px 8px; font-size:12px;" aria-label="Prop stamp">
-                          <option value="chest">Loot Chest</option>
-                          <option value="brazier">Brazier</option>
-                          <option value="fountain">Fountain</option>
-                          <option value="statue">Statue</option>
-                          <option value="stall">Stall</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="palette-group">
-                      <span class="palette-group-lbl">3. Layout</span>
-                      <div class="palette-group-row">
-                        <button type="button" id="procAutoGridBtn" class="pill-btn">✦ Auto-Layout</button>
-                        <button type="button" id="procClearGridBtn" class="pill-btn" style="border-color:var(--crimson-bright); color:#ffb3b8;">✕ Clear</button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div id="procGraphToolbar" class="quick-pills hidden" style="margin: 0 0 10px 0; align-items:center;">
-                    <button type="button" class="pill-btn active" data-map-tool="select">✋ Select / Drag</button>
-                    <button type="button" class="pill-btn" data-map-tool="add_room">+ Add Chamber</button>
-                    <button type="button" class="pill-btn" data-map-tool="connect_corridor">🔗 Corridor</button>
-                    <button type="button" class="pill-btn" data-map-tool="connect_secret">✦ Secret Door</button>
-                    <button type="button" class="pill-btn" data-map-tool="delete_room">✕ Delete</button>
-                    <button type="button" id="procAutoTidyBtn" class="pill-btn">⊞ Auto-Tidy</button>
-                    <label class="pill-btn" style="cursor:pointer; border-color:var(--gold);">🖼 Import Image<input type="file" id="procImportImgInput" accept="image/png,image/jpeg,image/webp,image/bmp" style="display:none;" /></label>
-                    <button type="button" id="procMapHelpBtn" class="pill-btn">? Map Guide ↗</button>
-                  </div>
-
-                  <div class="lcars-2col">
+                  <!-- Map-First 2-Column Workspace (1fr Map Hero + 440px Tabbed Inspector) -->
+                  <div class="pf-stage3-grid">
                     <div>
-                      <div class="preview3d-stage" style="height: 410px;">
-                        <canvas id="procMapCanvas" style="width:100%; height:100%; display:block; cursor:crosshair;"></canvas>
-                        <div class="preview3d-hint" id="procMapHint">Click any chamber to inspect or stamp • Press R to rotate doorway facing</div>
+                      <div class="pf-map-stage">
+                        <!-- Floating Status Chip -->
+                        <div class="pf-map-chip-bar">
+                          <span class="pf-map-chip" id="procAiNote">Ready</span>
+                          <span class="pf-map-chip" id="procSpatialQcBadge" style="color:var(--pf-safe); border-color:oklch(74% 0.14 150 / 0.4);">✓ 0 Collisions</span>
+                        </div>
+
+                        <canvas
+                          id="procMapCanvas"
+                          tabindex="0"
+                          role="application"
+                          aria-label="Interactive 2D Dungeon Map. Use Arrow keys to cycle chambers, Enter to open Room Editor, Delete to remove selected chamber."
+                          style="cursor:crosshair;"
+                        ></canvas>
+
+                        <!-- Screen Reader Live Region (Phase 7.1) -->
+                        <div id="procMapLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+                        <!-- Inline Map Toast Dock (Phase 0.2 + 5.4) -->
+                        <div id="procMapToastDock" class="pf-map-toast-dock" aria-live="polite"></div>
+
+                        <!-- Forging Progress Overlay (Phase 5.1) -->
+                        <div id="procForgingOverlay" class="pf-forging-overlay hidden" role="dialog" aria-label="Forging Dungeon">
+                          <div class="pf-forging-card">
+                            <div class="pf-forging-head">
+                              <svg class="pf-ring-svg" viewBox="0 0 48 48">
+                                <circle class="pf-ring-track" cx="24" cy="24" r="20"/>
+                                <circle id="pfForgeRingFill" class="pf-ring-fill" cx="24" cy="24" r="20"/>
+                              </svg>
+                              <div style="flex:1;">
+                                <div id="pfForgeTitle" style="font-weight:700; color:var(--pf-gold-300); font-size:14px;">Forging Dungeon...</div>
+                                <div id="pfForgeElapsed" class="pf-num" style="font-size:12px; color:var(--pf-text-secondary);">0.0s · Press Esc to cancel</div>
+                              </div>
+                            </div>
+                            <ol id="pfForgeSteps" class="pf-forging-steps">
+                              <li data-fstep="1"><span>1. Read story &amp; factions</span><span class="pf-num"></span></li>
+                              <li data-fstep="2"><span>2. Place chambers</span><span class="pf-num"></span></li>
+                              <li data-fstep="3"><span>3. Carve corridors &amp; secret doors</span><span class="pf-num"></span></li>
+                              <li data-fstep="4"><span>4. Populate encounters</span><span class="pf-num"></span></li>
+                              <li data-fstep="5"><span>5. Seal relics &amp; traps</span><span class="pf-num"></span></li>
+                            </ol>
+                            <div style="display:flex; justify-content:flex-end;">
+                              <button type="button" id="pfForgeCancelBtn" class="pf-tool-btn">Cancel (Esc)</button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="preview3d-hint" id="procMapHint" style="font-size:12px;">Click a chamber to inspect • Arrow keys cycle • Enter opens Room Editor • R rotates facing</div>
                       </div>
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12px; color:var(--text-dim); flex-wrap:wrap; gap:8px;">
-                        <span id="procGridCoordsLbl">Quadrant: — • NWN2 World: —</span>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                          <span id="procSpatialQcBadge" class="tag-safe">✓ Spatial QC: 0 Collisions</span>
-                          <button type="button" id="procAutoFixQcBtn" class="pill-btn hidden" style="border-color:var(--gold); color:var(--gold-bright);" title="Automatically rotate blocked doorways or nudge stacked rooms to clear all collisions">✨ Auto-Fix Collisions</button>
+
+                      <!-- Seed Codex Filmstrip (Phase 0.3) -->
+                      <div id="procSeedCodexBox" class="pf-seed-codex">
+                        <div class="pf-seed-codex-head">
+                          <span><strong style="color:var(--pf-gold-300);">Seed Codex</strong> — click any forged seed to restore (pin to keep)</span>
+                          <span id="procGridCoordsLbl" class="pf-num">Quadrant: — • NWN2 World: —</span>
+                        </div>
+                        <div id="procSeedCodexStrip" class="pf-seed-strip">
+                          <span style="font-size:12px; color:var(--pf-text-muted); padding:6px 2px;">Forge or re-roll a map to populate recent seeds.</span>
                         </div>
                       </div>
-                      <div id="procQcErrorList" class="insp-props hidden" style="margin-top:6px;"></div>
-                      <div id="procRealitySummary" class="insp-desc" style="margin-top:10px; max-height:155px; font-size:12px; line-height:1.55;">
-                        Generate your dungeon in Stage 02 (or load a saved module in Stage 04) to inspect its exact NWN2 areas, real indoor shells, and escalation tiers.
+
+                      <!-- Collision Auto-Fix & Keyboard-Focusable Blueprint Summary (Phase 7.2) -->
+                      <div style="display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
+                        <button type="button" id="procAutoFixQcBtn" class="pf-tool-btn hidden" style="border-color:var(--pf-gold-400); color:var(--pf-gold-300);">Auto-Fix Collisions</button>
+                        <div id="procQcErrorList" class="insp-props hidden"></div>
                       </div>
+                      <details class="pf-disclosure" style="margin-top:8px;">
+                        <summary>Blueprint Summary &amp; Area Breakdown</summary>
+                        <div id="procRealitySummary" class="insp-desc" tabindex="0" role="region" aria-label="Dungeon blueprint summary" style="margin-top:4px; max-height:170px; font-size:12px; line-height:1.55;">
+                          Generate your dungeon in Stage 02 (or load a saved module in Stage 04) to inspect its exact NWN2 areas, real indoor shells, and escalation tiers.
+                        </div>
+                      </details>
                     </div>
 
-                    <!-- Selected Chamber Inspector (Room-by-Room Stepper + Live Single-Room View) -->
-                    <div id="procRoomInspector" class="lcars-subcard" style="max-height:660px; overflow-y:auto;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                        <div style="display:flex; align-items:center; gap:5px; flex:1; min-width:210px;">
-                          <button type="button" id="procPrevRoomBtn" class="pill-btn" title="Previous Room">◂</button>
-                          <select id="procRoomJumpSel" class="forge-input" aria-label="Jump to any room" style="flex:1; padding:5px 8px; font-size:12.5px; font-weight:700;"></select>
-                          <button type="button" id="procNextRoomBtn" class="pill-btn" title="Next Room">▸</button>
+                    <!-- Selected Chamber Inspector (440px Tabbed Panel — Phase 2.5) -->
+                    <div id="procRoomInspector" class="lcars-subcard" style="max-height:700px; overflow-y:auto;">
+                      <div class="pf-insp-header-card">
+                        <div class="pf-insp-title-row">
+                          <div style="min-width:0;">
+                            <div id="pfInspRoomTitle" class="pf-insp-room-name">Chamber</div>
+                            <div id="pfInspRoomTier" class="pf-insp-room-tier">Tier 1 · Depth 1</div>
+                          </div>
+                          <div style="display:flex; gap:4px; flex-shrink:0;">
+                            <button type="button" id="openRoomContainerBtn" class="pf-tool-btn pf-primary-gold" title="Open Room Container Editor (Enter)">Room Editor</button>
+                            <button type="button" id="procRandomizeRoomBtn" class="pf-tool-btn" title="Randomize this chamber">🎲</button>
+                            <button type="button" id="procLockRoomBtn" class="pf-tool-btn">🔓 Lock</button>
+                          </div>
                         </div>
-                        <div style="display:flex; gap:5px;">
-                          <button type="button" id="openRoomContainerBtn" class="btn-gold" style="padding:5px 10px; font-size:12px;" title="Open dedicated Room Container Editor to drag-place NPCs & edit all objects, loot, and foes in this room">🔍 Room Editor</button>
-                          <button type="button" id="procRandomizeRoomBtn" class="pill-btn" style="border-color:var(--gold);" title="Randomize this single room's encounters, loot & traps">🎲</button>
-                          <button type="button" id="procLockRoomBtn" class="pill-btn">🔓 Lock</button>
+
+                        <!-- Non-truncated Full-Width Chamber Selector -->
+                        <div style="display:flex; align-items:center; gap:4px;">
+                          <button type="button" id="procPrevRoomBtn" class="pf-tool-btn" title="Previous Chamber (←)">◂</button>
+                          <select id="procRoomJumpSel" class="forge-input" aria-label="Jump to any chamber" style="flex:1; padding:5px 8px; font-size:12.5px; font-weight:600;"></select>
+                          <button type="button" id="procNextRoomBtn" class="pf-tool-btn" title="Next Chamber (→)">▸</button>
                         </div>
                       </div>
 
-                      <!-- Live Single-Room Interior Dispersion Preview -->
-                      <div style="position:relative; border-radius:10px; border:1px solid rgba(217,174,95,0.28); background:#100d16; overflow:hidden; margin-bottom:10px;">
-                        <canvas id="procRoomMiniCanvas" width="380" height="150" style="width:100%; height:150px; display:block;"></canvas>
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 10px; background:rgba(15,13,22,0.92); border-top:1px solid rgba(217,174,95,0.18); font-size:11px; color:var(--text-dim); gap:8px;">
-                          <span>Room Dispersion:</span>
-                          <select id="procEditDispersion" class="forge-input" aria-label="In-room actor dispersion pattern" style="padding:3px 7px; font-size:11.5px; width:auto;">
-                            <option value="spread" selected>Spread Across Chamber</option>
-                            <option value="back_wall">Hold Deep Back Wall</option>
-                            <option value="flanks">Ambush Left &amp; Right Flanks</option>
-                            <option value="patrol">Center Patrol Ring</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div class="mini-grid">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procEditName">Chamber Name</label><input type="text" id="procEditName" class="forge-input" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procEditArch">Interior Shell</label><select id="procEditArch" class="forge-input"></select></div>
-                      </div>
-                      <div class="mini-grid three-col">
-                        <div class="field-row" style="margin-bottom:0;"><label for="procEditLevel">Depth</label><input type="number" id="procEditLevel" min="1" max="5" value="1" class="forge-input" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procEditLight">Light</label><input type="color" id="procEditLight" value="#ffd8a8" class="forge-input" style="height:36px; padding:2px;" /></div>
-                        <div class="field-row" style="margin-bottom:0;"><label for="procEditFlicker">Flicker</label><label class="checkbox-inline" style="margin-top:6px;"><input type="checkbox" id="procEditFlicker" checked /> Torch</label></div>
-                      </div>
-                      <div class="field-row" style="margin-bottom:0;"><label for="procEditDesc">Description</label><textarea id="procEditDesc" rows="2" class="forge-input"></textarea></div>
-
-                      <div class="divider"></div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label>Encounters &amp; Dungeon Faction Roster</label>
-                        <div style="display:flex; gap:5px; margin-bottom:5px;">
-                          <select id="procDungeonFoeRosterSel" class="forge-input" aria-label="Pick from generated dungeon faction critters" style="flex:1; font-size:12px;">
-                            <option value="">⚔ Pick Dungeon Faction Critter...</option>
-                          </select>
-                          <input type="number" id="procEncCount" min="1" max="10" value="3" class="forge-input" aria-label="Squad Count" title="How many foes to add (1-10)" style="width:62px;" />
-                          <button type="button" id="procAddEncBtn" class="btn-gold" style="padding:5px 10px; font-size:12px;">+ Add</button>
-                        </div>
-                        <div class="mini-grid three-col">
-                          <input type="text" id="procEncName" class="forge-input" aria-label="Encounter creature name" placeholder="Or custom monster name" />
-                          <select id="procEncFaction" class="forge-input" aria-label="Encounter faction"></select>
-                          <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" aria-label="Encounter CR" title="Challenge Rating" />
-                        </div>
-                        <div class="mini-grid" style="margin-top:5px;">
-                          <select id="procEncBehavior" class="forge-input" aria-label="Encounter behavior"></select>
-                          <select id="procEncSpawnRule" class="forge-input" aria-label="Encounter spawn rule"></select>
-                        </div>
-                        <div id="procRoomEncList" style="display:flex; flex-direction:column; gap:5px; margin-top:6px;"></div>
+                      <!-- Inspector Tabs: Chamber | Encounters (n) | Cast (n) | Loot (n) -->
+                      <div class="pf-insp-tabs" role="tablist" aria-label="Chamber inspector sections">
+                        <button type="button" class="pf-insp-tab active" role="tab" aria-selected="true" data-insp-tab="chamber">Chamber</button>
+                        <button type="button" class="pf-insp-tab" role="tab" aria-selected="false" data-insp-tab="encounters" id="pfTabEncounters">Foes (0)</button>
+                        <button type="button" class="pf-insp-tab" role="tab" aria-selected="false" data-insp-tab="cast" id="pfTabCast">Cast (0)</button>
+                        <button type="button" class="pf-insp-tab" role="tab" aria-selected="false" data-insp-tab="loot" id="pfTabLoot">Loot (0)</button>
                       </div>
 
-                      <div class="divider"></div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label style="align-items:center;"><span>Incremental Room Cast &amp; Vendors</span><button type="button" id="procGenDlgBtn" class="pill-btn">✦ Gen .dlg</button></label>
-                        <div class="quick-pills" style="margin:0 0 6px 0; flex-wrap:wrap;">
-                          <button type="button" class="pill-btn" data-add-cast="waitress">+ Waitress</button>
-                          <button type="button" class="pill-btn" data-add-cast="tavern_vendor">+ Vendor</button>
-                          <button type="button" class="pill-btn" data-add-cast="armory_vendor">+ Smith</button>
-                          <button type="button" class="pill-btn" data-add-cast="guard">+ Guard</button>
+                      <!-- TAB 1: CHAMBER DETAILS & DISPERSION -->
+                      <div class="pf-insp-pane" data-insp-pane="chamber">
+                        <div style="position:relative; border-radius:8px; border:1px solid oklch(75% 0.13 78 / 0.24); background:#100d16; overflow:hidden; margin-bottom:10px;">
+                          <canvas id="procRoomMiniCanvas" width="380" height="145" style="width:100%; height:145px; display:block;"></canvas>
+                          <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 10px; background:rgba(15,13,22,0.92); border-top:1px solid oklch(75% 0.13 78 / 0.16); font-size:12px; color:var(--pf-text-secondary); gap:8px;">
+                            <span>Dispersion:</span>
+                            <select id="procEditDispersion" class="forge-input" aria-label="In-room actor dispersion pattern" style="padding:3px 7px; font-size:12px; width:auto;">
+                              <option value="spread" selected>Spread Across Chamber</option>
+                              <option value="back_wall">Hold Deep Back Wall</option>
+                              <option value="flanks">Ambush Left &amp; Right Flanks</option>
+                              <option value="patrol">Center Patrol Ring</option>
+                            </select>
+                          </div>
                         </div>
-                        <div style="display:flex; gap:5px; margin-bottom:6px;">
-                          <input type="text" id="procPopulatePrompt" class="forge-input" aria-label="AI populate cast prompt" placeholder="AI prompt: add 2 cultists or a vendor..." style="flex:1;" />
-                          <button type="button" id="procMicCastBtn" class="pill-btn mic-btn" data-mic-target="procPopulatePrompt" title="Dictate cast prompt">🎙</button>
-                          <button type="button" id="procPopulateCastBtn" class="pill-btn" style="border-color:var(--gold);">✦ AI Add</button>
+                        <div class="mini-grid" style="margin-bottom:8px;">
+                          <div class="field-row" style="margin-bottom:0;"><label for="procEditName">Chamber Name</label><input type="text" id="procEditName" class="forge-input" /></div>
+                          <div class="field-row" style="margin-bottom:0;"><label for="procEditArch">Interior Shell</label><select id="procEditArch" class="forge-input"></select></div>
                         </div>
-                        <div id="procRoomCastList" class="insp-props" style="margin-bottom:5px;"></div>
-                        <div class="mini-grid" style="margin-bottom:5px;">
-                          <input type="text" id="procNpcName" class="forge-input" aria-label="Primary NPC Name" placeholder="Primary NPC Name" />
-                          <input type="text" id="procNpcPersonality" class="forge-input" aria-label="Primary NPC Personality" placeholder="Role / Personality" />
+                        <div class="mini-grid three-col" style="margin-bottom:8px;">
+                          <div class="field-row" style="margin-bottom:0;"><label for="procEditLevel">Depth</label><input type="number" id="procEditLevel" min="1" max="5" value="1" class="forge-input" /></div>
+                          <div class="field-row" style="margin-bottom:0;"><label for="procEditLight">Torchlight</label><input type="color" id="procEditLight" value="#ffd8a8" class="forge-input" style="height:36px; padding:2px;" /></div>
+                          <div class="field-row" style="margin-bottom:0;"><label for="procEditFlicker">Flicker</label><label class="checkbox-inline" style="margin-top:6px; font-size:12px;"><input type="checkbox" id="procEditFlicker" checked /> Torch</label></div>
                         </div>
-                        <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:110px; font-size:12px;">No NPC dialogue yet.</div>
+                        <div class="field-row" style="margin-bottom:8px;"><label for="procEditDesc">Description</label><textarea id="procEditDesc" rows="3" class="forge-input"></textarea></div>
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label>Connected Doors</label>
+                          <div id="procRoomDoorsList" class="insp-props" style="margin-top:4px;"></div>
+                        </div>
                       </div>
 
-                      <div class="divider"></div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label style="display:flex; justify-content:space-between; align-items:center;">
-                          <span>Enumerated Treasure &amp; Chest Loot</span>
-                          <button type="button" id="procAddLootBtn" class="pill-btn">+ Add Loot</button>
-                        </label>
-                        <div id="procRoomLootList" class="insp-props" style="margin-top:4px;"></div>
+                      <!-- TAB 2: ENCOUNTERS & FOES -->
+                      <div class="pf-insp-pane hidden" data-insp-pane="encounters">
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label>Encounters &amp; Dungeon Faction Roster</label>
+                          <div style="display:flex; gap:5px; margin-bottom:6px;">
+                            <select id="procDungeonFoeRosterSel" class="forge-input" aria-label="Pick from generated dungeon faction critters" style="flex:1; font-size:12px;">
+                              <option value="">Pick Dungeon Faction Critter...</option>
+                            </select>
+                            <input type="number" id="procEncCount" min="1" max="10" value="3" class="forge-input" aria-label="Squad Count" title="How many foes to add (1-10)" style="width:60px;" />
+                            <button type="button" id="procAddEncBtn" class="btn-gold" style="padding:5px 10px; font-size:12px;">+ Add</button>
+                          </div>
+                          <div class="mini-grid three-col">
+                            <input type="text" id="procEncName" class="forge-input" aria-label="Encounter creature name" placeholder="Or custom monster" />
+                            <select id="procEncFaction" class="forge-input" aria-label="Encounter faction"></select>
+                            <input type="number" id="procEncCr" min="1" max="25" value="5" class="forge-input" aria-label="Encounter CR" title="Challenge Rating" />
+                          </div>
+                          <div class="mini-grid" style="margin-top:5px;">
+                            <select id="procEncBehavior" class="forge-input" aria-label="Encounter behavior"></select>
+                            <select id="procEncSpawnRule" class="forge-input" aria-label="Encounter spawn rule"></select>
+                          </div>
+                          <div id="procRoomEncList" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+                        </div>
                       </div>
 
-                      <div class="divider"></div>
-                      <div class="field-row" style="margin-bottom:0;">
-                        <label style="display:flex; justify-content:space-between; align-items:center;">
-                          <span>Enumerated Traps &amp; Connected Doors</span>
-                          <button type="button" id="procAddTrapBtn" class="pill-btn">+ Add Trap</button>
-                        </label>
-                        <div id="procRoomTrapsList" class="insp-props" style="margin-top:4px;"></div>
-                        <div id="procRoomDoorsList" class="insp-props" style="margin-top:4px;"></div>
+                      <!-- TAB 3: CAST & DIALOGUES -->
+                      <div class="pf-insp-pane hidden" data-insp-pane="cast">
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label style="align-items:center;"><span>Room Cast &amp; Vendors</span><button type="button" id="procGenDlgBtn" class="pf-tool-btn">✦ Gen .dlg</button></label>
+                          <div class="quick-pills" style="margin:0 0 6px 0; flex-wrap:wrap;">
+                            <button type="button" class="pf-tool-btn" data-add-cast="waitress">+ Waitress</button>
+                            <button type="button" class="pf-tool-btn" data-add-cast="tavern_vendor">+ Vendor</button>
+                            <button type="button" class="pf-tool-btn" data-add-cast="armory_vendor">+ Smith</button>
+                            <button type="button" class="pf-tool-btn" data-add-cast="guard">+ Guard</button>
+                          </div>
+                          <div style="display:flex; gap:5px; margin-bottom:6px;">
+                            <input type="text" id="procPopulatePrompt" class="forge-input" aria-label="AI populate cast prompt" placeholder="AI prompt: add 2 cultists or a vendor..." style="flex:1;" />
+                            <button type="button" id="procMicCastBtn" class="pf-tool-btn mic-btn" data-mic-target="procPopulatePrompt" title="Dictate cast prompt">Mic</button>
+                            <button type="button" id="procPopulateCastBtn" class="pf-tool-btn" style="border-color:var(--pf-gold-400);">✦ AI Add</button>
+                          </div>
+                          <div id="procRoomCastList" class="insp-props" style="margin-bottom:6px;"></div>
+                          <div class="mini-grid" style="margin-bottom:6px;">
+                            <input type="text" id="procNpcName" class="forge-input" aria-label="Primary NPC Name" placeholder="Primary NPC Name" />
+                            <input type="text" id="procNpcPersonality" class="forge-input" aria-label="Primary NPC Personality" placeholder="Role / Personality" />
+                          </div>
+                          <div id="procDlgPreview" class="insp-desc" tabindex="0" role="region" aria-label="NPC Dialogue Preview" style="max-height:140px; font-size:12px;">No NPC dialogue yet.</div>
+                        </div>
+                      </div>
+
+                      <!-- TAB 4: LOOT & TRAPS (Rarity-Framed Relics) -->
+                      <div class="pf-insp-pane hidden" data-insp-pane="loot">
+                        <div class="field-row" style="margin-bottom:10px;">
+                          <label style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Treasure &amp; Relics</span>
+                            <button type="button" id="procAddLootBtn" class="pf-tool-btn">+ Add Loot</button>
+                          </label>
+                          <div id="procRoomLootList" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;"></div>
+                        </div>
+                        <div class="field-row" style="margin-bottom:0;">
+                          <label style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Traps &amp; Hazards</span>
+                            <button type="button" id="procAddTrapBtn" class="pf-tool-btn">+ Add Trap</button>
+                          </label>
+                          <div id="procRoomTrapsList" class="insp-props" style="margin-top:6px;"></div>
+                        </div>
                       </div>
 
                       <div class="hidden">
@@ -1622,18 +1871,17 @@
                     </div>
                   </div>
 
-                  <!-- World Stitcher moved to dedicated World & Campaign Atlas module (v3.4.0) -->
-
-                  <div class="lcars-action-bar" style="margin-top:16px;">
-                    <button type="button" class="btn-secondary" data-lcars-goto="2">← Back to 02 Parse &amp; Tune</button>
-                    <button type="button" class="lcars-cta-btn" data-lcars-goto="4">NEXT: 04 EXPORT TO NWN2:EE →</button>
+                  <!-- Clean Footer Action Bar (Phase 2.6) -->
+                  <div class="lcars-action-bar" style="margin-top:12px;">
+                    <button type="button" class="btn-secondary" data-lcars-goto="2">← Cast &amp; Scale</button>
+                    <button type="button" class="lcars-cta-btn" data-lcars-goto="4">Next: Export Module →</button>
                   </div>
                 </article>
               </section>
 
               <!-- ==================== STAGE 04: EXPORT & MY NWN2 MODULES ==================== -->
               <section id="lcarsStage4" class="lcars-stage" aria-label="Stage 4: Export & Manage Modules">
-                <article class="lcars-panel accent-teal">
+                <article class="lcars-panel">
                   <div class="lcars-panel-head">
                     <h3>04 • EXPORT PLAYABLE NWN2:EE MODULE &amp; MANAGE LIBRARY</h3>
                     <span class="tag-safe">100% Local Export</span>
