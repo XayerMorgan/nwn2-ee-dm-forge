@@ -445,8 +445,16 @@ def extract_exterior_world_shell(kind: str = "outdoor", seed_variant: int = 0) -
 
     w = int(are.root.get("Width", 16) or 16)
     h = int(are.root.get("Height", 16) or 16)
-    # Exterior areas are full open terrain (Width x Height walkable tiles, tileSize=10.0m)
+    # Obsidian NWN2 exterior areas have an 8-tile (80.0m) non-walkable scenic perimeter border!
+    # Playable terrain spans [80.0 .. 80.0 + w*10.0] in X and [80.0 .. 80.0 + h*10.0] in Y.
+    origin_x = 80.0
+    origin_y = 80.0
     floor_tiles = [[c, r] for r in range(h) for c in range(w)]
+    structures = [
+        [round(float(p.get("X", 0.0)), 1), round(float(p.get("Y", 0.0)), 1)]
+        for p in clean_plcs[:140]
+        if float(p.get("X", 0.0)) >= origin_x - 2.0 and float(p.get("Y", 0.0)) >= origin_y - 2.0
+    ]
     floorplan = {
         "shellResRef": ares,
         "shellLabel": label,
@@ -454,9 +462,13 @@ def extract_exterior_world_shell(kind: str = "outdoor", seed_variant: int = 0) -
         "width": w,
         "height": h,
         "tileSize": 10.0,
+        "originX": origin_x,
+        "originY": origin_y,
         "floorTiles": floor_tiles,
+        "trailPoints": [[round(px, 1), round(py, 1)] for px, py in distinct_spots[:90]],
+        "structures": structures,
         "entrySpot": [round(entry_spot[0], 1), round(entry_spot[1], 1)],
-        "doors": [[round(float(d.get("X", 0.0)), 1), round(float(d.get("Y", 0.0)), 1)] for d in clean_doors[:24]],
+        "doors": [[round(float(d.get("X", 0.0)), 1), round(float(d.get("Y", 0.0)), 1)] for d in clean_doors[:32]],
         "safeRadiusMeters": 22.0,
     }
     return {

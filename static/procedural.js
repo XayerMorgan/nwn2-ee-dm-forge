@@ -352,13 +352,25 @@ function getRealFloorplanMetrics(w, h, fp) {
   const bh = fh * scale;
   const ox = Math.floor((w - bw) / 2);
   const oy = Math.floor((h - bh) / 2);
-  return { ox, oy, scale, bw, bh, fw, fh, tileSize: Number(fp.tileSize || 9.0) };
+  return {
+    ox,
+    oy,
+    scale,
+    bw,
+    bh,
+    fw,
+    fh,
+    tileSize: Number(fp.tileSize || 9.0),
+    originX: Number(fp.originX || 0.0),
+    originY: Number(fp.originY || 0.0),
+  };
 }
 
 function worldToFloorplanPx(wx, wy, m) {
   // NWN2 world: +X = East (right), +Y = North (up -> inverted canvas Y)
-  const gx = wx / m.tileSize;
-  const gy = wy / m.tileSize;
+  // Exterior NWN2 areas start playable terrain at (originX=80m, originY=80m)
+  const gx = (wx - (m.originX || 0)) / m.tileSize;
+  const gy = (wy - (m.originY || 0)) / m.tileSize;
   return {
     x: m.ox + gx * m.scale,
     y: m.oy + (m.fh - gy) * m.scale,
@@ -401,6 +413,27 @@ function drawRealNwn2Floorplan(ctx, w, h, fp) {
     if (!floorSet.has(`${c},${r - 1}`)) { ctx.beginPath(); ctx.moveTo(px, py + m.scale); ctx.lineTo(px + m.scale, py + m.scale); ctx.stroke(); }
     if (!floorSet.has(`${c - 1},${r}`)) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + m.scale); ctx.stroke(); }
     if (!floorSet.has(`${c + 1},${r}`)) { ctx.beginPath(); ctx.moveTo(px + m.scale, py); ctx.lineTo(px + m.scale, py + m.scale); ctx.stroke(); }
+  }
+
+  // Draw exterior roads/trails & structures (buildings, camps, props) for Outdoor & City maps!
+  if (Array.isArray(fp.trailPoints) && fp.trailPoints.length > 1) {
+    ctx.strokeStyle = biome === "city" ? "rgba(217, 174, 95, 0.25)" : "rgba(180, 148, 98, 0.34)";
+    ctx.lineWidth = biome === "city" ? 4 : 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    fp.trailPoints.forEach(([tx, ty], i) => {
+      const tp = worldToFloorplanPx(tx, ty, m);
+      if (i === 0) ctx.moveTo(tp.x, tp.y);
+      else ctx.lineTo(tp.x, tp.y);
+    });
+    ctx.stroke();
+  }
+  if (Array.isArray(fp.structures) && fp.structures.length) {
+    ctx.fillStyle = biome === "city" ? "rgba(217, 174, 95, 0.32)" : "rgba(134, 239, 172, 0.28)";
+    for (const [sx, sy] of fp.structures) {
+      const sp = worldToFloorplanPx(sx, sy, m);
+      ctx.fillRect(sp.x - 2.5, sp.y - 2.5, 5, 5);
+    }
   }
 
   // Draw real NWN2 interior doors (gold markers)
@@ -3124,10 +3157,10 @@ function bindProceduralEvents() {
           const m = getRealFloorplanMetrics(canvas.width, canvas.height, fp);
           if (procState.gridTool === "stamp_building") {
             // Convert canvas click back to exact NWN2 world (wx, wy) on the 1:1 floorplan!
-            const wx = Math.round(((mx - m.ox) / m.scale) * m.tileSize * 10) / 10;
-            const wy = Math.round((m.fh - (my - m.oy) / m.scale) * m.tileSize * 10) / 10;
-            const tc = Math.floor(wx / m.tileSize);
-            const tr = Math.floor(wy / m.tileSize);
+            const wx = Math.round((((mx - m.ox) / m.scale) * m.tileSize + (m.originX || 0)) * 10) / 10;
+            const wy = Math.round(((m.fh - (my - m.oy) / m.scale) * m.tileSize + (m.originY || 0)) * 10) / 10;
+            const tc = Math.floor((wx - (m.originX || 0)) / m.tileSize);
+            const tr = Math.floor((wy - (m.originY || 0)) / m.tileSize);
             const onFloor = (fp.floorTiles || []).some(([c, r]) => c === tc && r === tr);
             if (!onFloor) {
               showToast("Click on any stone floor tile inside the dungeon walls to place a new chamber!", true);
@@ -3292,10 +3325,10 @@ function bindProceduralEvents() {
           const m = getRealFloorplanMetrics(canvas.width, canvas.height, fp);
           if (procState.gridTool === "stamp_building") {
             // Convert canvas click back to exact NWN2 world (wx, wy) on the 1:1 floorplan!
-            const wx = Math.round(((mx - m.ox) / m.scale) * m.tileSize * 10) / 10;
-            const wy = Math.round((m.fh - (my - m.oy) / m.scale) * m.tileSize * 10) / 10;
-            const tc = Math.floor(wx / m.tileSize);
-            const tr = Math.floor(wy / m.tileSize);
+            const wx = Math.round((((mx - m.ox) / m.scale) * m.tileSize + (m.originX || 0)) * 10) / 10;
+            const wy = Math.round(((m.fh - (my - m.oy) / m.scale) * m.tileSize + (m.originY || 0)) * 10) / 10;
+            const tc = Math.floor((wx - (m.originX || 0)) / m.tileSize);
+            const tr = Math.floor((wy - (m.originY || 0)) / m.tileSize);
             const onFloor = (fp.floorTiles || []).some(([c, r]) => c === tc && r === tr);
             if (!onFloor) {
               showToast("Click on any stone floor tile inside the dungeon walls to place a new chamber!", true);
