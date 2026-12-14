@@ -242,6 +242,7 @@ const MODULE_META = {
   "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
   "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
   "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.jpg" },
+  "world-lore": { label: "Dramatis Personae & Narrative Builder", icon: "assets/nav_world_lore.jpg" },
   "dm-toolkit": { label: "Live DM Tabletop", icon: "assets/nav_dm_toolkit.jpg" },
   "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
 };
@@ -257,6 +258,7 @@ function switchForgeModule(mod) {
     "creature-tuner": cEl("creatureTunerStage"),
     "procedural-studio": cEl("proceduralStudioStage"),
     "world-atlas": cEl("worldAtlasStage"),
+    "world-lore": cEl("worldLoreStage"),
     "dm-toolkit": cEl("dmToolkitStage"),
     "settings": cEl("settingsStage"),
   };
@@ -274,7 +276,7 @@ function switchForgeModule(mod) {
   const isHome = target === "home-launcher";
   cEl("backToHomeBtn")?.classList.toggle("hidden", isHome);
   const forgeGroup = ["character-forge", "item-crafter", "creature-tuner"];
-  const worldGroup = ["world-atlas", "procedural-studio"];
+  const worldGroup = ["world-atlas", "procedural-studio", "world-lore"];
   cEl("forgePillarNav")?.classList.toggle("hidden", !forgeGroup.includes(target));
   cEl("worldPillarNav")?.classList.toggle("hidden", !worldGroup.includes(target));
   document.querySelectorAll(".pillar-sub-btn").forEach((b) => {
@@ -301,6 +303,9 @@ function switchForgeModule(mod) {
   }
   if (target === "world-atlas" && typeof window.initWorldAtlas === "function") {
     window.initWorldAtlas();
+  }
+  if (target === "world-lore" && typeof window.initWorldLore === "function") {
+    window.initWorldLore();
   }
   if (target === "dm-toolkit" && typeof window.initDmToolkit === "function") {
     window.initDmToolkit();
@@ -337,6 +342,27 @@ function bindCrafterEvents() {
   cEl("openHelpTileBtn")?.addEventListener("click", () => {
     window.open("/help.html", "NWN2ModeHelp", "width=1100,height=860,resizable=yes,scrollbars=yes");
   });
+
+  // Multi-Provider Commercial & Cloud AI Quick-Presets (Gemini, Claude, OpenAI, OpenRouter/Azure)
+  const applyAiPreset = (url, defaultModel, label) => {
+    const u = cEl("procLmUrl");
+    const m = cEl("procLmModel");
+    if (u) u.value = url;
+    if (m && defaultModel) {
+      if (!Array.from(m.options).some((o) => o.value === defaultModel)) {
+        const opt = document.createElement("option");
+        opt.value = defaultModel;
+        opt.textContent = defaultModel;
+        m.appendChild(opt);
+      }
+      m.value = defaultModel;
+    }
+    showToast(`Switched AI preset to ${label} — paste your API Key below!`);
+  };
+  cEl("procPresetGemini")?.addEventListener("click", () => applyAiPreset("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "Google Gemini API"));
+  cEl("procPresetClaude")?.addEventListener("click", () => applyAiPreset("https://api.anthropic.com/v1", "claude-3-5-sonnet-latest", "Anthropic Claude API"));
+  cEl("procPresetOpenAI")?.addEventListener("click", () => applyAiPreset("https://api.openai.com/v1", "gpt-4o-mini", "OpenAI API"));
+  cEl("procPresetAzure")?.addEventListener("click", () => applyAiPreset("https://openrouter.ai/api/v1", "anthropic/claude-3.5-sonnet", "OpenRouter / Azure / Custom"));
 
   // Start on the LCARS × Game of Thrones Home Launcher
   switchForgeModule("home-launcher");

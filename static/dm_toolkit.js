@@ -449,10 +449,10 @@
       const scene = curRoom ? `${curRoom.name} (${curRoom.description || ""})` : "a dark fantasy dungeon";
       const hint = dmEl("dmRpInput")?.value.trim() || "Deliver a sharp, atmospheric in-character line to the party.";
       const aiCfg = {
-        useAi: true,
-        baseUrl: dmEl("procAiUrl")?.value?.trim() || "http://192.168.4.152:1234/v1",
-        model: dmEl("procAiModel")?.value?.trim() || "",
-        apiKey: dmEl("procAiKey")?.value?.trim() || "lm-studio",
+        useAi: dmEl("procUseAi")?.checked !== false,
+        baseUrl: dmEl("procLmUrl")?.value?.trim() || "http://192.168.4.152:1234/v1",
+        model: dmEl("procLmModel")?.value?.trim() || "",
+        apiKey: dmEl("procLmKey")?.value?.trim() || "lm-studio",
       };
       btn.disabled = true;
       btn.textContent = "✨ Thinking...";

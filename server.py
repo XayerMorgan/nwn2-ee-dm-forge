@@ -90,6 +90,15 @@ from procedural_studio import (
     test_lm_studio,
 )
 from world_stitcher import scan_world_map_with_vision, stitch_nwn2_campaign
+from world_lore import (
+    OVERLAY_LAYERS,
+    WORLD_PILLAR_META,
+    default_world_bible,
+    detect_google_drive_folder,
+    export_world_bible_markdown,
+    generate_world_pillar_with_ai,
+    sync_world_bible_to_google_drive,
+)
 from dm_toolkit import (
     NWN2_DM_COMMANDS,
     NWN2_VFX_CATALOG,
@@ -327,7 +336,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "4.2.5"
+APP_VERSION = "4.3.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1303,6 +1312,16 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True, "markdown": txt})
                 return
 
+            if route == "/api/world/lore/meta":
+                self.send_json({
+                    "ok": True,
+                    "pillars": WORLD_PILLAR_META,
+                    "overlayLayers": OVERLAY_LAYERS,
+                    "defaultBible": default_world_bible(),
+                    "googleDriveFolder": detect_google_drive_folder(),
+                })
+                return
+
             if route == "/api/dm/inspect-bic":
                 rel = qs.get("relPath", [""])[0].strip()
                 if not rel:
@@ -1642,6 +1661,68 @@ class ForgeHandler(BaseHTTPRequestHandler):
                     portals=body.get("portals", []),
                     start_module=str(body.get("startModule", "")),
                 )
+                self.send_json(res)
+                return
+
+            if route == "/api/world/lore/generate":
+                res = generate_world_pillar_with_ai(
+                    world_name=str(body.get("worldName", "The Obsidian Citadels")),
+                    world_seed=str(body.get("worldSeed", "")),
+                    pillar_key=str(body.get("pillar", "history")),
+                    ai_cfg=body.get("aiConfig", {}),
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/world/lore/save":
+                mods_dir = NWN2_ROOT / "modules"
+                mods_dir.mkdir(parents=True, exist_ok=True)
+                bible = body.get("bible", {})
+                safe_nm = re.sub(r"[^A-Za-z0-9_\- ]+", "", str(bible.get("worldName") or "World_Bible")).strip() or "World_Bible"
+                chosen = _browse_windows_file(
+                    mode="save",
+                    title="Save World Bible (.worldbible.json)",
+                    initial_dir=str(mods_dir),
+                    default_name=f"{safe_nm}.worldbible.json",
+                )
+                if not chosen:
+                    self.send_json({"ok": False, "cancelled": True})
+                    return
+                dest = Path(chosen)
+                dest.write_text(json.dumps(bible, indent=2), encoding="utf-8")
+                md_dest = dest.with_suffix(".md")
+                md_dest.write_text(export_world_bible_markdown(bible), encoding="utf-8")
+                self.send_json({"ok": True, "path": str(dest), "markdownPath": str(md_dest)})
+                return
+
+            if route == "/api/world/lore/open":
+                mods_dir = NWN2_ROOT / "modules"
+                mods_dir.mkdir(parents=True, exist_ok=True)
+                chosen = _browse_windows_file(
+                    mode="open",
+                    title="Open World Bible (.worldbible.json)",
+                    initial_dir=str(mods_dir),
+                )
+                if not chosen:
+                    self.send_json({"ok": False, "cancelled": True})
+                    return
+                loaded = json.loads(Path(chosen).read_text(encoding="utf-8"))
+                self.send_json({"ok": True, "path": chosen, "bible": loaded})
+                return
+
+            if route == "/api/world/lore/gdrive-sync":
+                target_dir = str(body.get("googleDriveFolder", "")).strip() or detect_google_drive_folder()
+                if body.get("browse") or not target_dir:
+                    picked = _browse_windows_folder(
+                        title="Select Your Google Drive Sync Folder (e.g. G:\\My Drive)",
+                        initial_dir=target_dir or str(Path.home()),
+                    )
+                    if not picked:
+                        self.send_json({"ok": False, "cancelled": True})
+                        return
+                    target_dir = picked
+                res = sync_world_bible_to_google_drive(body.get("bible", {}), target_dir)
+                res["googleDriveFolder"] = target_dir
                 self.send_json(res)
                 return
 

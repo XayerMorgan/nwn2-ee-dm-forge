@@ -355,56 +355,82 @@ def call_lm_studio_chat(
     creative_diversity: bool = False,
 ) -> Tuple[Optional[str], Optional[str]]:
     resolved_model = (model or "").strip()
-    if not resolved_model or resolved_model == "local-model":
+    is_anthropic = "anthropic.com" in base_url.lower()
+    is_azure = "openai.azure.com" in base_url.lower()
+    is_commercial = is_anthropic or is_azure or any(h in base_url.lower() for h in ("openai.com", "googleapis.com", "openrouter.ai", "googleapis"))
+
+    if not is_commercial and (not resolved_model or resolved_model == "local-model"):
         probe = test_lm_studio(base_url, api_key=api_key, timeout=4.0)
         if probe.get("ok") and probe.get("recommendedModel"):
             resolved_model = str(probe["recommendedModel"])
         elif probe.get("ok") and probe.get("models"):
             resolved_model = str(probe["models"][0])
-    url = base_url.rstrip("/") + "/chat/completions"
+
     t0 = time.perf_counter()
     eff_temp = float(temperature)
     if creative_diversity:
         eff_temp = max(eff_temp, 0.85)
-    payload: Dict[str, Any] = {
-        "model": resolved_model or "local-model",
-        "messages": [
-            {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": round(min(1.2, eff_temp), 2),
-        "max_tokens": int(max_tokens),
-    }
-    if creative_diversity:
-        payload["top_p"] = 0.92
-        payload["presence_penalty"] = 0.45
-        payload["frequency_penalty"] = 0.35
-        payload["seed"] = _CREATIVE_RNG.randint(1, 2_000_000_000)
-    if stop:
-        cleaned = [s for s in stop if s]
-        if cleaned:
-            payload["stop"] = cleaned
 
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method="POST",
-        headers={
+    if is_anthropic:
+        url = base_url.rstrip("/") + ("/messages" if not base_url.rstrip("/").endswith("/messages") else "")
+        payload: Dict[str, Any] = {
+            "model": resolved_model or "claude-3-5-sonnet-latest",
+            "max_tokens": int(max_tokens),
+            "temperature": round(min(1.0, eff_temp), 2),
+            "system": system_prompt or DEFAULT_SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": api_key or "",
+            "anthropic-version": "2023-06-01",
+        }
+    else:
+        url = base_url.rstrip("/") + ("" if base_url.rstrip("/").endswith("/chat/completions") else "/chat/completions")
+        payload = {
+            "model": resolved_model or "local-model",
+            "messages": [
+                {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": round(min(1.2, eff_temp), 2),
+            "max_tokens": int(max_tokens),
+        }
+        if creative_diversity and not is_commercial:
+            payload["top_p"] = 0.92
+            payload["presence_penalty"] = 0.45
+            payload["frequency_penalty"] = 0.35
+            payload["seed"] = _CREATIVE_RNG.randint(1, 2_000_000_000)
+        if stop:
+            cleaned = [s for s in stop if s]
+            if cleaned:
+                payload["stop"] = cleaned
+        headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key or 'lm-studio'}",
-        },
-    )
+        }
+        if is_azure and api_key:
+            headers["api-key"] = api_key
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw_body = resp.read().decode("utf-8", errors="replace")
             body = json.loads(raw_body)
         dt = max(0.01, time.perf_counter() - t0)
-        msg = body["choices"][0]["message"]
-        text = msg.get("content") or msg.get("reasoning_content") or ""
-        usage = body.get("usage") or {}
-        ptok = int(usage.get("prompt_tokens") or 0)
-        ctok = int(usage.get("completion_tokens") or max(1, len(text) // 4))
+        if is_anthropic:
+            blocks = body.get("content") or []
+            text = "".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+            usage = body.get("usage") or {}
+            ptok = int(usage.get("input_tokens") or 0)
+            ctok = int(usage.get("output_tokens") or max(1, len(text) // 4))
+        else:
+            msg = body["choices"][0]["message"]
+            text = msg.get("content") or msg.get("reasoning_content") or ""
+            usage = body.get("usage") or {}
+            ptok = int(usage.get("prompt_tokens") or 0)
+            ctok = int(usage.get("completion_tokens") or max(1, len(text) // 4))
         tps = round(ctok / dt, 1)
         used_model = body.get("model") or model or "local-model"
         record_ai_transaction(

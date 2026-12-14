@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.2.5</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.3.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -54,6 +54,9 @@
             </button>
             <button type="button" class="pill-btn pillar-sub-btn" data-module="world-atlas" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
               <img src="assets/nav_world_atlas.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>World &amp; Campaign Atlas</span>
+            </button>
+            <button type="button" class="pill-btn pillar-sub-btn" data-module="world-lore" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              <img src="assets/nav_world_lore.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid #c084fc;" /><span>Dramatis Personae &amp; Lore</span>
             </button>
           </div>
           <div class="forge-audio-dock" role="group" aria-label="Audio & Help Controls">
@@ -268,17 +271,17 @@
                 </div>
               </div>
             </div>
-            <div class="got-tile-grid" role="navigation" aria-label="World and Adventure Studio Sub-Modules" style="grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:22px;">
+            <div class="got-tile-grid" role="navigation" aria-label="World and Adventure Studio Sub-Modules" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:18px;">
               <button type="button" class="got-tile accent-teal" data-module="procedural-studio">
                 <span class="got-tile-rail" aria-hidden="true"></span>
                 <span class="got-tile-num">01</span>
                 <div class="got-tile-medallion">
-                  <img src="assets/nav_procedural_studio.jpg" alt="" width="96" height="96" />
+                  <img src="assets/nav_procedural_studio.jpg" alt="" width="92" height="92" />
                 </div>
                 <div class="got-tile-body">
                   <div class="got-tile-kicker">TACTICAL AREA FORGE</div>
                   <h3 class="got-tile-title">Procedural Area Forge</h3>
-                  <p class="got-tile-desc">4-Stage LCARS workflow for Dungeons, Cities &amp; Outdoor Wildernesses — LM Studio AI or Offline, 1:1 NWN2 Floorplan, Room Container Editor, Factions, Cast &amp; `.DLG` compiler.</p>
+                  <p class="got-tile-desc">4-Stage LCARS workflow for Dungeons, Cities &amp; Outdoor Wildernesses — AI or Offline, 1:1 NWN2 Floorplan, Room Container Editor, Factions, Cast &amp; <code>.DLG</code> compiler.</p>
                 </div>
                 <span class="got-tile-enter" aria-hidden="true">FORGE AN AREA →</span>
               </button>
@@ -287,7 +290,7 @@
                 <span class="got-tile-rail" aria-hidden="true"></span>
                 <span class="got-tile-num">02</span>
                 <div class="got-tile-medallion">
-                  <img src="assets/nav_world_atlas.jpg" alt="" width="96" height="96" />
+                  <img src="assets/nav_world_atlas.jpg" alt="" width="92" height="92" />
                 </div>
                 <div class="got-tile-body">
                   <div class="got-tile-kicker">STRATEGIC OVERWORLD &amp; STITCHER</div>
@@ -295,6 +298,20 @@
                   <p class="got-tile-desc">Ingest illustrated world maps (e.g. <em>The Obsidian Citadels</em>), draw &amp; drag module regions, wire bidirectional travel portals, save <code>.campaign.json</code>, and stitch up to 20 modules.</p>
                 </div>
                 <span class="got-tile-enter" aria-hidden="true">OPEN WORLD ATLAS →</span>
+              </button>
+
+              <button type="button" class="got-tile accent-amethyst" data-module="world-lore">
+                <span class="got-tile-rail" aria-hidden="true"></span>
+                <span class="got-tile-num">03</span>
+                <div class="got-tile-medallion">
+                  <img src="assets/nav_world_lore.jpg" alt="" width="92" height="92" />
+                </div>
+                <div class="got-tile-body">
+                  <div class="got-tile-kicker">WORLD BIBLE • OVERLAYS • GOOGLE DRIVE</div>
+                  <h3 class="got-tile-title">Dramatis Personae &amp; Narrative Builder</h3>
+                  <p class="got-tile-desc">Deep world-building prototype: Climatological &amp; Political map overlays, History, Kingdoms &amp; Dynasties, Peoples &amp; Languages, Religions, Factions, Bloodlines &amp; Google Drive Sync.</p>
+                </div>
+                <span class="got-tile-enter" aria-hidden="true">OPEN WORLD BIBLE →</span>
               </button>
             </div>
           </div>
@@ -1770,6 +1787,85 @@
           </div>
         </div>
 
+        <!-- MODULE 5B: DRAMATIS PERSONAE & NARRATIVE BUILDER (WORLD-BUILDING BIBLE PROTOTYPE — v4.3.0) -->
+        <div id="worldLoreStage" class="module-stage hidden">
+          <div class="crafter-scroll">
+            <div class="lcars-shell" style="max-width:1440px;">
+              <div class="settings-hero-card" style="border-left:4px solid #c084fc; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; align-items:center; gap:14px;">
+                  <div class="got-tile-medallion" style="width:62px; height:62px;">
+                    <img src="assets/nav_world_lore.jpg" alt="" width="62" height="62" />
+                  </div>
+                  <div>
+                    <div class="got-hero-kicker">WORLD-BUILDING BIBLE PROTOTYPE • CLIMATOLOGY • GEOPOLITICS • DYNASTIES • GOOGLE DRIVE</div>
+                    <h2 style="font-family:var(--font-display); color:var(--gold-bright); font-size:21px; margin:2px 0 4px;">Dramatis Personae &amp; Narrative Builder</h2>
+                    <span id="wlGdriveStatusLbl" style="font-size:12px; color:#5eead4;">☁️ Checking Google Drive sync folder...</span>
+                  </div>
+                </div>
+                <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" id="wlOpenBibleBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright);">📂 Open World Bible</button>
+                  <button type="button" id="wlSaveBibleBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">💾 Save Bible (.json + .md)</button>
+                  <button type="button" id="wlGoogleDriveSyncBtn" class="btn-gold" style="padding:8px 16px; font-size:12.5px;">☁️ Sync to Google Drive</button>
+                </div>
+              </div>
+
+              <!-- World Title & Genesis Seed -->
+              <div class="lcars-panel accent-gold" style="margin-top:12px; padding:12px 16px;">
+                <div style="display:grid; grid-template-columns:minmax(220px, 0.4fr) 1fr; gap:12px; align-items:start;">
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="wlWorldName">World / Setting Name</label>
+                    <input type="text" id="wlWorldName" class="forge-input" value="The Obsidian Citadels" />
+                  </div>
+                  <div class="field-row" style="margin-bottom:0;">
+                    <label for="wlWorldSeed">World Genesis Seed (Drives AI Generation Across All 7 World-Building Pillars)</label>
+                    <textarea id="wlWorldSeed" rows="2" class="forge-input" placeholder="Describe the core premise, cataclysm, or geopolitical conflict of your world..."></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2-COLUMN WORLD-BUILDING WORKSPACE: OVERLAY ATLAS (LEFT) + 7-PILLAR BIBLE (RIGHT) -->
+              <div style="display:grid; grid-template-columns:minmax(440px, 1.12fr) minmax(400px, 1fr); gap:16px; margin-top:14px;">
+                <!-- LEFT: MULTI-LAYER WORLD MAP OVERLAYS -->
+                <article class="lcars-panel accent-teal">
+                  <div class="lcars-panel-head" style="margin-bottom:8px;">
+                    <h3>🗺️ WORLD MAP &amp; MULTI-LAYER OVERLAYS</h3>
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                      <label class="pill-btn" style="cursor:pointer; border-color:var(--gold); color:var(--gold-bright);">🖼 Upload Map<input type="file" id="wlMapImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" /></label>
+                      <select id="wlDrawLayerSel" class="forge-input" style="width:175px; padding:4px 7px; font-size:12px;" aria-label="Active overlay painting layer">
+                        <option value="climate">Paint: 🌦 Climate / Biome</option>
+                        <option value="political">Paint: 👑 Political Realm</option>
+                        <option value="ethnic">Paint: 🧬 Peoples / Ethnic</option>
+                        <option value="religion">Paint: 🛐 Religious Domain</option>
+                        <option value="trade">Paint: ⛵ Trade / Resource</option>
+                      </select>
+                      <button type="button" id="wlClearLayerBtn" class="pill-btn" title="Clear zones on active layer">✕ Clear Layer</button>
+                    </div>
+                  </div>
+                  <div id="wlLayerToggles" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                  <div style="border-radius:10px; border:1px solid var(--border-gold); background:#0e0c16; overflow:hidden;">
+                    <canvas id="wlOverlayCanvas" width="840" height="470" style="width:100%; height:420px; display:block; cursor:crosshair;"></canvas>
+                  </div>
+                  <p class="card-note" style="margin-top:6px;">Click-and-drag anywhere on your world map to paint translucent **Climatological**, **Political**, **Ethnic**, **Religious**, or **Trade** regions, then toggle layers on/off above.</p>
+                </article>
+
+                <!-- RIGHT: 7-PILLAR WORLD-BUILDING BIBLE & DRAMATIS PERSONAE -->
+                <article class="lcars-panel accent-amethyst">
+                  <div class="lcars-panel-head" style="margin-bottom:8px;">
+                    <h3 id="wlActivePillarTitle">📜 World Genesis &amp; Deep History</h3>
+                    <div style="display:flex; gap:6px;">
+                      <button type="button" id="wlAddEntryBtn" class="pill-btn">+ Add Entry</button>
+                      <button type="button" id="wlAiGenPillarBtn" class="btn-gold" style="padding:5px 12px; font-size:12px;">✨ AI Generate Pillar</button>
+                    </div>
+                  </div>
+                  <div id="wlPillarTabs" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;"></div>
+                  <div id="wlActivePillarDesc" style="font-size:11.5px; color:var(--text-dim); margin-bottom:8px;"></div>
+                  <div id="wlEntriesList" style="display:flex; flex-direction:column; gap:8px; max-height:430px; overflow-y:auto;"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- MODULE 6: VISUAL LIVE DM TABLETOP & FLOATING PALETTE (v4.1.0) -->
         <div id="dmToolkitStage" class="module-stage hidden">
           <div class="crafter-scroll">
@@ -2006,13 +2102,17 @@
                 </div>
 
                 <div class="proc-lm-bar">
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" aria-label="LM Studio OpenAI-compatible API Base URL" />
-                    <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">LAN .152</button>
-                    <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">Localhost</button>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="procLmUrl" class="forge-input" value="http://192.168.4.152:1234/v1" aria-label="AI Provider API Base URL" style="min-width:240px;" />
+                    <button type="button" id="procPresetLan" class="pill-btn" title="LAN LM Studio (:1234)">🏠 LAN .152</button>
+                    <button type="button" id="procPresetLocal" class="pill-btn" title="Localhost LM Studio">🏠 Localhost</button>
+                    <button type="button" id="procPresetGemini" class="pill-btn" style="border-color:#38bdf8; color:#bae6fd;" title="Google Gemini OpenAI-compatible API">✨ Gemini</button>
+                    <button type="button" id="procPresetClaude" class="pill-btn" style="border-color:#f59e0b; color:#fde68a;" title="Anthropic Claude Messages API">🧠 Claude</button>
+                    <button type="button" id="procPresetOpenAI" class="pill-btn" style="border-color:#34d399; color:#a7f3d0;" title="OpenAI Chat Completions API">🤖 OpenAI</button>
+                    <button type="button" id="procPresetAzure" class="pill-btn" style="border-color:#c084fc; color:#e9d5ff;" title="Azure OpenAI / OpenRouter / Custom">☁️ OpenRouter / Azure</button>
                     <button type="button" id="procTestLmBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea;">Test &amp; Models</button>
                   </div>
-                  <select id="procLmModel" class="forge-input" aria-label="LM Studio Model Selection"><option value="">Auto / Loaded Model</option></select>
+                  <select id="procLmModel" class="forge-input" aria-label="AI Model Selection"><option value="">Auto / Loaded Model</option></select>
                   <div style="display:flex; gap:8px;">
                     <input type="number" id="procTemp" step="0.1" min="0" max="2" value="0.7" class="forge-input" aria-label="AI Temperature" title="Temperature" style="width:78px;" />
                     <input type="number" id="procMaxTokens" step="100" min="256" max="16000" value="4096" class="forge-input" aria-label="AI Max Tokens" title="Max Tokens" style="width:92px;" />
@@ -2261,5 +2361,6 @@
   <script src="creature_tuner.js"></script>
   <script src="procedural.js"></script>
   <script src="dm_toolkit.js"></script>
+  <script src="world_lore.js"></script>
 </body>
 </html>

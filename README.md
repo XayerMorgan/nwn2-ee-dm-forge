@@ -37,6 +37,12 @@ A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory T
   - **Smart LM Studio Backend & Clean NWN2 Text:** Auto-connects on startup to LAN (`192.168.4.152:1234/v1`) or Localhost LM Studio, auto-picks the best loaded model, logs live `tok/s` & diagnostics, and sanitizes Unicode curly apostrophes/quotes/dashes in `gff.py` so in-game `.DLG` dialogue never renders `?`.
 - **Module 5 — World & Campaign Atlas (`v3.4.0`):**
   - Dedicated top-level Strategic World Builder with full-viewport illustrated World Map Overlay, Vision-LLM map label scanning, click-and-drag translucent module regions, drag-to-move pins, bidirectional cross-module portal wiring, `.campaign.json` persistence, and 20-Module Campaign Stitcher with auto-linking round-trip to Procedural Studio.
+- **Module 5B — Dramatis Personae & Narrative Builder (`v4.3.0` Prototype):**
+  - Located under **World & Adventure Studio** alongside Procedural Area Forge and World & Campaign Atlas.
+  - **Multi-Layer World Map Overlays:** Import your world map and paint/toggle translucent **Climatological & Biomes**, **Political Borders & Realms**, **Peoples & Ethnic Regions**, **Religious Domains**, and **Trade Routes**.
+  - **7-Pillar World-Building Bible (SFWA / World Anvil Taxonomy):** History & Eras, Geopolitics & Dynasties, Peoples & Languages, Religions & Orders, Factions & Guilds, Dramatis Personae & Bloodlines, and Geography/Climate/Economy — with 1-click **AI Generate Pillar** from a World Genesis Seed and **☁️ 1-Click Google Drive Sync** (`.md` + `.worldbible.json`).
+- **Multi-Provider AI Support (`v4.3.0`):**
+  - Local-first **LM Studio** (LAN/Localhost) remains the default, plus 1-click presets and native adapters for **Google Gemini API**, **Anthropic Claude API**, **OpenAI API**, and **Azure OpenAI / OpenRouter / Custom** endpoints.
 - **Module 6 — All-in-One Live DM Command Deck (`v4.0.0`):**
   - **1-Click Launcher & G.O.A.T. Detector:** Launch Official DM Client (`-dmc`), Player Client, or Electron Toolset directly with saved Direct-Connect server presets and live G.O.A.T. (`version.dll`) detection.
   - **Interactive `dm_*` Console Builder & Custom Macro Hotbar:** All 24 core NWN2 DM commands with `##` chat prefix toggle, live argument inputs, and persistent 1-click macro bar.
