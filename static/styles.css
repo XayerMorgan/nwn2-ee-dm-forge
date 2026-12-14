@@ -3844,3 +3844,259 @@ code {
   }
 }
 
+/* ============================================================================
+   CONCEPT A: "ARCANE CARTOGRAPHER" 3-COLUMN STUDIO LAYOUT TOGGLE (Phase 8)
+   Reuses all --pf-* tokens; scoped strictly to #proceduralStudioStage
+   ============================================================================ */
+#proceduralStudioStage .pf-carto-dock {
+  display: none;
+}
+
+#proceduralStudioStage.pf-mode-cartographer .pf-stage3-grid {
+  grid-template-columns: 292px minmax(0, 1fr) 360px;
+  gap: 12px;
+}
+
+#proceduralStudioStage.pf-mode-cartographer .pf-carto-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--pf-surface-2);
+  border: 1px solid oklch(75% 0.13 78 / 0.2);
+  border-radius: var(--pf-r-lg);
+  padding: 12px;
+  box-shadow: var(--pf-hl);
+  max-height: 760px;
+  overflow-y: auto;
+}
+
+#proceduralStudioStage.pf-mode-cartographer .pf-map-stage {
+  height: clamp(520px, calc(100vh - 240px), 700px);
+}
+
+#proceduralStudioStage.pf-mode-cartographer .pf-map-toolbar {
+  background: oklch(24% 0.022 285 / 0.72);
+  backdrop-filter: blur(14px) saturate(1.35);
+  border-color: oklch(75% 0.13 78 / 0.3);
+  box-shadow: var(--pf-hl), var(--pf-shadow-2);
+}
+
+@media (max-width: 1240px) {
+  #proceduralStudioStage.pf-mode-cartographer .pf-stage3-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Left Parameter Dock Sliders & Threat-Curve Sparkline */
+#proceduralStudioStage .pf-dock-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid oklch(75% 0.13 78 / 0.14);
+}
+
+#proceduralStudioStage .pf-dock-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+#proceduralStudioStage .pf-dock-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pf-gold-300);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#proceduralStudioStage .pf-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#proceduralStudioStage .pf-slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--pf-text-secondary);
+}
+
+#proceduralStudioStage .pf-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--pf-gold-500);
+  height: 5px;
+  cursor: pointer;
+}
+
+#proceduralStudioStage .pf-spark-box {
+  background: var(--pf-surface-0);
+  border: 1px solid oklch(75% 0.13 78 / 0.18);
+  border-radius: var(--pf-r-md);
+  padding: 6px 8px;
+}
+
+#proceduralStudioStage .pf-spark-box svg {
+  width: 100%;
+  height: 54px;
+  display: block;
+}
+
+/* Collectible Chamber Banner (type-colored radial wash) */
+#proceduralStudioStage .pf-insp-header-card {
+  padding: 10px 10px 8px;
+  border-radius: var(--pf-r-md);
+  background: radial-gradient(circle at top right, var(--pf-room-accent, oklch(75% 0.13 78 / 0.22)), transparent 70%), var(--pf-surface-1);
+  border: 1px solid var(--pf-room-border, oklch(75% 0.13 78 / 0.28));
+}
+
+/* All Chambers Compact Clickable List (bottom of right inspector) */
+#proceduralStudioStage .pf-all-chambers-wrap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid oklch(75% 0.13 78 / 0.18);
+}
+
+#proceduralStudioStage .pf-all-chambers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+#proceduralStudioStage .pf-chamber-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pf-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+#proceduralStudioStage .pf-chamber-row:hover {
+  background: var(--pf-surface-3);
+  color: var(--pf-text-primary);
+}
+
+#proceduralStudioStage .pf-chamber-row.active {
+  background: oklch(75% 0.13 78 / 0.18);
+  border-color: var(--pf-gold-400);
+  color: var(--pf-gold-300);
+  font-weight: 700;
+}
+
+#proceduralStudioStage .pf-chamber-cr {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--pf-surface-0);
+  color: var(--pf-text-secondary);
+  flex-shrink: 0;
+}
+
+#proceduralStudioStage .pf-chamber-cr.safe {
+  color: var(--pf-safe);
+}
+
+#proceduralStudioStage .pf-chamber-cr.boss {
+  color: #fecaca;
+  background: var(--pf-danger-bg);
+}
+
+/* Map Legend Strip */
+#proceduralStudioStage .pf-map-legend {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: var(--pf-r-pill);
+  background: oklch(14% 0.02 285 / 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid oklch(75% 0.13 78 / 0.22);
+  font-size: 12px;
+  color: var(--pf-text-secondary);
+  pointer-events: none;
+}
+
+#proceduralStudioStage .pf-leg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* ============================================================================
+   ITEM CRAFTER STUDIO POLISH (v5.1.0 — Hero Rarity Tooltip Card & Swatches)
+   ============================================================================ */
+#itemCrafterStage .ic-hero-tooltip {
+  background: linear-gradient(180deg, oklch(18% 0.022 285), oklch(13% 0.018 285));
+  border: 2px solid var(--pf-rarity-color, var(--pf-gold-500));
+  border-radius: var(--pf-r-lg);
+  padding: 14px 16px;
+  box-shadow: var(--pf-hl), 0 0 24px oklch(0% 0 0 / 0.45);
+  margin-bottom: 12px;
+}
+
+#itemCrafterStage .ic-rarity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--pf-r-pill);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pf-rarity-color, var(--pf-gold-400));
+  border: 1px solid var(--pf-rarity-color, var(--pf-gold-500));
+  background: oklch(14% 0.02 285 / 0.8);
+}
+
+#itemCrafterStage .ic-swatch-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+#itemCrafterStage .ic-swatch-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--pf-r-md);
+  background: var(--pf-surface-2);
+  border: 1px solid oklch(75% 0.13 78 / 0.22);
+  font-size: 12px;
+  color: var(--pf-text-secondary);
+}
+
+#itemCrafterStage .ic-swatch-chip input[type="color"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid oklch(75% 0.13 78 / 0.4);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+

@@ -2302,6 +2302,24 @@ function renderSelectedRoomInspector() {
   if (pEl("pfTabCast")) pEl("pfTabCast").textContent = `Cast (${castArr.length})`;
   if (pEl("pfTabLoot")) pEl("pfTabLoot").textContent = `Loot (${lootCnt})`;
 
+  // Collectible Chamber Banner radial wash color by room type
+  const headerCard = panel.querySelector(".pf-insp-header-card");
+  if (headerCard) {
+    const isEntry = rIdx === 0 || r.archetype === "entrance";
+    const isBoss = rIdx === rooms.length - 1 || r.archetype === "boss_chamber";
+    const isVault = r.archetype === "treasure_vault";
+    const acc = isEntry ? "oklch(74% 0.14 150 / 0.25)" : isBoss ? "oklch(64% 0.19 22 / 0.30)" : isVault ? "oklch(82% 0.125 80 / 0.28)" : _hexToRgba(r.lighting?.color || "#d9ae5f", 0.22);
+    const brd = isEntry ? "oklch(74% 0.14 150 / 0.45)" : isBoss ? "oklch(64% 0.19 22 / 0.50)" : "oklch(75% 0.13 78 / 0.35)";
+    headerCard.style.setProperty("--pf-room-accent", acc);
+    headerCard.style.setProperty("--pf-room-border", brd);
+  }
+  if (typeof renderAllChambersList === "function" && procState.plan) {
+    renderAllChambersList(procState.plan);
+  }
+  if (typeof renderCartographerDock === "function" && procState.plan) {
+    renderCartographerDock(procState.plan);
+  }
+
   // Populate Room Stepper dropdown (full non-truncated name)
   const jumpSel = pEl("procRoomJumpSel");
   if (jumpSel) {
@@ -5841,4 +5859,198 @@ function announceSelectedChamber(rm, idx, total) {
 }
 
 window.addEventListener("DOMContentLoaded", bindRefinedGrimoireEvents);
+
+// ============================================================================
+// CONCEPT A: "ARCANE CARTOGRAPHER" 3-COLUMN STUDIO LAYOUT (Phase 8 — v5.1.0)
+// ============================================================================
+function setStudioLayoutMode(mode) {
+  const stage = pEl("proceduralStudioStage");
+  if (!stage) return;
+  const isCarto = mode === "cartographer";
+  stage.classList.toggle("pf-mode-cartographer", isCarto);
+  document.querySelectorAll("#proceduralStudioStage [data-pf-layout]").forEach((b) => {
+    const on = b.dataset.pfLayout === (isCarto ? "cartographer" : "grimoire");
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  try { localStorage.setItem("dmForgeStudioLayout", isCarto ? "cartographer" : "grimoire"); } catch (_) {}
+  setTimeout(() => drawProcMap(), 60);
+}
+
+function renderAllChambersList(plan) {
+  const box = pEl("pfAllChambersList");
+  if (!box || !plan) return;
+  const rooms = plan.rooms || [];
+  let totalFoes = 0;
+  box.innerHTML = "";
+  rooms.forEach((rm, idx) => {
+    const foes = (rm.encounters || []).reduce((s, e) => s + Math.max(1, Number(e.count || 1)), 0);
+    totalFoes += foes;
+    const maxCr = (rm.encounters || []).reduce((m, e) => Math.max(m, Number(e.cr || 0)), 0);
+    const isEntry = idx === 0 || rm.archetype === "entrance";
+    const isBoss = idx === rooms.length - 1 || rm.archetype === "boss_chamber";
+    const isSel = rm.id === procState.selectedRoomId;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `pf-chamber-row${isSel ? " active" : ""}`;
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(isSel));
+    const badgeCls = isEntry && foes === 0 ? "safe" : isBoss ? "boss" : "";
+    const badgeTxt = isEntry && foes === 0 ? "Safe" : maxCr > 0 ? `CR ${maxCr}` : "Calm";
+    btn.innerHTML = `
+      <span style="display:flex; align-items:center; gap:7px; min-width:0;">
+        <span class="pf-num" style="opacity:0.65; width:16px;">${idx + 1}</span>
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(_cleanMapChamberLabel(rm.name, plan.theme))}</span>
+      </span>
+      <span class="pf-chamber-cr ${badgeCls}">${badgeTxt}</span>
+    `;
+    btn.addEventListener("click", () => {
+      procState.selectedRoomId = rm.id;
+      renderSelectedRoomInspector();
+      drawProcMap();
+      announceSelectedChamber(rm, idx, rooms.length);
+    });
+    box.appendChild(btn);
+  });
+  const cntEl = pEl("pfAllChambersFoes");
+  if (cntEl) {
+    const req = plan.requestedHostiles;
+    cntEl.textContent = req && req !== totalFoes ? `${totalFoes} of ${req} foes` : `${totalFoes} foes placed`;
+  }
+}
+
+function renderThreatSparkline(plan) {
+  const svg = pEl("pfThreatSparklineSvg");
+  if (!svg || !plan) return;
+  const rooms = plan.rooms || [];
+  const crs = rooms.map((rm) => (rm.encounters || []).reduce((m, e) => Math.max(m, Number(e.cr || 0)), 0));
+  const maxCr = Math.max(1, ...crs);
+  if (pEl("pfSparkMaxCr")) pEl("pfSparkMaxCr").textContent = `CR ${maxCr}`;
+  if (!crs.length) { svg.innerHTML = ""; return; }
+
+  const W = 240, H = 54, padX = 8, padY = 8;
+  const pts = crs.map((cr, i) => {
+    const x = crs.length === 1 ? W / 2 : padX + (i / (crs.length - 1)) * (W - padX * 2);
+    const y = H - padY - (cr / maxCr) * (H - padY * 2);
+    return [x, y, cr];
+  });
+  const lineD = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const areaD = `${lineD} L${pts[pts.length - 1][0].toFixed(1)},${H - padY} L${pts[0][0].toFixed(1)},${H - padY} Z`;
+  const dots = pts.map(([x, y, cr], i) => {
+    const isBoss = i === pts.length - 1;
+    const fill = isBoss ? "#f43f5e" : cr === 0 ? "#4ade80" : "#f2cf84";
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isBoss ? 3.5 : 2.3}" fill="${fill}" />`;
+  }).join("");
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="pfSparkGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f2cf84" stop-opacity="0.38" />
+        <stop offset="100%" stop-color="#f2cf84" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    <path d="${areaD}" fill="url(#pfSparkGrad)" />
+    <path d="${lineD}" fill="none" stroke="#f2cf84" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    ${dots}
+  `;
+}
+
+function renderCartographerDock(plan) {
+  if (!plan) return;
+  const lvl = pEl("wizTargetLvl")?.value || String(plan.difficulty || 8);
+  const rms = String(plan.rooms?.length || pEl("wizScope")?.value || 8);
+  const foes = pEl("wizNpcCount")?.value || String(plan.requestedHostiles || 20);
+  if (pEl("pfDockLvl")) pEl("pfDockLvl").value = lvl;
+  if (pEl("pfDockLvlVal")) pEl("pfDockLvlVal").textContent = lvl;
+  if (pEl("pfDockRooms")) pEl("pfDockRooms").value = rms;
+  if (pEl("pfDockRoomsVal")) pEl("pfDockRoomsVal").textContent = rms;
+  if (pEl("pfDockHostiles")) pEl("pfDockHostiles").value = foes;
+  if (pEl("pfDockHostilesVal")) pEl("pfDockHostilesVal").textContent = foes;
+  if (pEl("pfDockScopeTag")) pEl("pfDockScopeTag").textContent = `Lvl ${lvl} · ${rms} rms`;
+  if (pEl("pfDockSeed")) pEl("pfDockSeed").value = String(plan.seed || pEl("procSeed")?.value || "");
+
+  const fBox = pEl("pfDockFactionsSummary");
+  if (fBox) {
+    const f = plan.factions || {};
+    const rows = [
+      { name: f.goodFactionName || pEl("procFacGoodName")?.value || "City Watch", rep: "Friendly", col: "var(--pf-safe)" },
+      { name: f.guildFactionName || pEl("procFacGuildName")?.value || "Free Guild", rep: "Neutral", col: "var(--pf-gold-400)" },
+      { name: f.evilFactionName || pEl("procFacEvilName")?.value || "Antagonist", rep: "Hostile", col: "var(--pf-danger)" },
+    ];
+    fBox.innerHTML = rows.map((r) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.name)}</span>
+        <span style="font-size:11px; font-weight:700; color:${r.col}; flex-shrink:0;">${r.rep}</span>
+      </div>
+    `).join("");
+  }
+  renderThreatSparkline(plan);
+}
+
+function bindArcaneCartographerEvents() {
+  // Restore saved layout preference
+  let savedLayout = "grimoire";
+  try { savedLayout = localStorage.getItem("dmForgeStudioLayout") || "grimoire"; } catch (_) {}
+  setStudioLayoutMode(savedLayout);
+
+  document.querySelectorAll("#proceduralStudioStage [data-pf-layout]").forEach((btn) => {
+    btn.addEventListener("click", () => setStudioLayoutMode(btn.dataset.pfLayout));
+  });
+
+  // Sync dock sliders <-> Stage 02 inputs
+  const syncPair = (dockId, valId, targetId) => {
+    const d = pEl(dockId), v = pEl(valId), t = pEl(targetId);
+    if (!d || !t) return;
+    d.addEventListener("input", () => {
+      if (v) v.textContent = d.value;
+      t.value = d.value;
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+      if (pEl("pfDockScopeTag")) {
+        pEl("pfDockScopeTag").textContent = `Lvl ${pEl("pfDockLvl")?.value || 8} · ${pEl("pfDockRooms")?.value || 8} rms`;
+      }
+    });
+  };
+  syncPair("pfDockLvl", "pfDockLvlVal", "wizTargetLvl");
+  syncPair("pfDockRooms", "pfDockRoomsVal", "wizScope");
+  syncPair("pfDockHostiles", "pfDockHostilesVal", "wizNpcCount");
+
+  pEl("pfDockSeed")?.addEventListener("input", (e) => {
+    if (pEl("procSeed")) pEl("procSeed").value = e.target.value;
+  });
+  pEl("pfDockClearSeedBtn")?.addEventListener("click", () => {
+    if (pEl("pfDockSeed")) pEl("pfDockSeed").value = "";
+    if (pEl("procSeed")) pEl("procSeed").value = "";
+    pEl("wizGenerateBtn")?.click();
+  });
+  pEl("pfDockForgeBtn")?.addEventListener("click", () => {
+    if (pEl("procSeed") && pEl("pfDockSeed")) pEl("procSeed").value = pEl("pfDockSeed").value.trim();
+    pEl("wizGenerateBtn")?.click();
+  });
+
+  // Ctrl + ArrowLeft / ArrowRight steps through Seed Codex variations!
+  window.addEventListener("keydown", (e) => {
+    const stage = pEl("proceduralStudioStage");
+    if (!stage || stage.classList.contains("hidden") || !procSeedCodex.length) return;
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const inField = e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName);
+    if (inField) return;
+    e.preventDefault();
+    const curSeed = String(procState.plan?.seed || "");
+    const curIdx = Math.max(0, procSeedCodex.findIndex((x) => x.seed === curSeed));
+    const nextIdx = e.key === "ArrowRight"
+      ? (curIdx + 1) % procSeedCodex.length
+      : (curIdx - 1 + procSeedCodex.length) % procSeedCodex.length;
+    const entry = procSeedCodex[nextIdx];
+    if (entry) {
+      pushProcUndo(`Seed #${entry.seed}`);
+      applyPlanToFullStudioUi(_pfClonePlan(entry.plan));
+      renderSeedCodex();
+      showProcMapToast(`Stepped to Seed #${entry.seed} (${nextIdx + 1}/${procSeedCodex.length}).`, { undoable: true });
+    }
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindArcaneCartographerEvents);
 

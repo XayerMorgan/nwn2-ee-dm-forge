@@ -41,10 +41,29 @@ function updateCrafterHeroButton() {
     const heroName = `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file;
     btn.textContent = `⚔ Send to ${heroName}'s Backpack`;
     btn.disabled = false;
+    btn.title = `Inject this forged .uti directly into ${heroName}'s inventory`;
   } else {
-    btn.textContent = "Select a Hero on the Left to Send";
+    btn.textContent = "Select a Hero in Character Forge to Send";
     btn.disabled = true;
+    btn.title = "Open Character Forge and load a hero first to transfer this item directly into their backpack";
   }
+}
+
+function _computeCrafterRarity(spec) {
+  let maxPower = 0;
+  for (const en of spec.enchantments || []) {
+    const m = String(en.label || "").match(/\+(\d+)/);
+    const p = m ? parseInt(m[1], 10) : Math.max(1, Number(en.paramValue || 1));
+    if (p > maxPower) maxPower = p;
+  }
+  const cnt = (spec.enchantments || []).length;
+  const score = Math.max(maxPower, cnt >= 4 ? 4 : cnt);
+  if (score >= 6) return { label: "Artifact", color: "var(--pf-rarity-artifact)" };
+  if (score >= 4) return { label: "Legendary", color: "var(--pf-rarity-legendary)" };
+  if (score === 3) return { label: "Epic", color: "var(--pf-rarity-epic)" };
+  if (score === 2) return { label: "Rare", color: "var(--pf-rarity-rare)" };
+  if (score >= 1) return { label: "Uncommon", color: "var(--pf-rarity-uncommon)" };
+  return { label: "Common", color: "var(--pf-rarity-common)" };
 }
 
 function renderCrafterTooltip() {
@@ -52,21 +71,30 @@ function renderCrafterTooltip() {
   const base = getActiveBaseItem();
   const card = cEl("crafterTooltipCard");
   if (!card) return;
+  const rarity = _computeCrafterRarity(s);
+  const heroBox = cEl("crafterHeroTooltipBox");
+  const rPill = cEl("crafterRarityPill");
+  if (heroBox) heroBox.style.setProperty("--pf-rarity-color", rarity.color);
+  if (rPill) {
+    rPill.textContent = rarity.label;
+    rPill.style.setProperty("--pf-rarity-color", rarity.color);
+  }
+
   const propsHtml = s.enchantments.length
     ? s.enchantments
         .map(
           (en, i) =>
-            `<span class="prop-pill">${escapeHtml(en.label)} <button type="button" class="pill-x" data-rm-ench="${i}" title="Remove enchantment">✕</button></span>`
+            `<span class="prop-pill" style="border-color:${rarity.color};">${escapeHtml(en.label)} <button type="button" class="pill-x" data-rm-ench="${i}" title="Remove enchantment" aria-label="Remove enchantment">✕</button></span>`
         )
         .join("")
-    : `<span class="race-ids">No enchantments added yet</span>`;
+    : `<span class="race-ids" style="font-size:12px;">No enchantments added yet — forge properties below.</span>`;
 
   card.innerHTML = `
     <div class="insp-head">
-      <div class="insp-icon"><img src="/api/items/icon?id=${encodeURIComponent(s.icon || 831)}" alt="" onerror="this.parentElement.textContent='⚔'" /></div>
+      <div class="insp-icon" style="border-color:${rarity.color};"><img src="/api/items/icon?id=${encodeURIComponent(s.icon || 831)}" alt="" onerror="this.parentElement.textContent='⚔'" /></div>
       <div>
-        <div class="insp-title">${escapeHtml(s.name || "Forged Item")}</div>
-        <div class="insp-sub">${escapeHtml(base ? base.name : "")} • ${Number(s.cost || 0).toLocaleString()} gp</div>
+        <div class="insp-title" style="color:${rarity.color}; font-size:17px;">${escapeHtml(s.name || "Forged Item")}</div>
+        <div class="insp-sub" style="font-variant-numeric:tabular-nums;">${escapeHtml(base ? base.name : "")} • ${Number(s.cost || 0).toLocaleString()} gp</div>
       </div>
     </div>
     <div class="insp-props">${propsHtml}</div>

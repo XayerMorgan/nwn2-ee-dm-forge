@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.0.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.1.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -926,13 +926,21 @@
                 </article>
 
                 <article class="forge-card">
-                  <div class="card-header"><h3>Live Item Tooltip Preview</h3></div>
-                  <div id="crafterTooltipCard" class="item-inspector" style="min-height: 180px;"></div>
+                  <div class="card-header"><h3>My Forged Items Library (<code>custom_items/</code>)</h3></div>
+                  <div id="customLibraryList" class="inv-grid" style="max-height: 220px;"></div>
                 </article>
               </div>
 
-              <!-- Right: Workbench Controls -->
-              <div style="display:flex; flex-direction:column; gap:16px;">
+              <!-- Right: Hero Rarity Tooltip Card + Workbench Controls -->
+              <div style="display:flex; flex-direction:column; gap:14px;">
+                <article id="crafterHeroTooltipBox" class="ic-hero-tooltip">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:12px; font-weight:700; color:var(--pf-text-secondary); letter-spacing:0.06em; text-transform:uppercase;">Forged Item Card</span>
+                    <span id="crafterRarityPill" class="ic-rarity-pill">Common</span>
+                  </div>
+                  <div id="crafterTooltipCard" class="item-inspector" style="min-height: 120px; border:none; background:transparent; padding:0;"></div>
+                </article>
+
                 <article class="forge-card">
                   <div class="card-header"><h3>Base Item, Lore &amp; Visual Tints</h3></div>
                   <div class="mini-grid">
@@ -959,14 +967,14 @@
                       <input type="number" id="crafterIcon" min="1" max="65535" class="forge-input" />
                     </div>
                   </div>
-                  <div class="tint-row" style="margin: 6px 0 12px;">
-                    <label class="swatch-field"><span>Primary Metal</span><input type="color" id="crafterTint1" value="#d4af37" /></label>
-                    <label class="swatch-field"><span>Accent / Trim</span><input type="color" id="crafterTint2" value="#8b9bb4" /></label>
-                    <label class="swatch-field"><span>Grip / Gem</span><input type="color" id="crafterTint3" value="#5a2a27" /></label>
+                  <div class="ic-swatch-row" style="margin: 6px 0 12px;">
+                    <label class="ic-swatch-chip"><input type="color" id="crafterTint1" value="#d4af37" /><span>Primary Metal</span></label>
+                    <label class="ic-swatch-chip"><input type="color" id="crafterTint2" value="#8b9bb4" /><span>Accent / Trim</span></label>
+                    <label class="ic-swatch-chip"><input type="color" id="crafterTint3" value="#5a2a27" /><span>Grip / Gem</span></label>
                   </div>
                   <div class="field-row" style="margin-bottom:0;">
                     <label for="crafterDesc">Item Lore / Description</label>
-                    <textarea id="crafterDesc" rows="3" class="forge-input forge-textarea"></textarea>
+                    <textarea id="crafterDesc" rows="2" class="forge-input forge-textarea"></textarea>
                   </div>
                 </article>
 
@@ -987,11 +995,6 @@
                     </div>
                   </div>
                   <button id="crafterAddEnchBtn" type="button" class="pill-btn" style="width:100%; padding:9px;">+ Add Enchantment to Item</button>
-                </article>
-
-                <article class="forge-card">
-                  <div class="card-header"><h3>My Forged Items Library (<code>custom_items/</code>)</h3></div>
-                  <div id="customLibraryList" class="inv-grid" style="max-height: 180px;"></div>
                 </article>
               </div>
             </div>
@@ -1593,8 +1596,15 @@
                       </div>
                     </div>
 
-                    <!-- Right Toolbar: Zoom + Primary Re-Roll + More Overflow Menu -->
+                    <!-- Right Toolbar: Studio Layout + Zoom + Primary Re-Roll + More Overflow Menu -->
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <!-- Studio Layout Toggle: Refined Grimoire vs Arcane Cartographer (Phase 8) -->
+                      <div class="pf-seg-group" role="group" aria-label="Studio layout">
+                        <button type="button" id="pfLayoutGrimoireBtn" class="pf-tool-btn active" data-pf-layout="grimoire" aria-pressed="true" title="Refined Grimoire (2-column map + inspector)">Grimoire</button>
+                        <button type="button" id="pfLayoutCartographerBtn" class="pf-tool-btn" data-pf-layout="cartographer" aria-pressed="false" title="Arcane Cartographer (3-column studio dock + hero map + card)">Cartographer</button>
+                      </div>
+
+                      <!-- Zoom + Primary Re-Roll + More Overflow Menu -->
                       <div class="pf-seg-group" role="group" aria-label="Zoom">
                         <button type="button" id="procZoomOutBtn" class="pf-tool-btn" title="Zoom Out">−</button>
                         <button type="button" id="procZoomResetBtn" class="pf-tool-btn pf-num" title="Reset Zoom">100%</button>
@@ -1657,8 +1667,60 @@
                     </div>
                   </div>
 
-                  <!-- Map-First 2-Column Workspace (1fr Map Hero + 440px Tabbed Inspector) -->
+                  <!-- Map-First Workspace (2-Col Grimoire OR 3-Col Arcane Cartographer — Phase 8) -->
                   <div class="pf-stage3-grid">
+                    <!-- Concept A Left Parameter Dock (visible in Arcane Cartographer layout) -->
+                    <aside id="pfCartoLeftDock" class="pf-carto-dock" aria-label="Forge Parameters">
+                      <div class="pf-dock-section">
+                        <div class="pf-dock-title">
+                          <span>Forge Parameters</span>
+                          <span id="pfDockScopeTag" class="pf-num" style="font-weight:600; color:var(--pf-text-secondary);">Lvl 8 · 8 rms</span>
+                        </div>
+                        <div class="pf-slider-row">
+                          <label for="pfDockLvl"><span>Party Level</span><strong id="pfDockLvlVal" class="pf-num" style="color:var(--pf-gold-300);">8</strong></label>
+                          <input type="range" id="pfDockLvl" min="1" max="30" value="8" />
+                        </div>
+                        <div class="pf-slider-row">
+                          <label for="pfDockRooms"><span>Chambers</span><strong id="pfDockRoomsVal" class="pf-num" style="color:var(--pf-gold-300);">8</strong></label>
+                          <input type="range" id="pfDockRooms" min="3" max="20" value="8" />
+                        </div>
+                        <div class="pf-slider-row">
+                          <label for="pfDockHostiles"><span>Hostiles Target</span><strong id="pfDockHostilesVal" class="pf-num" style="color:var(--pf-gold-300);">20</strong></label>
+                          <input type="range" id="pfDockHostiles" min="5" max="40" value="20" />
+                        </div>
+                      </div>
+
+                      <!-- Threat-Curve Sparkline from Real Room CRs -->
+                      <div class="pf-dock-section">
+                        <div class="pf-dock-title">
+                          <span>Threat Curve</span>
+                          <span id="pfSparkMaxCr" class="pf-num" style="color:var(--pf-danger);">CR 12</span>
+                        </div>
+                        <div class="pf-spark-box">
+                          <svg id="pfThreatSparklineSvg" viewBox="0 0 240 54" preserveAspectRatio="none" aria-label="Chamber CR threat curve sparkline"></svg>
+                        </div>
+                      </div>
+
+                      <!-- Factions Quick Summary -->
+                      <div class="pf-dock-section">
+                        <div class="pf-dock-title">
+                          <span>Factions</span>
+                          <span style="font-size:11px; color:var(--pf-text-muted);">repute.fac</span>
+                        </div>
+                        <div id="pfDockFactionsSummary" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--pf-text-secondary);"></div>
+                      </div>
+
+                      <!-- Seed + Primary Forge Again -->
+                      <div class="pf-dock-section">
+                        <div class="pf-dock-title"><span>Seed</span></div>
+                        <div style="display:flex; gap:6px;">
+                          <input type="text" id="pfDockSeed" class="forge-input pf-num" style="padding:5px 8px; font-size:12px;" placeholder="Auto" aria-label="Quick seed" />
+                          <button type="button" id="pfDockClearSeedBtn" class="pf-tool-btn" title="Roll fresh random seed">🎲</button>
+                        </div>
+                        <button type="button" id="pfDockForgeBtn" class="lcars-cta-btn" style="width:100%; margin-top:4px; padding:9px 12px; font-size:13px;">✦ Forge Again</button>
+                      </div>
+                    </aside>
+
                     <div>
                       <div class="pf-map-stage">
                         <!-- Floating Status Chip -->
@@ -1707,7 +1769,14 @@
                           </div>
                         </div>
 
-                        <div class="preview3d-hint" id="procMapHint" style="font-size:12px;">Click a chamber to inspect • Arrow keys cycle • Enter opens Room Editor • R rotates facing</div>
+                        <div class="pf-map-legend" aria-hidden="true">
+                          <span><i class="pf-leg-dot" style="background:#4ade80;"></i>Safe spawn</span>
+                          <span><i class="pf-leg-dot" style="background:#f2cf84;"></i>Treasure</span>
+                          <span><i class="pf-leg-dot" style="background:#f43f5e;"></i>Boss</span>
+                          <span><i class="pf-leg-dot" style="background:transparent; border:1px dashed #f2cf84;"></i>Secret door</span>
+                        </div>
+
+                        <div class="preview3d-hint" id="procMapHint" style="font-size:12px; left:auto; right:12px; transform:none;">Click chamber • Arrows cycle • Enter opens Editor</div>
                       </div>
 
                       <!-- Seed Codex Filmstrip (Phase 0.3) -->
@@ -1859,6 +1928,15 @@
                           </label>
                           <div id="procRoomTrapsList" class="insp-props" style="margin-top:6px;"></div>
                         </div>
+                      </div>
+
+                      <!-- All Chambers Quick Roster (Concept A + B) -->
+                      <div class="pf-all-chambers-wrap">
+                        <div class="pf-dock-title">
+                          <span>All Chambers</span>
+                          <span id="pfAllChambersFoes" class="pf-num" style="color:var(--pf-text-secondary);">0 foes</span>
+                        </div>
+                        <div id="pfAllChambersList" class="pf-all-chambers-list" role="listbox" aria-label="All chambers in dungeon"></div>
                       </div>
 
                       <div class="hidden">

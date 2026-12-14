@@ -342,7 +342,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "5.0.0"
+APP_VERSION = "5.1.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
