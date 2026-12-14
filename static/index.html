@@ -20,7 +20,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.3.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v4.4.0</span></div>
             <h1>NWN2 EE DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1823,8 +1823,17 @@
                 </div>
               </div>
 
-              <!-- 2-COLUMN WORLD-BUILDING WORKSPACE: OVERLAY ATLAS (LEFT) + 7-PILLAR BIBLE (RIGHT) -->
-              <div style="display:grid; grid-template-columns:minmax(440px, 1.12fr) minmax(400px, 1fr); gap:16px; margin-top:14px;">
+              <!-- 4-TAB NARRATIVE STUDIO RIBBON (FICTION MAGICIAN × WORLD ANVIL) -->
+              <div class="quick-pills" role="tablist" aria-label="Narrative Builder Sections" style="margin:12px 0; gap:8px;">
+                <button type="button" class="pill-btn wl-subtab-btn active" role="tab" aria-selected="true" data-wltab="atlas">🗺️ Map Overlays &amp; 7-Pillar Bible</button>
+                <button type="button" class="pill-btn wl-subtab-btn" role="tab" aria-selected="false" data-wltab="plot">📐 Plot &amp; Mythic Arc Builder (Polti 36)</button>
+                <button type="button" class="pill-btn wl-subtab-btn" role="tab" aria-selected="false" data-wltab="dialogue">💬 Dialogue Chain &amp; Psychology</button>
+                <button type="button" class="pill-btn wl-subtab-btn" role="tab" aria-selected="false" data-wltab="script">📜 NWN2 Script Builder (.nss)</button>
+              </div>
+
+              <!-- SUB-TAB 1: WORLD MAP OVERLAYS & 7-PILLAR BIBLE -->
+              <div id="wlTab_atlas" class="wl-subtab-panel">
+              <div style="display:grid; grid-template-columns:minmax(440px, 1.12fr) minmax(400px, 1fr); gap:16px;">
                 <!-- LEFT: MULTI-LAYER WORLD MAP OVERLAYS -->
                 <article class="lcars-panel accent-teal">
                   <div class="lcars-panel-head" style="margin-bottom:8px;">
@@ -1860,6 +1869,91 @@
                   <div id="wlPillarTabs" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;"></div>
                   <div id="wlActivePillarDesc" style="font-size:11.5px; color:var(--text-dim); margin-bottom:8px;"></div>
                   <div id="wlEntriesList" style="display:flex; flex-direction:column; gap:8px; max-height:430px; overflow-y:auto;"></div>
+                </article>
+              </div>
+              </div>
+
+              <!-- SUB-TAB 2: PLOT & MYTHIC ARC BUILDER (GEORGE POLTI'S 36 + HERO'S JOURNEY / KATABASIS) -->
+              <div id="wlTab_plot" class="wl-subtab-panel hidden">
+                <article class="lcars-panel accent-gold">
+                  <div class="lcars-panel-head" style="margin-bottom:10px;">
+                    <h3>📐 GEORGE POLTI'S 36 DRAMATIC SITUATIONS &amp; MYTHIC ARC BUILDER</h3>
+                    <button type="button" id="wlGenPlotBtn" class="btn-gold" style="padding:7px 16px; font-size:12.5px;">✨ Generate Mythic Plot Arc</button>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="field-row" style="margin-bottom:0;">
+                      <label for="wlPoltiSel">George Polti Dramatic Situation (1–36)</label>
+                      <select id="wlPoltiSel" class="forge-input"></select>
+                    </div>
+                    <div class="field-row" style="margin-bottom:0;">
+                      <label for="wlMythicSel">Mythological / Narrative Structure</label>
+                      <select id="wlMythicSel" class="forge-input"></select>
+                    </div>
+                    <div class="field-row" style="margin-bottom:0;">
+                      <label for="wlPlotRealmIn">Political Geography / Realm Context</label>
+                      <input type="text" id="wlPlotRealmIn" class="forge-input" placeholder="e.g. Basalt Foundry Compact & Crag Bay" />
+                    </div>
+                  </div>
+                  <div id="wlPlotArcsList" style="display:flex; flex-direction:column; gap:10px; max-height:440px; overflow-y:auto;">
+                    <div class="empty-state" style="padding:16px;">Choose any of Polti's 36 Dramatic Situations + a Mythic Structure (e.g., <em>Hero's Journey</em> or <em>Katabasis: Into the Cave &amp; Back Out</em>) and click <strong>✨ Generate Mythic Plot Arc</strong>!</div>
+                  </div>
+                </article>
+              </div>
+
+              <!-- SUB-TAB 3: DIALOGUE CHAIN & DSM-5-TR PSYCHOLOGY BUILDER -->
+              <div id="wlTab_dialogue" class="wl-subtab-panel hidden">
+                <article class="lcars-panel accent-amethyst">
+                  <div class="lcars-panel-head" style="margin-bottom:10px;">
+                    <h3>💬 DIALOGUE CHAIN &amp; NPC PSYCHOLOGY BUILDER (DSM-5-TR PROFILES)</h3>
+                    <button type="button" id="wlGenDlgChainBtn" class="btn-gold" style="padding:7px 16px; font-size:12.5px;">✨ Build Psychological Dialogue Chain</button>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px; margin-bottom:12px;">
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlDlgNpcIn">NPC Name</label><input type="text" id="wlDlgNpcIn" class="forge-input" value="High Forgemaster Torin" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlDlgPsychSel">Psychological Profile (DSM-5-TR)</label><select id="wlDlgPsychSel" class="forge-input"></select></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlDlgFactionIn">Faction / Political Role</label><input type="text" id="wlDlgFactionIn" class="forge-input" placeholder="e.g. Basalt Foundry Compact" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlDlgTopicIn">Topic / Dramatic Tension</label><input type="text" id="wlDlgTopicIn" class="forge-input" placeholder="e.g. Missing royal seal & succession" /></div>
+                  </div>
+                  <div id="wlDlgPsychCue" style="font-size:12px; color:#c084fc; margin-bottom:10px;"></div>
+                  <div id="wlDlgChainsList" style="display:flex; flex-direction:column; gap:10px; max-height:420px; overflow-y:auto;">
+                    <div class="empty-state" style="padding:16px;">Pick an NPC &amp; Psychological Profile above, then click <strong>✨ Build Psychological Dialogue Chain</strong> to craft branching Persuade / Intimidate / Insight dialogue nodes!</div>
+                  </div>
+                </article>
+              </div>
+
+              <!-- SUB-TAB 4: NWN2 NWSCRIPT (.nss) SCENE BUILDER -->
+              <div id="wlTab_script" class="wl-subtab-panel hidden">
+                <article class="lcars-panel accent-teal">
+                  <div class="lcars-panel-head" style="margin-bottom:10px;">
+                    <h3>📜 NWN2:EE NARRATIVE SCRIPT BUILDER (.nss)</h3>
+                    <div style="display:flex; gap:6px;">
+                      <button type="button" id="wlGenScriptBtn" class="btn-gold" style="padding:7px 16px; font-size:12.5px;">⚡ Generate NWScript</button>
+                      <button type="button" id="wlCopyScriptBtn" class="pill-btn">📋 Copy .nss</button>
+                    </div>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
+                    <div class="field-row" style="margin-bottom:0;">
+                      <label for="wlScrTriggerSel">Event Trigger</label>
+                      <select id="wlScrTriggerSel" class="forge-input">
+                        <option value="OnEnter">OnEnter (Area / Trigger)</option>
+                        <option value="OnConversation">OnConversation (Dialogue Node)</option>
+                        <option value="OnDeath">OnDeath (Boss / NPC Defeated)</option>
+                        <option value="OnUse">OnUse (Placeable / Relic)</option>
+                      </select>
+                    </div>
+                    <div class="field-row" style="margin-bottom:0;">
+                      <label for="wlScrActionSel">Narrative Action</label>
+                      <select id="wlScrActionSel" class="forge-input">
+                        <option value="journal_advance">Advance Quest Journal</option>
+                        <option value="spawn_ambush">Spawn Hostile Ambush</option>
+                        <option value="faction_shift">Shift Faction Reputation</option>
+                        <option value="vfx_storm">Trigger Lightning &amp; Storm</option>
+                        <option value="unlock_portal">Unlock &amp; Open Secret Door</option>
+                      </select>
+                    </div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlScrTagIn">Target Tag / ResRef</label><input type="text" id="wlScrTagIn" class="forge-input" value="boss_npc" /></div>
+                    <div class="field-row" style="margin-bottom:0;"><label for="wlScrJrlIn">Journal Quest Tag</label><input type="text" id="wlScrJrlIn" class="forge-input" value="main_quest" /></div>
+                  </div>
+                  <textarea id="wlScrCodeOut" rows="13" class="forge-input" style="font-family:Consolas,monospace; font-size:12px; color:#99f6e4;" readonly placeholder="// Click ⚡ Generate NWScript to build ready-to-compile NWN2:EE .nss code..."></textarea>
                 </article>
               </div>
             </div>

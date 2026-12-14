@@ -6,6 +6,9 @@
     initialized: false,
     pillarsMeta: [],
     overlayLayers: [],
+    polti36: [],
+    mythicStructures: [],
+    psychologyProfiles: [],
     activePillar: "history",
     activeLayer: "climate",
     visibleLayers: { climate: true, political: true, ethnic: false, religion: false, trade: false },
@@ -318,6 +321,139 @@
         }
       } catch (err) { showToast(err.message, true); }
     });
+
+    // 4-Tab Narrative Studio Switching
+    document.querySelectorAll(".wl-subtab-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const tab = b.dataset.wltab;
+        document.querySelectorAll(".wl-subtab-btn").forEach((x) => {
+          const on = x.dataset.wltab === tab;
+          x.classList.toggle("active", on);
+          x.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".wl-subtab-panel").forEach((p) => {
+          p.classList.toggle("hidden", p.id !== `wlTab_${tab}`);
+        });
+      });
+    });
+
+    // Polti 36 + Mythic Arc Builder
+    wlEl("wlGenPlotBtn")?.addEventListener("click", async () => {
+      const btn = wlEl("wlGenPlotBtn");
+      btn.disabled = true; btn.textContent = "✨ Forging Arc...";
+      try {
+        const res = await wlPost("/api/world/lore/plot", {
+          worldName: wlState.bible?.worldName || "The Obsidian Citadels",
+          worldSeed: wlState.bible?.worldSeed || "",
+          poltiId: parseInt(wlEl("wlPoltiSel")?.value || "1", 10),
+          structureId: wlEl("wlMythicSel")?.value || "heros_journey",
+          realmContext: wlEl("wlPlotRealmIn")?.value.trim() || "",
+          aiConfig: getAiCfg(),
+        });
+        if (res.arc) {
+          wlState.bible.plotArcs = wlState.bible.plotArcs || [];
+          wlState.bible.plotArcs.unshift(res.arc);
+          renderPlotArcs();
+          showToast(`📐 Generated "${res.arc.title}" (${res.source.toUpperCase()})!`);
+        }
+      } catch (err) { showToast(err.message, true); }
+      finally { btn.disabled = false; btn.textContent = "✨ Generate Mythic Plot Arc"; }
+    });
+
+    // Dialogue Chain & DSM-5-TR Psychology Builder
+    wlEl("wlDlgPsychSel")?.addEventListener("change", updatePsychCue);
+    wlEl("wlGenDlgChainBtn")?.addEventListener("click", async () => {
+      const btn = wlEl("wlGenDlgChainBtn");
+      btn.disabled = true; btn.textContent = "✨ Writing Dialogue...";
+      try {
+        const res = await wlPost("/api/world/lore/dialogue-chain", {
+          npcName: wlEl("wlDlgNpcIn")?.value.trim() || "High Forgemaster Torin",
+          psychologyId: wlEl("wlDlgPsychSel")?.value || "none",
+          factionContext: wlEl("wlDlgFactionIn")?.value.trim() || "",
+          topic: wlEl("wlDlgTopicIn")?.value.trim() || "",
+          aiConfig: getAiCfg(),
+        });
+        if (res.chain) {
+          wlState.bible.dialogueChains = wlState.bible.dialogueChains || [];
+          wlState.bible.dialogueChains.unshift(res.chain);
+          renderDialogueChains();
+          showToast(`💬 Built psychological dialogue chain for ${res.chain.npcName}!`);
+        }
+      } catch (err) { showToast(err.message, true); }
+      finally { btn.disabled = false; btn.textContent = "✨ Build Psychological Dialogue Chain"; }
+    });
+
+    // NWScript (.nss) Scene Builder
+    wlEl("wlGenScriptBtn")?.addEventListener("click", async () => {
+      try {
+        const res = await wlPost("/api/world/lore/script", {
+          trigger: wlEl("wlScrTriggerSel")?.value || "OnEnter",
+          action: wlEl("wlScrActionSel")?.value || "journal_advance",
+          targetTag: wlEl("wlScrTagIn")?.value.trim() || "boss_npc",
+          journalTag: wlEl("wlScrJrlIn")?.value.trim() || "main_quest",
+          notes: `${wlState.bible?.worldName || "World"} narrative beat`,
+        });
+        if (wlEl("wlScrCodeOut")) wlEl("wlScrCodeOut").value = res.code || "";
+        showToast(`📜 Generated ${res.filename}!`);
+      } catch (err) { showToast(err.message, true); }
+    });
+    wlEl("wlCopyScriptBtn")?.addEventListener("click", () => {
+      const code = wlEl("wlScrCodeOut")?.value || "";
+      if (!code) return showToast("Generate a script first!", true);
+      navigator.clipboard?.writeText(code).then(() => showToast("📋 Copied NWN2 NWScript (.nss) to clipboard!"));
+    });
+  }
+
+  function updatePsychCue() {
+    const id = wlEl("wlDlgPsychSel")?.value || "none";
+    const p = wlState.psychologyProfiles.find((x) => x.id === id);
+    if (wlEl("wlDlgPsychCue") && p) {
+      wlEl("wlDlgPsychCue").textContent = `🧠 Roleplay & Behavioral Cue (${p.group}): ${p.rpCue}`;
+    }
+  }
+
+  function renderPlotArcs() {
+    const box = wlEl("wlPlotArcsList");
+    const arcs = wlState.bible?.plotArcs || [];
+    if (!box || !arcs.length) return;
+    box.innerHTML = "";
+    arcs.forEach((a) => {
+      const card = document.createElement("div");
+      card.style.cssText = "padding:12px; border-radius:10px; background:rgba(15,13,24,0.86); border:1px solid var(--border-gold);";
+      const beatsHtml = (a.beats || []).map((b) => `<div style="padding:5px 8px; border-left:2px solid #2dd4bf; margin-top:5px; font-size:12px;"><strong style="color:#5eead4;">${escH(b.stage)}</strong> <span style="color:var(--text-dim);">(${escH(b.location || "")})</span><div>${escH(b.summary)}</div></div>`).join("");
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <strong style="color:var(--gold-bright); font-size:14px;">📐 ${escH(a.title)}</strong>
+          <span class="tag-gold" style="font-size:11px;">Polti ${escH(a.polti)} • ${escH(a.structure)}</span>
+        </div>
+        <p style="font-size:12.5px; color:var(--text-muted); margin:6px 0;">${escH(a.premise)}</p>
+        ${beatsHtml}
+      `;
+      box.appendChild(card);
+    });
+  }
+
+  function renderDialogueChains() {
+    const box = wlEl("wlDlgChainsList");
+    const chains = wlState.bible?.dialogueChains || [];
+    if (!box || !chains.length) return;
+    box.innerHTML = "";
+    chains.forEach((ch) => {
+      const card = document.createElement("div");
+      card.style.cssText = "padding:12px; border-radius:10px; background:rgba(15,13,24,0.86); border:1px solid rgba(192,132,252,0.45);";
+      const nodesHtml = (ch.nodes || []).map((nd) => {
+        const chHtml = (nd.choices || []).map((c) => `<div style="margin-left:14px; margin-top:5px; padding:5px 8px; border-left:2px solid var(--gold); font-size:12px;"><strong style="color:var(--gold-bright);">[${escH(c.tag || "Choice")}] Player:</strong> "${escH(c.player)}"<div style="color:#cbd5e1; margin-top:2px;">↳ <em>${escH(ch.npcName)}:</em> "${escH(c.nextNpc)}"</div></div>`).join("");
+        return `<div style="margin-top:6px;"><div style="font-size:12.5px; color:#f4efe6;"><strong>${escH(ch.npcName)}:</strong> "${escH(nd.npcLine)}"</div>${chHtml}</div>`;
+      }).join("");
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <strong style="color:#e9d5ff; font-size:13.5px;">💬 ${escH(ch.npcName)} — ${escH(ch.topic || "Dialogue Chain")}</strong>
+          <span class="tag-gold" style="font-size:11px;">🧠 ${escH(ch.psychology)}</span>
+        </div>
+        ${nodesHtml}
+      `;
+      box.appendChild(card);
+    });
   }
 
   async function initWorldLore() {
@@ -330,10 +466,23 @@
         const meta = await wlGet("/api/world/lore/meta");
         wlState.pillarsMeta = meta.pillars || [];
         wlState.overlayLayers = meta.overlayLayers || [];
+        wlState.polti36 = meta.polti36 || [];
+        wlState.mythicStructures = meta.mythicStructures || [];
+        wlState.psychologyProfiles = meta.psychologyProfiles || [];
         wlState.bible = meta.defaultBible;
         wlState.googleDriveFolder = meta.googleDriveFolder || "";
         if (wlEl("wlWorldName")) wlEl("wlWorldName").value = wlState.bible.worldName || "";
         if (wlEl("wlWorldSeed")) wlEl("wlWorldSeed").value = wlState.bible.worldSeed || "";
+        if (wlEl("wlPoltiSel")) {
+          wlEl("wlPoltiSel").innerHTML = wlState.polti36.map((p) => `<option value="${p.id}">#${p.id} ${escH(p.name)} — ${escH(p.elements)}</option>`).join("");
+        }
+        if (wlEl("wlMythicSel")) {
+          wlEl("wlMythicSel").innerHTML = wlState.mythicStructures.map((s) => `<option value="${s.id}">${escH(s.name)}</option>`).join("");
+        }
+        if (wlEl("wlDlgPsychSel")) {
+          wlEl("wlDlgPsychSel").innerHTML = wlState.psychologyProfiles.map((p) => `<option value="${p.id}">${escH(p.name)}</option>`).join("");
+          updatePsychCue();
+        }
         if (wlEl("wlGdriveStatusLbl")) {
           wlEl("wlGdriveStatusLbl").textContent = wlState.googleDriveFolder
             ? `☁️ Google Drive Detected: ${wlState.googleDriveFolder}`

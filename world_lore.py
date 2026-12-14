@@ -76,6 +76,113 @@ OVERLAY_LAYERS: List[Dict[str, str]] = [
     {"key": "trade", "label": "⛵ Trade Routes & Resources", "color": "#fb7185"},
 ]
 
+# George Polti's 36 Dramatic Situations (Complete Classic Catalog)
+POLTI_36_SITUATIONS: List[Dict[str, Any]] = [
+    {"id": 1, "name": "Supplication", "elements": "Persecutor, Suppliant, Power in Authority"},
+    {"id": 2, "name": "Deliverance", "elements": "Unfortunate, Threatener, Rescuer"},
+    {"id": 3, "name": "Crime Pursued by Vengeance", "elements": "Criminal, Avenger"},
+    {"id": 4, "name": "Vengeance Taken for Kin upon Kin", "elements": "Guilty Kinsman, Avenging Kinsman, Remembrance of Victim"},
+    {"id": 5, "name": "Pursuit", "elements": "Punishment, Fugitive"},
+    {"id": 6, "name": "Disaster", "elements": "Vanquished Power, Victorious Enemy or Messenger"},
+    {"id": 7, "name": "Falling Prey to Cruelty or Misfortune", "elements": "Unfortunate, Master or Misfortune"},
+    {"id": 8, "name": "Revolt", "elements": "Tyrant, Conspirator"},
+    {"id": 9, "name": "Daring Enterprise", "elements": "Bold Leader, Object, Adversary"},
+    {"id": 10, "name": "Abduction", "elements": "Abductor, Abducted, Guardian"},
+    {"id": 11, "name": "The Enigma", "elements": "Interrogator, Seeker, Problem"},
+    {"id": 12, "name": "Obtaining", "elements": "Solicitor, Adversary (or Arbitrator & Opposing Parties)"},
+    {"id": 13, "name": "Enmity of Kin", "elements": "Malevolent Kinsman, Hated or Reciprocally Hating Kinsman"},
+    {"id": 14, "name": "Rivalry of Kin", "elements": "Preferred Kinsman, Rejected Kinsman, Object of Rivalry"},
+    {"id": 15, "name": "Murderous Adultery", "elements": "Two Adulterers, Betrayed Spouse"},
+    {"id": 16, "name": "Madness", "elements": "Madman, Victim"},
+    {"id": 17, "name": "Fatal Imprudence", "elements": "Imprudent Person, Victim or Object Lost"},
+    {"id": 18, "name": "Involuntary Crimes of Love", "elements": "Lover, Beloved, Revealer"},
+    {"id": 19, "name": "Slaying of a Kin Unrecognized", "elements": "Slayer, Unrecognized Victim"},
+    {"id": 20, "name": "Self-Sacrifice for an Ideal", "elements": "Hero, Ideal, Creditor or Person/Thing Sacrificed"},
+    {"id": 21, "name": "Self-Sacrifice for Kin", "elements": "Hero, Kinsman, Creditor or Person/Thing Sacrificed"},
+    {"id": 22, "name": "All Sacrificed for a Passion", "elements": "Lover, Object of Fatal Passion, Person/Thing Sacrificed"},
+    {"id": 23, "name": "Necessity of Sacrificing Loved Ones", "elements": "Hero, Beloved Victim, Necessity for Sacrifice"},
+    {"id": 24, "name": "Rivalry of Superior and Inferior", "elements": "Superior Rival, Inferior Rival, Object"},
+    {"id": 25, "name": "Adultery", "elements": "Deceived Spouse, Two Adulterers"},
+    {"id": 26, "name": "Crimes of Love", "elements": "Lover, Beloved (Forbidden Bond)"},
+    {"id": 27, "name": "Discovery of the Dishonor of a Loved One", "elements": "Discoverer, Guilty One"},
+    {"id": 28, "name": "Obstacles to Love", "elements": "Two Lovers, Obstacle (Family, Law, Faction)"},
+    {"id": 29, "name": "An Enemy Loved", "elements": "Beloved Enemy, Lover, Hater"},
+    {"id": 30, "name": "Ambition", "elements": "Ambitious Person, Thing Coveted, Adversary"},
+    {"id": 31, "name": "Conflict with a God", "elements": "Mortal, Immortal / Divine Power"},
+    {"id": 32, "name": "Mistaken Jealousy", "elements": "Jealous One, Object, Supposed Accomplice, Author of Mistake"},
+    {"id": 33, "name": "Erroneous Judgment", "elements": "Mistaken One, Victim of Mistake, Cause, Guilty One"},
+    {"id": 34, "name": "Remorse", "elements": "Culprit, Victim or Sin, Interrogator"},
+    {"id": 35, "name": "Recovery of a Lost One", "elements": "Seeker, One Found"},
+    {"id": 36, "name": "Loss of Loved Ones", "elements": "Kinsman Slain, Kinsman Spectator, Executioner"},
+]
+
+# Foundational Mythological & Narrative Structures
+MYTHIC_STRUCTURES: List[Dict[str, Any]] = [
+    {
+        "id": "heros_journey",
+        "name": "Hero's Journey (Monomyth — Joseph Campbell)",
+        "beats": [
+            "1. Ordinary World", "2. Call to Adventure", "3. Refusal of the Call", "4. Meeting the Mentor",
+            "5. Crossing the First Threshold", "6. Tests, Allies & Enemies", "7. Approach to the Inmost Cave",
+            "8. The Ordeal (Death & Rebirth)", "9. Reward (Seizing the Sword)", "10. The Road Back",
+            "11. Resurrection", "12. Return with the Elixir",
+        ],
+    },
+    {
+        "id": "katabasis",
+        "name": "Katabasis — Down Into the Cave & Back Out (Underworld Descent)",
+        "beats": [
+            "1. The Upper-World Crisis", "2. Finding the Gate / Ferryman", "3. Descent Through Thresholds",
+            "4. Confronting the Shadow / Lord of the Deep", "5. Paying the Price / Claiming Forbidden Knowledge",
+            "6. The Ascent & Looking Back Test", "7. Emergent Transformation in the Living World",
+        ],
+    },
+    {
+        "id": "story_circle",
+        "name": "8-Step Story Circle (Dan Harmon)",
+        "beats": [
+            "1. Zone of Comfort (You)", "2. Desire / Need", "3. Unfamiliar Situation (Go)",
+            "4. Adaptation & Trials (Search)", "5. Getting What They Wanted (Find)",
+            "6. Paying a Heavy Price (Take)", "7. Return to Familiar Situation", "8. Having Changed",
+        ],
+    },
+    {
+        "id": "five_act_tragedy",
+        "name": "Five-Act Dramatic / Political Tragedy (Freytag / Shakespeare)",
+        "beats": [
+            "Act I: Exposition & Political Balance", "Act II: Rising Action & Conspiracy",
+            "Act III: Climax & Fatal Turning Point", "Act IV: Falling Action & Unraveling Alliances",
+            "Act V: Catastrophe, Reckoning & New Order",
+        ],
+    },
+    {
+        "id": "kishotenketsu",
+        "name": "Kishotenketsu (4-Act Twist Without Binary Conflict)",
+        "beats": [
+            "1. Ki (Introduction of Setting & Cast)", "2. Sho (Development of Daily Tension)",
+            "3. Ten (Unexpected Perspective Twist)", "4. Ketsu (Reconciliation & New Meaning)",
+        ],
+    },
+]
+
+# DSM-5-TR Inspired Fictional Character Psychology Profiles (Note: DSM-5-TR is the current clinical edition; no DSM-6 exists yet)
+PSYCHOLOGY_PROFILES: List[Dict[str, str]] = [
+    {"id": "none", "name": "Balanced / Pragmatic", "group": "Baseline", "rpCue": "Measured, rational, weighs risks against survival and duty."},
+    {"id": "narcissistic", "name": "Narcissistic Grandiosity (Cluster B)", "group": "Personality", "rpCue": "Craves admiration, views allies as instruments, reacts with cold fury to slights."},
+    {"id": "paranoid", "name": "Paranoid Hypervigilance (Cluster A)", "group": "Personality", "rpCue": "Suspects betrayal behind every gift; tests loyalty with traps and half-truths."},
+    {"id": "ocd_rigidity", "name": "Obsessive-Compulsive Rigidity (OCPD)", "group": "Personality", "rpCue": "Fixated on order, ledgers, oaths, and exact wording; paralyzed when rules break."},
+    {"id": "machiavellian", "name": "Antisocial / Machiavellian Detachment", "group": "Personality", "rpCue": "Charming, remorseless, treats morality as leverage and people as assets."},
+    {"id": "ptsd_shock", "name": "Trauma & Battle-Shock (PTSD)", "group": "Trauma", "rpCue": "Startled by triggers from past siege/loss; alternates between numbness and fierce protectiveness."},
+    {"id": "dissociative", "name": "Dissociative Memory Fracture", "group": "Dissociative", "rpCue": "Gaps in personal history; speaks as though watching themselves from outside."},
+    {"id": "delusional_destiny", "name": "Delusions of Divine Destiny", "group": "Thought", "rpCue": "Unshakably convinced they alone were chosen to avert apocalypse, justifying any cruelty."},
+    {"id": "melancholia", "name": "Persistent Melancholia / Grief", "group": "Mood", "rpCue": "Haunted by a lost kingdom or loved one; fatalistic, poetic, slow to hope."},
+    {"id": "manic_zeal", "name": "Bipolar / Manic Inventive Zeal", "group": "Mood", "rpCue": "Rapid-fire grand schemes, sleepless brilliance, followed by sudden brooding crashes."},
+    {"id": "hoarding", "name": "Compulsive Relic Hoarding", "group": "Obsessive", "rpCue": "Cannot part with artifacts, keys, or memories; guards vaults obsessively."},
+    {"id": "dependent", "name": "Dependent Devotion / Cult Loyalty", "group": "Personality", "rpCue": "Terrified of abandonment; obeys a stronger patron even against self-interest."},
+    {"id": "avoidant", "name": "Avoidant / Exiled Shame", "group": "Personality", "rpCue": "Hides behind masks, intermediaries, or locked towers out of fear of judgment."},
+    {"id": "borderline_volatility", "name": "Volatile Idealization & Devaluation", "group": "Personality", "rpCue": "Swings rapidly from fierce adoration of the party to bitter wrath if disappointed."},
+]
+
 
 def default_world_bible(world_name: str = "The Obsidian Citadels") -> Dict[str, Any]:
     return {
@@ -107,12 +214,15 @@ def default_world_bible(world_name: str = "The Obsidian Citadels") -> Dict[str, 
                 {"name": "The Salt-Ledger Guild", "subtitle": "Merchant Syndicate", "summary": "Controls harbor tariffs across Brorn-Gar, Kekdum, and Thurelk-Holm."}
             ],
             "dramatisPersonae": [
-                {"name": "High Forgemaster Torin", "subtitle": "Ruler of Huzg-Citadel", "summary": "Aging dwarven monarch struggling to unite his rival heirs before a maritime war erupts."}
+                {"name": "High Forgemaster Torin", "subtitle": "Ruler of Huzg-Citadel", "psychology": "ocd_rigidity", "summary": "Aging dwarven monarch struggling to unite his rival heirs before a maritime war erupts."}
             ],
             "geography": [
                 {"name": "The Crag Bay & Central Maelstrom", "subtitle": "Temperate Maritime / Sub-Arctic North", "summary": "Treacherous cold-water straits rich in obsidian glass, deep-iron ore, and storm-amber."}
             ],
         },
+        "plotArcs": [],
+        "dialogueChains": [],
+        "scripts": [],
     }
 
 
@@ -253,3 +363,161 @@ def sync_world_bible_to_google_drive(bible: Dict[str, Any], target_dir: str) -> 
         "markdownFile": str(md_path),
         "jsonFile": str(json_path),
     }
+
+
+def generate_narrative_plot_arc(
+    world_name: str,
+    world_seed: str,
+    polti_id: int,
+    structure_id: str,
+    realm_context: str,
+    ai_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Generate a full mythic + Polti 36 plot arc grounded in the world's political geography."""
+    polti = next((p for p in POLTI_36_SITUATIONS if p["id"] == int(polti_id)), POLTI_36_SITUATIONS[0])
+    struct = next((s for s in MYTHIC_STRUCTURES if s["id"] == structure_id), MYTHIC_STRUCTURES[0])
+    beats_list = struct["beats"]
+
+    prompt = (
+        f"You are a Master Narrative Designer building a campaign plot arc for '{world_name}'.\n"
+        f"World Premise: {world_seed}\n"
+        f"Political Geography / Realm Focus: {realm_context or 'The contested borderlands and capital'}\n"
+        f"George Polti Dramatic Situation #{polti['id']}: {polti['name']} (Key Elements: {polti['elements']})\n"
+        f"Mythic Structure: {struct['name']}\n"
+        f"Required Beats: {json.dumps(beats_list)}\n\n"
+        "Return ONLY valid JSON: {\"title\": \"3-6 word Epic Campaign Arc Title\", "
+        "\"premise\": \"2-3 sentence geopolitical synopsis\", "
+        "\"beats\": [{\"stage\": \"exact beat name\", \"location\": \"specific place in the world\", \"summary\": \"2 vivid sentences of what happens and the player choice\"}]}"
+    )
+    if ai_cfg.get("useAi", True):
+        raw, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You are a master mythologist and tabletop RPG plot architect. Return ONLY strict JSON.",
+            user_prompt=prompt,
+            temperature=0.88,
+            max_tokens=1800,
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            action_label=f"Plot Arc: Polti #{polti['id']} ({polti['name']})",
+            creative_diversity=True,
+        )
+        parsed = _extract_json_block(raw) if (raw and not err) else None
+        if isinstance(parsed, dict) and isinstance(parsed.get("beats"), list) and parsed["beats"]:
+            return {
+                "ok": True,
+                "source": "ai",
+                "arc": {
+                    "title": str(parsed.get("title") or f"{polti['name']} of {world_name}"),
+                    "polti": f"#{polti['id']} {polti['name']}",
+                    "structure": struct["name"],
+                    "realm": realm_context,
+                    "premise": str(parsed.get("premise") or ""),
+                    "beats": parsed["beats"][:14],
+                },
+            }
+
+    return {
+        "ok": True,
+        "source": "offline",
+        "arc": {
+            "title": f"{polti['name']} in {realm_context or world_name}",
+            "polti": f"#{polti['id']} {polti['name']}",
+            "structure": struct["name"],
+            "realm": realm_context or world_name,
+            "premise": f"A {polti['name'].lower()} crisis ({polti['elements']}) erupts across {realm_context or world_name}, forcing the heroes to descend into danger and reshape the political balance.",
+            "beats": [
+                {"stage": b, "location": realm_context or world_name, "summary": f"Plot beat for {b} driven by {polti['name']} ({polti['elements']})."}
+                for b in beats_list
+            ],
+        },
+    }
+
+
+def generate_dialogue_chain(
+    npc_name: str,
+    psychology_id: str,
+    faction_context: str,
+    topic: str,
+    ai_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Generate a branching NWN2-ready dialogue chain colored by the NPC's DSM-5-TR psychological profile."""
+    psych = next((p for p in PSYCHOLOGY_PROFILES if p["id"] == psychology_id), PSYCHOLOGY_PROFILES[0])
+    prompt = (
+        f"Write a branching Neverwinter Nights 2 dialogue tree for NPC '{npc_name}'.\n"
+        f"Psychological Profile: {psych['name']} — {psych['rpCue']}\n"
+        f"Faction / Political Context: {faction_context or 'Local power broker'}\n"
+        f"Conversation Topic / Situation: {topic or 'The party seeks information or an alliance'}\n\n"
+        "Return ONLY valid JSON: {\"npcName\": \"...\", \"psychology\": \"...\", \"nodes\": ["
+        "{\"id\": \"node_1\", \"npcLine\": \"...\", \"choices\": ["
+        "{\"player\": \"Diplomatic / Empathetic reply\", \"nextNpc\": \"NPC response reflecting their psychology\", \"tag\": \"Persuade\"},"
+        "{\"player\": \"Blunt / Intimidating reply\", \"nextNpc\": \"NPC response\", \"tag\": \"Intimidate\"},"
+        "{\"player\": \"Probe their secret / wound\", \"nextNpc\": \"NPC guarded reaction\", \"tag\": \"Insight\"}"
+        "]}]}"
+    )
+    if ai_cfg.get("useAi", True):
+        raw, err = call_lm_studio_chat(
+            base_url=str(ai_cfg.get("baseUrl", DEFAULT_LM_ENDPOINTS[0]["url"])),
+            model=str(ai_cfg.get("model", "")),
+            system_prompt="You write deeply psychological, authentic RPG dialogue trees. Return ONLY strict JSON.",
+            user_prompt=prompt,
+            temperature=0.85,
+            max_tokens=1400,
+            api_key=str(ai_cfg.get("apiKey", "lm-studio")),
+            action_label=f"Dialogue Chain: {npc_name}",
+            creative_diversity=True,
+        )
+        parsed = _extract_json_block(raw) if (raw and not err) else None
+        if isinstance(parsed, dict) and isinstance(parsed.get("nodes"), list) and parsed["nodes"]:
+            return {"ok": True, "source": "ai", "chain": {"npcName": npc_name, "psychology": psych["name"], "topic": topic, "nodes": parsed["nodes"][:6]}}
+
+    return {
+        "ok": True,
+        "source": "offline",
+        "chain": {
+            "npcName": npc_name,
+            "psychology": psych["name"],
+            "topic": topic,
+            "nodes": [
+                {
+                    "id": "node_1",
+                    "npcLine": f"You dare approach me regarding {topic or 'these affairs'}? Speak carefully — I know how {faction_context or 'this realm'} treats the careless.",
+                    "choices": [
+                        {"player": "We come in good faith to hear your side.", "nextNpc": "Good faith is rare currency here. Prove it, and I may open the ledger.", "tag": "Persuade"},
+                        {"player": "Drop the facade and tell us what you're hiding.", "nextNpc": "Careful! Press me further and you'll find my guards less patient than I am.", "tag": "Intimidate"},
+                        {"player": "I can see this weighs heavily on you. What really happened?", "nextNpc": "...You notice too much. Very well — listen closely.", "tag": "Insight"},
+                    ],
+                }
+            ],
+        },
+    }
+
+
+def generate_nwscript_from_spec(
+    trigger_type: str,
+    action_type: str,
+    target_tag: str,
+    journal_tag: str,
+    notes: str,
+) -> Dict[str, Any]:
+    """Generate clean, ready-to-compile NWN2:EE NWScript (.nss) tied to narrative plot beats."""
+    safe_tag = re.sub(r"[^A-Za-z0-9_]", "_", target_tag or "boss_npc")[:32]
+    safe_jrl = re.sub(r"[^A-Za-z0-9_]", "_", journal_tag or "main_quest")[:32]
+    comment = f"// NWN2:EE Narrative Script — Trigger: {trigger_type} | Action: {action_type}\n// Notes: {notes or 'Auto-generated by NWN2 EE DM Forge'}\n"
+
+    action_body = {
+        "journal_advance": f'    AddJournalQuestEntry("{safe_jrl}", 20, oPC, TRUE, TRUE);\n    SendMessageToPC(oPC, "Your journal has been updated.");',
+        "spawn_ambush": f'    location lLoc = GetLocation(oPC);\n    object oFoe = CreateObject(OBJECT_TYPE_CREATURE, "{safe_tag}", lLoc, TRUE);\n    AssignCommand(oFoe, ActionAttack(oPC));',
+        "faction_shift": f'    object oTarget = GetObjectByTag("{safe_tag}");\n    if (GetIsObjectValid(oTarget)) AdjustReputation(oPC, oTarget, -50);',
+        "vfx_storm": '    ApplyEffectAtLocation(DURATION_TYPE_INSTANT, EffectVisualEffect(VFX_FNF_ELECTRIC_EXPLOSION), GetLocation(oPC));\n    SetWeather(GetArea(oPC), WEATHER_RAIN);',
+        "unlock_portal": f'    object oDoor = GetObjectByTag("{safe_tag}");\n    if (GetIsObjectValid(oDoor)) {{ SetLocked(oDoor, FALSE); AssignCommand(oDoor, ActionOpenDoor(oDoor)); }}',
+    }.get(action_type, f'    SendMessageToPC(oPC, "Narrative event triggered: {safe_tag}");')
+
+    pc_getter = {
+        "OnEnter": "    object oPC = GetEnteringObject();\n    if (!GetIsPC(oPC)) return;",
+        "OnDeath": "    object oPC = GetLastKiller();\n    if (!GetIsPC(oPC)) oPC = GetFirstPC();",
+        "OnConversation": "    object oPC = GetPCSpeaker();\n    if (!GetIsObjectValid(oPC)) return;",
+        "OnUse": "    object oPC = GetLastUsedBy();\n    if (!GetIsPC(oPC)) return;",
+    }.get(trigger_type, "    object oPC = GetFirstPC();")
+
+    code = f"{comment}\nvoid main()\n{{\n{pc_getter}\n    if (GetLocalInt(OBJECT_SELF, \"NW_FIRED_{safe_tag}\")) return;\n    SetLocalInt(OBJECT_SELF, \"NW_FIRED_{safe_tag}\", 1);\n{action_body}\n}}\n"
+    return {"ok": True, "filename": f"scr_{safe_tag.lower()}.nss", "code": code}

@@ -91,11 +91,17 @@ from procedural_studio import (
 )
 from world_stitcher import scan_world_map_with_vision, stitch_nwn2_campaign
 from world_lore import (
+    MYTHIC_STRUCTURES,
     OVERLAY_LAYERS,
+    POLTI_36_SITUATIONS,
+    PSYCHOLOGY_PROFILES,
     WORLD_PILLAR_META,
     default_world_bible,
     detect_google_drive_folder,
     export_world_bible_markdown,
+    generate_dialogue_chain,
+    generate_narrative_plot_arc,
+    generate_nwscript_from_spec,
     generate_world_pillar_with_ai,
     sync_world_bible_to_google_drive,
 )
@@ -336,7 +342,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "4.3.0"
+APP_VERSION = "4.4.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1317,6 +1323,9 @@ class ForgeHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "pillars": WORLD_PILLAR_META,
                     "overlayLayers": OVERLAY_LAYERS,
+                    "polti36": POLTI_36_SITUATIONS,
+                    "mythicStructures": MYTHIC_STRUCTURES,
+                    "psychologyProfiles": PSYCHOLOGY_PROFILES,
                     "defaultBible": default_world_bible(),
                     "googleDriveFolder": detect_google_drive_folder(),
                 })
@@ -1670,6 +1679,40 @@ class ForgeHandler(BaseHTTPRequestHandler):
                     world_seed=str(body.get("worldSeed", "")),
                     pillar_key=str(body.get("pillar", "history")),
                     ai_cfg=body.get("aiConfig", {}),
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/world/lore/plot":
+                res = generate_narrative_plot_arc(
+                    world_name=str(body.get("worldName", "The Obsidian Citadels")),
+                    world_seed=str(body.get("worldSeed", "")),
+                    polti_id=int(body.get("poltiId", 1)),
+                    structure_id=str(body.get("structureId", "heros_journey")),
+                    realm_context=str(body.get("realmContext", "")),
+                    ai_cfg=body.get("aiConfig", {}),
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/world/lore/dialogue-chain":
+                res = generate_dialogue_chain(
+                    npc_name=str(body.get("npcName", "High Forgemaster Torin")),
+                    psychology_id=str(body.get("psychologyId", "none")),
+                    faction_context=str(body.get("factionContext", "")),
+                    topic=str(body.get("topic", "")),
+                    ai_cfg=body.get("aiConfig", {}),
+                )
+                self.send_json(res)
+                return
+
+            if route == "/api/world/lore/script":
+                res = generate_nwscript_from_spec(
+                    trigger_type=str(body.get("trigger", "OnEnter")),
+                    action_type=str(body.get("action", "journal_advance")),
+                    target_tag=str(body.get("targetTag", "boss_npc")),
+                    journal_tag=str(body.get("journalTag", "main_quest")),
+                    notes=str(body.get("notes", "")),
                 )
                 self.send_json(res)
                 return
