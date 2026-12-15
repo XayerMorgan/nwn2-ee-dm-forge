@@ -1001,7 +1001,13 @@ function startNewBlankModule(silent = false) {
       },
     ],
     edges: [],
-    spatialGrid: { size: N, cellMeters: 10.0, tiles: {}, buildings: [], props: [] },
+    spatialGrid: {
+      size: N,
+      cellMeters: 10.0,
+      tiles: { "5,5": "plaza", "6,5": "plaza", "5,6": "plaza", "6,6": "plaza" },
+      buildings: [{ id: "bldg_1", roomId: "room_1", archetype: "entrance", col: 5, row: 5, facing: "S" }],
+      props: [],
+    },
   };
   procState.selectedRoomId = "room_1";
   pEl("procAiNote").textContent = "Blank Canvas Ready";
@@ -2908,7 +2914,7 @@ async function runStoryExtraction(advanceToStage2 = false) {
     const res = await apiPostWithTimeout("/api/procedural/extract-story", {
       story,
       aiConfig: aiCfg,
-    }, 20000);
+    }, aiCfg.useAi ? 120000 : 20000);
     if (res.moduleTitle) {
       const themeEl = pEl("procTheme");
       if (themeEl && themeEl.dataset.userEdited !== "1") {
@@ -3027,8 +3033,9 @@ function bindProceduralEvents() {
   pEl("procModeOfflineBtn")?.addEventListener("click", () => {
     const cb = pEl("procUseAi");
     if (cb) cb.checked = false;
+    hideAiGuardBanner();
     updateAiCapabilityNotice();
-    showToast("⚙ Switched to 100% Offline Deterministic Mode (No AI required).");
+    showProcMapToast("Switched to 100% Offline Deterministic Mode (No AI required).");
   });
   pEl("procBottomTestAiBtn")?.addEventListener("click", () => {
     const cb = pEl("procUseAi");
@@ -3066,7 +3073,8 @@ function bindProceduralEvents() {
         seed,
         theme: pEl("procTheme")?.value.trim() || "",
         aiConfig: aiCfg,
-      }, 20000);
+      }, aiCfg.useAi ? 120000 : 20000);
+      hideAiGuardBanner();
       pEl("procHooks").value = res.story || "";
       pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
       await refreshAiConsole();
@@ -3197,6 +3205,7 @@ function bindProceduralEvents() {
     const t2 = setTimeout(() => setForgingStep(2, "Placing chambers..."), 350);
     const t3 = setTimeout(() => setForgingStep(3, "Carving corridors & secret doors..."), 900);
     try {
+      const timeoutMs = aiCfg.useAi ? 180000 : 25000;
       const res = await apiPostWithTimeout("/api/procedural/quick-dungeon", {
         params: {
           targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
@@ -3218,9 +3227,10 @@ function bindProceduralEvents() {
           seed: pEl("procSeed").value.trim() || null,
         },
         aiConfig: aiCfg,
-      }, 20000, controller);
+      }, timeoutMs, controller);
       clearTimeout(t2);
       clearTimeout(t3);
+      hideAiGuardBanner();
       setForgingStep(4, "Populating encounters...");
       if (res.plan?.seed && pEl("procSeed")) {
         pEl("procSeed").value = String(res.plan.seed);
@@ -3239,13 +3249,14 @@ function bindProceduralEvents() {
       clearTimeout(t2);
       clearTimeout(t3);
       stopForgingOverlay();
-      if (err.name === "AbortError" && controller.signal.reason === "user_cancel") {
+      const errMsg = typeof err === "string" ? err : (err?.message || String(err || "Request failed"));
+      if (controller.signal.aborted && controller.signal.reason === "user_cancel") {
         setAiProgress(0, 5, "Forging cancelled.", "idle");
         showProcMapToast("Forging cancelled.");
       } else {
-        logClientAiError("Quick-Gen Dungeon", err);
-        setAiProgress(2, 5, `Error: ${err.message}`, "error");
-        showAiGuardBanner(`Forging timed out or failed (${err.message}). Reconnect LM Studio or switch to Offline (No AI).`);
+        logClientAiError("Quick-Gen Dungeon", err instanceof Error ? err : new Error(errMsg));
+        setAiProgress(2, 5, `Error: ${errMsg}`, "error");
+        showAiGuardBanner(`Forging failed (${errMsg}). Reconnect LM Studio or switch to Offline (No AI).`);
       }
     } finally {
       btn.disabled = false;
@@ -5579,7 +5590,7 @@ async function ensureAiReadyOrPrompt(actionName) {
   return false;
 }
 
-async function apiPostWithTimeout(url, body, timeoutMs = 20000, externalController = null) {
+async function apiPostWithTimeout(url, body, timeoutMs = 180000, externalController = null) {
   const ctrl = externalController || new AbortController();
   const tid = setTimeout(() => ctrl.abort("timeout"), timeoutMs);
   try {
@@ -5595,10 +5606,15 @@ async function apiPostWithTimeout(url, body, timeoutMs = 20000, externalControll
     }
     return data;
   } catch (err) {
-    if (err.name === "AbortError" && ctrl.signal.reason === "timeout") {
+    if (ctrl.signal.aborted && ctrl.signal.reason === "timeout") {
       throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
     }
-    throw err;
+    if (ctrl.signal.aborted && ctrl.signal.reason === "user_cancel") {
+      const ce = new Error("Cancelled by user");
+      ce.name = "AbortError";
+      throw ce;
+    }
+    throw (err instanceof Error ? err : new Error(String(err || "Request failed")));
   } finally {
     clearTimeout(tid);
   }
