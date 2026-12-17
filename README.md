@@ -1,72 +1,56 @@
-# NWN2 EE DM Forge 5.2
+# NWN2 EE DM Forge (`v5.2.0`)
 
-Start with the [Dungeon Forge guide and audit](docs/Dungeon-Forge-Audit.md). The local desktop build is `dist/NWN2_DM_Forge_5.2.exe`.
+A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model, Armory, Seeded Dungeon Forge, World Atlas & Live DM Tabletop Studio** for **Neverwinter Nights 2: Enhanced Edition** on Windows.
 
+![NWN2 EE DM Forge v5.2.0 Home Command Deck](docs/screenshots/home_command_deck.png)
 
-A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory Tool** for **Neverwinter Nights 2: Enhanced Edition** on Windows.
+![NWN2 EE DM Forge v5.2.0 Dungeon Map Studio](docs/screenshots/dungeon_map_studio.png)
 
-![NWN2 EE DM Forge Crest](static/assets/crest.jpg)
+> Start with the [Dungeon Forge guide and audit](docs/Dungeon-Forge-Audit.md) or open the built-in **[Mode Help & Field Guide](static/help.html)** inside the app. The standalone desktop build is `dist/NWN2_DM_Forge_5.2.exe`.
 
-## Features
+---
 
-- **4 Modes Supported Out of the Box:**
+## What's Inside (`v5.2.0`)
+
+### 1. Forge & Bestiary
+- **Character Forge (4 Modes):**
   - **Local Vault** (`localvault/*.bic`) — [Guide](docs/local-vault.md)
   - **DM Vault** (`dmvault/*.bic`) — [Guide](docs/dm-vault.md)
   - **Server Vault** (`servervault/*.bic`) — [Guide](docs/server-vault.md)
-  - **Saved Games** (`saves/*/resgff.zip`) — Edit both your **Player Character** (`player.bic` + automatic `playerlist.ifo` sync) and **Story Companions** (`khelgar.ros`, `neeshka.ros`, `elanee.ros`, etc.) — [Guide](docs/saved-games.md)
-- **Level, XP, Gold & Full Class Respec:**
-  - Safe XP-based Level 1–30 slider (lights up NWN2's in-game **Level Up** button cleanly).
-  - **Full Class Respec** to any of the 15 base NWN2 EE classes (preserves XP, Gold, Gear, Race & Appearance; auto-adjusts alignment for Paladin/Monk/etc.; resets `MClassLevUpIn = 0` & `StartingPackage`).
-- **Attributes & Alignment:**
-  - Tactile Ability Score medallions (`STR/DEX/CON/INT/WIS/CHA`) with live D&D 3.5 modifiers, plus a clickable 3×3 Alignment Compass.
-- **Live 3D In-Game Model Preview (`.mdb` + `.dds`):**
-  - Reads your actual NWN2 EE installation's `.mdb` meshes (Head, Eyes, Facial Hair, Hair, Body) and `.dds` textures with live 3-channel RGB skin/eye/hair tint blending, 360° orbit rotation, and instant `◀ / ▶` head/hair/beard steppers.
-- **Pop-Out Visual Race & Appearance Compendium:**
-  - Illustrated reference plates for Races & Subraces (with D&D 3.5 stat modifiers & ECL), Hairstyles, Head Models, Facial Hair, Raw Appearance IDs, Wings/Tails, and Forgotten Realms Tint Presets — with one-click **Apply to Hero**.
-- **93 Playable & Companion Voice Sets with Live 🔊 Audio Preview:**
-  - Audition real NWN2 EE voice lines directly from your game's `.ssf` and sound/VO archives before saving.
-- **Inventory & Armory Visual Data Browser (2,650+ Real NWN2 EE Items):**
-  - Inspect Equipped Gear and Backpack items with real upscaled NWN2 EE icons, delete items with confirmation (`✕`), adjust stack sizes, and search/filter all Base + MotB + SoZ items by Category, granular Subtype (*Longsword*, *Full Plate*, *Tower Shield*, etc.), *Magic Only*, and one-click **↺ Reset** — with full `dialog.tlk` lore descriptions and one-click **+ Add to Backpack**.
-- **Module 2 — Item Crafter Studio (`.uti` Forge + Live 3D Weapon/Shield Preview):**
-  - Forge custom weapons, shields, armor, rings, and amulets from 27 NWN2 EE base types with mix-and-match **Blade / Hilt / Pommel** 3D `.mdb` parts, 3-channel RGB tints, **17 verified enchantment types** (Enhancement `+1..+10`, Elemental Damage, Visual Weapon Glows, Keen, Haste, Ability/AC/Save Bonuses, True Seeing, Spell Resistance, etc.), a reusable **My Forged Items** library (`custom_items/`), and one-click **⚔ Send to Active Hero's Backpack** — [Guide](docs/item-crafter.md).
-- **Module 3 — Creature Creator & NPC Tuner (`.utc` Forge + Live 3D Creature Preview):**
-  - Search & clone any of **493 NWN2 EE Bestiary blueprints** (Base, MotB, SoZ) or edit existing module NPCs with one-click **Encounter / Boss Scaling** (Minion CR 1 → Epic Raid Boss CR 20), Faction, Conversation `.dlg`, Voice Preview, Model Scale, AI Scripts, and direct `.utc` export into `modules/<module>/` with ready-to-use NWScript spawn code — [Guide](docs/creature-tuner.md).
-- **Module 4 — Fantasy LCARS Procedural Dungeon Forge (`v2.11.0`, LM Studio + 1:1 NWN2 Area Map + Room Container Editor + `.dlg` Compiler):**
-  - **4-Stage LCARS Sequence:** `01 Story Genesis` (AI Story Writer, Offline Story, Paste/Import `.txt`/`.md`, or 100% offline Windows Push-to-Talk `🎙`) → `02 Parse Factions, Dramatis Personae & Scale` (auto-extracted factions, editable cast roster with mass & per-NPC `🎲` dialogue generation, 3–20 rooms, 5–40 hostile enemies, top-header Generate button right beneath live Telemetry) → `03 1:1 NWN2 Area Map & Room Container Editor` → `04 Deploy & Module Manager`.
-  - **Contiguous Single-Map Mega-Dungeons & True 1:1 Floorplans:** Exports seamless multi-wing NWN2:EE dungeon complexes (`2060brycetomb`, `1212_crypt`, `1623_complex_in`, `2110_ck_inter` — zero loading screens) and renders the **exact `.ARE` TileList floorplan, walls, interior doors, emerald `22m SAFE SPAWN` ring, and clickable numbered chamber markers** 1:1 in Stage 03.
-  - **Zero Entrance Crowding & Smart Combat Pacing:** Enforces a strict **22m+ party safe-spawn buffer**, closed interior doors (`OpenState = 0`), and Short enemy perception (`PerceptionRange = 8`) so squads hold their own chambers instead of rushing the entrance stairs.
-  - **Dedicated Room Container Editor (`🔍 Room Editor`) & Accurate Gender Inference:** Jump straight to any chamber (`◂ Prev | Room X of N ▾ | Next ▸`), **drag-and-drop NPCs** anywhere on the interactive room floorplan, tune per-room hostile dispersion (`Spread`, `Back Wall`, `Flanks`, `Patrol Ring`), edit squads/loot/furniture/traps, and auto-detect **Female/Male** models & voices from titles (`Lady`, `Queen`, `Priestess`, `Lord`, `Sir`, etc.) using clean `c_human` templates.
-  - **Spatial Grid Mode & Image Import:** Also supports Multi-Area Instanced / City Spatial Quadrant Painting (`Select/Inspect` default, clickable Spatial QC error pills + 1-click `✨ Auto-Fix Collisions`) and **🖼 Image-to-Room-Graph Import** with copy-ready Nano Banana prompts — [Guide](docs/image-import-guide.md).
-  - **Smart LM Studio Backend & Clean NWN2 Text:** Auto-connects on startup to LAN (`192.168.4.152:1234/v1`) or Localhost LM Studio, auto-picks the best loaded model, logs live `tok/s` & diagnostics, and sanitizes Unicode curly apostrophes/quotes/dashes in `gff.py` so in-game `.DLG` dialogue never renders `?`.
-- **Module 5 — World & Campaign Atlas (`v3.4.0`):**
-  - Dedicated top-level Strategic World Builder with full-viewport illustrated World Map Overlay, Vision-LLM map label scanning, click-and-drag translucent module regions, drag-to-move pins, bidirectional cross-module portal wiring, `.campaign.json` persistence, and 20-Module Campaign Stitcher with auto-linking round-trip to Procedural Studio.
-- **Module 5B — Dramatis Personae & Narrative Builder (`v4.3.0` Prototype):**
-  - Located under **World & Adventure Studio** alongside Procedural Area Forge and World & Campaign Atlas.
-  - **Multi-Layer World Map Overlays:** Import your world map and paint/toggle translucent **Climatological & Biomes**, **Political Borders & Realms**, **Peoples & Ethnic Regions**, **Religious Domains**, and **Trade Routes**.
-  - **7-Pillar World-Building Bible (SFWA / World Anvil Taxonomy):** History & Eras, Geopolitics & Dynasties, Peoples & Languages, Religions & Orders, Factions & Guilds, Dramatis Personae & Bloodlines, and Geography/Climate/Economy — with 1-click **AI Generate Pillar** from a World Genesis Seed and **☁️ 1-Click Google Drive Sync** (`.md` + `.worldbible.json`).
-- **Multi-Provider AI Support (`v4.3.0`):**
-  - Local-first **LM Studio** (LAN/Localhost) remains the default, plus 1-click presets and native adapters for **Google Gemini API**, **Anthropic Claude API**, **OpenAI API**, and **Azure OpenAI / OpenRouter / Custom** endpoints.
-- **Module 6 — All-in-One Live DM Command Deck (`v4.0.0`):**
-  - **1-Click Launcher & G.O.A.T. Detector:** Launch Official DM Client (`-dmc`), Player Client, or Electron Toolset directly with saved Direct-Connect server presets and live G.O.A.T. (`version.dll`) detection.
-  - **Interactive `dm_*` Console Builder & Custom Macro Hotbar:** All 24 core NWN2 DM commands with `##` chat prefix toggle, live argument inputs, and persistent 1-click macro bar.
-  - **Caos81-Style Item Flags & GFF Local Variables (`VarTable`) Editor:** Audit Gold / Equipped / Carried wealth, toggle `Identified`, `Plot`, `Stolen`, `Cursed`, and `Droppable` flags, and create/edit/delete NWScript Local Variables (`Int`/`Float`/`String`) on any `.bic` character with automatic backups.
-  - **DMFI-Style Roleplay Suite & Embedded Specification:** Fantasy Language Scrambler (8 Forgotten Realms languages) + Voice-Throw formatter, searchable NWN2:EE VFX NWScript palette, persistent 20-Slot DM Staging Tray, and the built-in [NWN2:EE DM Tools Reference Specification](docs/nwn2-ee-dm-tools-spec.md).
-- **Command Deck UI, Offline Audio & Voiceover:**
-  - **LCARS × Dark-Fantasy Main Command Deck** with painted obsidian-and-gold medallions, context-aware Character Vault sidebar, dedicated **AI & Audio Settings** page (with Windows Microphone selector), and a unified top-bar segmented dock with independent ON/OFF toggles for **`🔊 Voice`** (bundled offline **Professor Charlie** DM voice cues), **`🎵 Music`** (ambient citadel loop), **`🔔 SFX`**, Master Volume/Mute, and **`?` Help**.
-- **Safety-First Automatic Backups:**
-  - Every save, respec, inventory edit, or delete automatically writes a timestamped backup to `backups/` with one-click **Restore** inside the app.
+  - **Saved Games** (`saves/*/resgff.zip`) — Edit both your **Player Character** (`player.bic` + `playerlist.ifo` sync) and **Story Companions** (`*.ros`) — [Guide](docs/saved-games.md)
+  - Safe XP-based Level 1–30 slider, **Full Class Respec** (15 base classes), Ability Score medallions, 3×3 Alignment Compass, **Live 3D `.mdb`/`.dds` Model Preview** with RGB tint blending, **93 Voice Sets** with live audio audition, Pop-Out **Visual Race & Appearance Compendium**, and **2,650+ Item Armory Browser**.
+- **Item Crafter Studio (`.uti` Forge):**
+  - Hero rarity-framed **Forged Item Card** (`Common` → `Artifact`), mix-and-match **Blade / Hilt / Pommel** 3D `.mdb` parts, compact RGB tint swatches, **17 verified enchantment types**, reusable `custom_items/` library, and 1-click **Send to Active Hero's Backpack** — [Guide](docs/item-crafter.md).
+- **Creature Creator & NPC Tuner (`.utc` Forge):**
+  - Search & clone **493 NWN2 EE Bestiary blueprints** (Base, MotB, SoZ), scale from Minion CR 1 → Epic Raid Boss CR 20, tune Faction / `.dlg` / Voice / Scale / AI Scripts, and export `.utc` directly into `modules/<module>/` — [Guide](docs/creature-tuner.md).
+
+### 2. World & Adventure Studio
+- **Seeded Dungeon Forge & Redesigned Map Studio (`v5.2.0`):**
+  - **1-Click Quick Roll & 4-Stage Guided Flow:** `01 Story & Seed` → `02 Cast & Scale` (Shape Presets, Provenance Badges, 3-Way Faction Reputation, Live Preview) → `03 Illuminated 2D Map Studio` → `04 Export Module`.
+  - **Refined Grimoire & Arcane Cartographer Layouts:** Switch seamlessly between 2-column and 3-column studio layouts featuring a live **Threat-Curve CR Sparkline**, **Seed Codex** thumbnail filmstrip (`Ctrl+←/→` to step & pin favorite seeds), **50-step Undo/Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`), keyboard chamber navigation (Arrow keys / `Enter` / `Delete`), and **Room Container Editor** with drag-and-drop NPC placement & per-room hostile dispersion.
+  - **True 1:1 Contiguous NWN2:EE Maps:** Exports self-contained playable modules (zero dependency on external template shells) with a strict **22m+ safe-spawn ring**, closed interior doors, calibrated hostile counts, paired chamber archetypes, custom `repute.FAC`, rarity-coded `.UTI` relics, and sanitized `.DLG` trees — plus **Image-to-Room-Graph Import** ([Guide](docs/image-import-guide.md)).
+- **World & Campaign Atlas:**
+  - Illustrated World Map Overlay (works seamlessly with maps exported from *Aethelgard Cartography Studio*), click-and-drag module zones, drag-to-move pins, bidirectional cross-module portals, `.campaign.json` persistence, and 20-Module Campaign Stitcher.
+- **Dramatis Personae & Narrative Builder:**
+  - Multi-layer world map overlays (Climate, Political, Ethnic, Religious, Trade), 7-Pillar World Bible, George Polti's 36 Dramatic Situations, 5 Mythic Structures, 14 DSM-5-TR NPC Psychology Profiles, Dialogue Chain Builder, NWN2 `.nss` Script Builder, and 1-click Google Drive Sync.
+
+### 3. Live DM Tabletop
+- **Multi-Monitor Floating Palette & Stream Deck Action Tiles:** 1-click launchers for Official DM Client (`-dmc`), Player Client, and Toolset with G.O.A.T. (`version.dll`) detection.
+- **Silent Win32 Clipboard Commands:** Click any DM tile (`dm_giveXP`, `dm_givegold`, `dm_givelevel`, `dm_heal`, `dm_god`, VFX, 8-language Fantasy Scrambler, or AI Improv) with zero terminal flash or camera spin.
+- **Hero Wealth, Item Flags & GFF `VarTable` Editor:** Audit equipped/carried wealth, toggle `Identified`/`Plot`/`Stolen`/`Cursed`/`Droppable` flags, and edit NWScript Local Variables, backed by the embedded [NWN2:EE DM Tools Reference Specification](docs/nwn2-ee-dm-tools-spec.md).
+
+### 4. Local-First AI, Voice & Offline Audio
+- **100% Offline Core + Multi-Provider AI:** Works completely offline in deterministic mode, or connects to local/LAN **LM Studio** (auto-detected) as well as **Google Gemini**, **Anthropic Claude**, **OpenAI**, and **Azure/OpenRouter** endpoints in Settings.
+- **Offline Audio & Voice Dictation:** Windows Push-to-Talk microphone dictation plus unified top-bar controls for **Voice** (Professor Charlie DM cues), **Music**, **SFX**, Volume/Mute, and **?** Help.
+- **Safety-First Automatic Backups:** Every save, respec, inventory edit, or module delete creates a timestamped backup in `backups/` with 1-click Restore.
 
 ---
 
 ## Quick Start (Windows `.exe` — Recommended)
 
-1. Download **`NWN2_DM_Forge_5.2.exe`** from the **[Releases](../../releases)** page.
-2. Put it in any folder (e.g. `Desktop` or `Documents\NWN2 DM Forge\`) and double-click **`NWN2_DM_Forge_5.2.exe`**.
-3. It automatically detects:
-   - Your `Documents\Neverwinter Nights 2` (including OneDrive Documents)
-   - Your Steam / GOG `NWN2 Enhanced Edition\Data` folder (across all Steam drives)
-
-> **Optional Custom Paths:** If your folders are in a non-standard location, set environment variables `NWN2_ROOT` (path to `Neverwinter Nights 2` Documents folder) and/or `NWN2_EE_DATA_DIR` (path to `NWN2 Enhanced Edition\Data`).
+1. Download **`NWN2_DM_Forge_5.2.exe`** (or the latest release) from the **[Releases](../../releases)** page.
+2. Place it in any folder and double-click to launch.
+3. DM Forge automatically detects your `Documents\Neverwinter Nights 2` (including OneDrive) and Steam / GOG `NWN2 Enhanced Edition\Data` directories — or pick custom folders in **Settings**.
 
 ---
 
@@ -78,35 +62,21 @@ Requires Python 3.10+ and Pillow (`pip install pillow`):
 python server.py
 ```
 
-Then open **http://127.0.0.1:8765** in your browser (or double-click `run_forge.bat`).
+Open **http://127.0.0.1:8765** in your browser (or double-click `run_forge.bat`).
 
-To run as a native desktop window (requires `pip install pywebview`):
-
-```bash
-python desktop_app.py
-```
-
-To rebuild the standalone Windows `.exe` (requires `pip install pyinstaller pywebview pillow`):
-
-```bash
-python build_exe.py
-```
+- Native desktop window (`pip install pywebview`): `python desktop_app.py`
+- Run automated tests: `python -m unittest discover -s tests -v`
+- Rebuild standalone `.exe` (`pip install pyinstaller pywebview pillow`): `python build_exe.py`
 
 ---
 
 ## Mode & Studio Guides
 
-- [Local Vault Guide](docs/local-vault.md)
-- [DM Vault Guide](docs/dm-vault.md)
-- [Server Vault Guide](docs/server-vault.md)
-- [Saved Games Guide](docs/saved-games.md)
-- [Item Crafter Studio Guide](docs/item-crafter.md)
-- [Creature Creator & NPC Tuner Guide](docs/creature-tuner.md)
-- [Procedural Studio & Image Import Guide (with Nano Banana Prompts)](docs/image-import-guide.md)
+- [Dungeon Forge Guide & Audit](docs/Dungeon-Forge-Audit.md)
+- [Local Vault Guide](docs/local-vault.md) · [DM Vault Guide](docs/dm-vault.md) · [Server Vault Guide](docs/server-vault.md) · [Saved Games Guide](docs/saved-games.md)
+- [Item Crafter Studio Guide](docs/item-crafter.md) · [Creature Creator & NPC Tuner Guide](docs/creature-tuner.md)
+- [Procedural Studio & Image Import Guide](docs/image-import-guide.md) · [NWN2:EE DM Tools Reference Specification](docs/nwn2-ee-dm-tools-spec.md)
 
-## License
-MIT License — see [LICENSE](LICENSE).
-
-## Privacy & Safety
-- **100% local execution** — no telemetry, no cloud uploads, no external API calls.
-- Backups are stored locally in `backups/` before every file write.
+## License & Privacy
+- **MIT License** — see [LICENSE](LICENSE).
+- **100% local execution** — no telemetry, no unsolicited cloud uploads; backups are stored locally in `backups/`.

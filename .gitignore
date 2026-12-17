@@ -12,3 +12,8 @@ build/
 *.spec
 .venv/
 venv/
+*.patch
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

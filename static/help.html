@@ -47,8 +47,8 @@
   <div class="help-shell">
     <header class="help-header">
       <div>
-        <h1>NWN2 EE DM Forge <span class="version-pill" style="vertical-align:middle; margin-left:6px;">v5.1.1</span> — Mode Help &amp; Field Guide</h1>
-        <p>Complete offline reference for <strong>Character Vaults</strong>, <strong>Item Crafter</strong>, <strong>Creature Tuner</strong>, and <strong>Procedural Module Studio</strong>.</p>
+        <h1>NWN2 EE DM Forge <span class="version-pill" style="vertical-align:middle; margin-left:6px;">v5.2.0</span> — Mode Help &amp; Field Guide</h1>
+        <p>Complete offline reference for <strong>Character Vaults</strong>, <strong>Item Crafter</strong>, <strong>Creature Tuner</strong>, <strong>Dungeon Forge</strong>, <strong>World Atlas</strong>, and <strong>Live DM Tabletop</strong>.</p>
       </div>
       <button class="btn-secondary" onclick="window.close()">Close Help</button>
     </header>
@@ -60,7 +60,9 @@
       <button class="help-tab" data-pane="saves">Saved Games</button>
       <button class="help-tab" data-pane="crafter">Item Crafter</button>
       <button class="help-tab" data-pane="creatures">Creature Tuner</button>
-      <button class="help-tab" data-pane="procedural">Procedural &amp; Map Import</button>
+      <button class="help-tab" data-pane="procedural">Dungeon Forge</button>
+      <button class="help-tab" data-pane="world">World Atlas &amp; Lore</button>
+      <button class="help-tab" data-pane="tabletop">Live DM Tabletop</button>
     </div>
 
     <!-- LOCAL VAULT -->
@@ -177,8 +179,8 @@
     <!-- PROCEDURAL & SPATIAL GRID STUDIO -->
     <section id="pane-procedural" class="help-pane">
       <article class="help-card" style="border-color: var(--border-gold);">
-        <h2>Module 4 — Procedural Studio: Refined Grimoire &amp; Arcane Cartographer (v5.1.0)</h2>
-        <p>Design, paint, and export playable <strong>Neverwinter Nights 2: Enhanced Edition</strong> dungeons, cities, and wilderness areas with a map-first illuminated cartographer canvas, a live <strong>Grimoire / Cartographer</strong> 3-column Studio Layout toggle (with Threat-Curve CR Sparkline, floating glass toolbar, collectible chamber banner, and All Chambers quick roster), 50-step Undo/Redo (<code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code>), Seed Codex filmstrip (<code>Ctrl+←/→</code> to step), rarity-coded relics, keyboard chamber navigation, and 20-second AI pre-flight guards.</p>
+        <h2>Module 4 — Seeded Dungeon Forge &amp; Redesigned Map Studio (v5.2.0)</h2>
+        <p>Design, paint, and export playable <strong>Neverwinter Nights 2: Enhanced Edition</strong> dungeons, cities, and wilderness areas with deterministic seeded dungeon generation, a map-first illuminated cartographer canvas, a live <strong>Grimoire / Cartographer</strong> 3-column Studio Layout toggle (with Threat-Curve CR Sparkline, floating glass toolbar, collectible chamber banner, and All Chambers quick roster), 50-step Undo/Redo (<code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code>), Seed Codex filmstrip (<code>Ctrl+←/→</code> to step), rarity-coded relics, keyboard chamber navigation, and AI pre-flight guards.</p>
         <div class="callout" style="margin-bottom:12px;">
           <strong>What Works WITHOUT AI (100% Offline) vs. What Requires AI (LM Studio / OpenAI-Compatible API):</strong>
           <ul style="margin-top:6px;">
@@ -238,6 +240,31 @@
         <button class="pill-btn" style="margin-top:8px;" onclick="copyPrompt('promptFortress', this)">📋 Copy Fortress Prompt</button>
       </article>
     </section>
+
+    <!-- WORLD ATLAS & NARRATIVE BUILDER -->
+    <section id="pane-world" class="help-pane">
+      <article class="help-card" style="border-color: var(--border-gold);">
+        <h2>World &amp; Campaign Atlas + Dramatis Personae &amp; Lore (v5.2.0)</h2>
+        <p>Connect up to 20 NWN2:EE modules into a unified persistent campaign on an interactive World Map Overlay, and author deep campaign lore offline or with multi-provider AI.</p>
+        <ul>
+          <li><strong>World &amp; Campaign Atlas:</strong> Import your illustrated world map (e.g., exported from <em>Aethelgard Cartography Studio</em>), draw/pin module regions, wire bidirectional cross-module portals, save/reload <code>.campaign.json</code>, and stitch playable multi-module NWN2:EE campaigns.</li>
+          <li><strong>Dramatis Personae &amp; Narrative Builder:</strong> Multi-layer world map overlays (Climate, Political, Ethnic, Religious, Trade), 7-Pillar World Bible, George Polti's 36 Dramatic Situations, 5 Mythic Structures, 14 DSM-5-TR NPC Psychology Profiles, Dialogue Chain Builder, NWN2 <code>.nss</code> Script Builder, and 1-click Google Drive Sync.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- LIVE DM TABLETOP -->
+    <section id="pane-tabletop" class="help-pane">
+      <article class="help-card" style="border-color: var(--border-gold);">
+        <h2>Live DM Tabletop &amp; Floating Multi-Monitor Palette (v5.2.0)</h2>
+        <p>Run live Neverwinter Nights 2: Enhanced Edition sessions with zero Alt-Tab friction using visual Stream Deck action tiles and an always-on-top Pop-Out Palette.</p>
+        <ul>
+          <li><strong>1-Click Launchers &amp; G.O.A.T. Detection:</strong> Launch Official DM Client (<code>-dmc</code>), Player Client, or Toolset with saved Direct-Connect presets.</li>
+          <li><strong>Silent Clipboard Commands:</strong> Click any DM tile (XP, Gold, Level, Heal, God Mode, Jump, VFX, Language Scrambler, or AI Improv) to copy ready-to-paste NWN2 console commands silently with zero terminal flash or camera spin.</li>
+          <li><strong>Hero Wealth, Item Flags &amp; Local Variables (<code>VarTable</code>):</strong> Inspect and edit <code>Identified</code>, <code>Plot</code>, <code>Stolen</code>, <code>Cursed</code>, <code>Droppable</code> flags and NWScript local variables directly on any hero.</li>
+        </ul>
+      </article>
+    </section>
   </div>
 
   <script>
@@ -254,7 +281,7 @@
     }
     document.querySelectorAll(".help-tab").forEach((btn) => btn.addEventListener("click", () => activate(btn.dataset.pane)));
     const h = (window.location.hash || "").replace("#", "");
-    if (["local", "dm", "server", "saves", "crafter", "creatures", "procedural"].includes(h)) activate(h);
+    if (["local", "dm", "server", "saves", "crafter", "creatures", "procedural", "world", "tabletop"].includes(h)) activate(h);
   </script>
 </body>
 </html>

@@ -2780,7 +2780,7 @@ async function loadProceduralModulesList() {
         }
       });
       row.querySelector(".mod-del-btn")?.addEventListener("click", async () => {
-        if (!window.confirm(`Delete module "${m.folder}" from NWN2 modules/?\n\nA safety .zip backup will be saved in tools/dm-character-editor/backups/ before removal.`)) {
+        if (!window.confirm(`Delete module "${m.folder}" from NWN2 modules/?\n\nA safety .zip backup will be saved in the tool's backups/ folder before removal.`)) {
           return;
         }
         try {
