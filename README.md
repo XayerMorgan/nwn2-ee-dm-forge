@@ -46,10 +46,10 @@ A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model, Armory, S
 
 ---
 
-## Quick Start (Windows `.exe` — Recommended)
+## Quick Start (Windows Installer — Recommended)
 
-1. Download **`NWN2_DM_Forge_5.2.exe`** (or the latest release) from the **[Releases](../../releases)** page.
-2. Place it in any folder and double-click to launch.
+1. Download **`NWN2_EE_DM_Forge_Setup_5.2.0.exe`** (or the portable `NWN2_EE_DM_Forge.exe`) from the **[Releases](../../releases)** page.
+2. Run the Windows Setup Wizard (installs cleanly per-user with Start Menu & Desktop shortcuts and an Uninstaller — no admin prompt required).
 3. DM Forge automatically detects your `Documents\Neverwinter Nights 2` (including OneDrive) and Steam / GOG `NWN2 Enhanced Edition\Data` directories — or pick custom folders in **Settings**.
 
 ---
