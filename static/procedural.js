@@ -344,22 +344,19 @@ function getGridMetrics(w, h, size) {
 }
 
 function getRealFloorplanMetrics(w, h, fp) {
-  const fw = Math.max(1, Number(fp.width || 16));
-  const fh = Math.max(1, Number(fp.height || 16));
-  const pad = 26;
+  const tiles = fp.floorTiles || [];
+  const xs = tiles.map(t => t[0]), ys = tiles.map(t => t[1]);
+  const left = xs.length ? Math.min(...xs) : 0;
+  const bottom = ys.length ? Math.min(...ys) : 0;
+  const fw = xs.length ? Math.max(...xs) - left + 1 : Number(fp.width || 16);
+  const fh = ys.length ? Math.max(...ys) - bottom + 1 : Number(fp.height || 16);
+  const pad = h < 200 ? 6 : 42;
   const scale = Math.min((w - pad * 2) / fw, (h - pad * 2) / fh);
   const bw = fw * scale;
   const bh = fh * scale;
-  const ox = Math.floor((w - bw) / 2);
-  const oy = Math.floor((h - bh) / 2);
-  return {
-    ox,
-    oy,
-    scale,
-    bw,
-    bh,
-    fw,
-    fh,
+  const ox = Math.floor((w - bw) / 2 - left * scale);
+  const oy = Math.floor((h - bh) / 2 + bottom * scale);
+  return { ox, oy, scale, bw, bh, fw, fh,
     tileSize: Number(fp.tileSize || 9.0),
     originX: Number(fp.originX || 0.0),
     originY: Number(fp.originY || 0.0),
@@ -384,10 +381,10 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
   const selId = opts.selectedRoomId !== undefined ? opts.selectedRoomId : procState.selectedRoomId;
   const revealPct = opts.revealPct !== undefined ? opts.revealPct : 1;
 
-  // Radial vignette backdrop (#1d1a26 -> #0b0a10)
+  // Radial vignette backdrop (#172e36 -> #081015)
   const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-  bgGrad.addColorStop(0, "#1d1a26");
-  bgGrad.addColorStop(1, "#0b0a10");
+  bgGrad.addColorStop(0, "#172e36");
+  bgGrad.addColorStop(1, "#081015");
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
 
@@ -400,7 +397,7 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
     ctx.fillStyle = "rgba(242, 207, 132, 0.78)";
     ctx.font = "700 12px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("N", w / 2, Math.max(16, m.oy - 8));
+    ctx.fillText("N", w / 2, 18);
   }
 
   // Fast floor set for crisp outer wall border detection
@@ -416,8 +413,8 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
     tileGrad.addColorStop(0, "#433b33");
     tileGrad.addColorStop(1, "#2f2924");
   } else {
-    tileGrad.addColorStop(0, "#3a3444");
-    tileGrad.addColorStop(1, "#2c2735");
+    tileGrad.addColorStop(0, "#3c5258");
+    tileGrad.addColorStop(1, "#203038");
   }
   const tileGrid = biome === "outdoor" ? "rgba(74, 222, 128, 0.14)" : "rgba(217, 174, 95, 0.10)";
 
@@ -515,38 +512,13 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
     ctx.setLineDash([]);
   }
 
-  // Progression corridors & secret doors
-  const edges = planRef?.edges || [];
+  // An area template already has fixed geometry. Story links are drawn in Route only.
   const posById = {};
   rooms.forEach((rm) => {
     if (Array.isArray(rm.worldPos) && rm.worldPos.length === 2) {
       posById[rm.id] = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
     }
   });
-  edges.forEach((ed) => {
-    const a = posById[ed.from];
-    const b = posById[ed.to];
-    if (!a || !b) return;
-    ctx.save();
-    ctx.beginPath();
-    if (ed.type === "secret") {
-      ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = "rgba(242, 207, 132, 0.78)";
-      ctx.lineWidth = 1.75;
-      const mx = (a.x + b.x) / 2 + (a.y - b.y) * 0.14;
-      const my = (a.y + b.y) / 2 + (b.x - a.x) * 0.14;
-      ctx.moveTo(a.x, a.y);
-      ctx.quadraticCurveTo(mx, my, b.x, b.y);
-    } else {
-      ctx.strokeStyle = "rgba(217, 174, 95, 0.32)";
-      ctx.lineWidth = 1.5;
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-    }
-    ctx.stroke();
-    ctx.restore();
-  });
-
   // Chamber plates + glyphs + full >=12px collision-avoided labels (Phase 3.4 & 3.5)
   const placedLabelBoxes = [];
   const pulse = _pfPrefersReducedMotion() ? 0.55 : (0.35 + 0.25 * Math.sin(Date.now() / 380));
@@ -555,7 +527,7 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
     if (!rp) return;
     if (revealPct < 1 && idx / Math.max(1, rooms.length) > revealPct) return;
     const isSel = selId === rm.id;
-    const isBoss = idx === rooms.length - 1 || rm.archetype === "boss_chamber";
+    const isBoss = rm.archetype === "boss_chamber" || rm.isMiniBoss;
     const isEntry = idx === 0 || rm.archetype === "entrance";
     const isVault = rm.archetype === "treasure_vault";
     const plateSize = showLabels ? (isSel ? 28 : isBoss ? 26 : 22) : 12;
@@ -572,7 +544,7 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
       ctx.restore();
     }
 
-    const plateFill = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#2c2436";
+    const plateFill = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#15262f";
     const plateBorder = isSel ? "#f7dc94" : isEntry ? "#4ade80" : isBoss ? "#f43f5e" : isVault ? "#f2cf84" : "#c9a255";
     ctx.fillStyle = plateFill;
     ctx.strokeStyle = plateBorder;
@@ -609,10 +581,12 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
       let ly = rp.y + half + 6;
       const overlaps = (x1, y1, w1, h1) =>
         placedLabelBoxes.some((b) => !(x1 + w1 < b.x || x1 > b.x + b.w || y1 + h1 < b.y || y1 > b.y + b.h));
-      if (overlaps(lx - pillW / 2, ly, pillW, pillH) || ly + pillH > h - 24) {
-        ly = rp.y - half - pillH - 6;
-      }
-      if (ly < 28) ly = rp.y + half + 6;
+      const choices = [ly, rp.y - half - pillH - 8];
+      const fit = choices.find(y => y >= 12 && y + pillH < h - 14 &&
+        !overlaps(lx - pillW / 2, y, pillW, pillH) &&
+        !Object.values(posById).some(q => q !== rp && Math.abs(q.x-lx) < pillW/2 + 18 && Math.abs(q.y-y-pillH/2) < 29));
+      if (fit === undefined && !isSel) return;
+      ly = fit ?? (ly + pillH < h ? ly : choices[1]);
       placedLabelBoxes.push({ x: lx - pillW / 2, y: ly, w: pillW, h: pillH });
 
       ctx.fillStyle = isSel ? "rgba(32, 26, 42, 0.96)" : "rgba(13, 12, 18, 0.88)";
@@ -632,7 +606,7 @@ function drawRealNwn2Floorplan(ctx, w, h, fp, opts = {}) {
   if (showLabels) {
     const qcBadge = pEl("procSpatialQcBadge");
     if (qcBadge) {
-      qcBadge.textContent = `✓ 1:1 NWN2 Map: ${fp.shellLabel || fp.shellResRef} · 22m Safe · ${rooms.length} Zones`;
+      qcBadge.textContent = fp.shellLabel || fp.shellResRef;
       qcBadge.style.borderColor = "var(--pf-safe)";
       qcBadge.style.color = "var(--pf-safe)";
     }
@@ -1487,7 +1461,8 @@ function renderRealityBlueprintSummary(plan) {
     const castStr = cast.length ? ` • Cast: ${cast.map((n) => n.name).join(", ")}` : "";
     const tierStr = r.tierLabel ? ` [${r.tierLabel}]` : "";
     const encStr = encs ? ` • Foes: ${encs}` : "";
-    lines.push(`  Area ${idx + 1} (${r.name})${tierStr} → ${shell}${encStr}${castStr}`);
+    const location = plan.realFloorplan ? "Zone " + (idx + 1) : "Area " + (idx + 1);
+    lines.push(`  ${location} (${r.name})${tierStr} → ${plan.realFloorplan?.shellLabel || shell}${encStr}${castStr}`);
   });
   box.textContent = lines.join("\n");
 }
@@ -1514,22 +1489,23 @@ function applyPlanToFullStudioUi(plan, folderOverride = "") {
     pEl("procSingleArchRow")?.classList.toggle("hidden", procState.mode !== "room");
   }
   pEl("procModuleFolder").value = folderOverride || plan.moduleFolder || plan.moduleName || "";
-  if (plan.theme) pEl("procTheme").value = plan.theme;
-  if (plan.faction) pEl("procFaction").value = plan.faction;
+  pEl("procTheme").value = plan.theme || "";
+  pEl("procFaction").value = plan.faction || "";
+  pEl("procHooks").value = "";
   if (plan.storyHooks) {
     pEl("procHooks").value = plan.storyHooks;
     pEl("procHooks").dispatchEvent(new Event("input", { bubbles: true }));
   }
-  if (plan.seed && pEl("procSeed")) pEl("procSeed").value = String(plan.seed);
+  pEl("procSeed").value = String(plan.seed ?? "");
   if (pEl("wizWorldKind") && (plan.worldKind || plan.realFloorplan?.biome)) {
     pEl("wizWorldKind").value = String(plan.worldKind || plan.realFloorplan?.biome || "dungeon").toLowerCase();
   }
   if (pEl("wizTargetLvl") && plan.difficulty) pEl("wizTargetLvl").value = String(plan.difficulty);
   const rms = plan.rooms || [];
   if (pEl("wizScope") && rms.length) pEl("wizScope").value = String(Math.max(3, Math.min(20, rms.length)));
-  // Do NOT silently overwrite #wizNpcCount (fixes U5 — preserve the user's requested hostile target!)
+  restoreDungeonSettings(plan);
   const bossEnc = rms.length ? (rms[rms.length - 1].encounters || [])[0] : null;
-  if (pEl("wizVillainName") && bossEnc?.name) pEl("wizVillainName").value = bossEnc.name;
+  pEl("wizVillainName").value = bossEnc?.name || "";
 
   // Sync Stage 02 Dramatis Personae from saved cast OR from room NPCs so user can tweak/redo dialogues across stages!
   if (Array.isArray(plan.dramatisPersonae) && plan.dramatisPersonae.length) {
@@ -1568,6 +1544,7 @@ function applyPlanToFullStudioUi(plan, folderOverride = "") {
 
 function syncPlanJsonView() {
   if (procState.plan) {
+    if (procState.plan.requestedHostiles != null) procState.plan.placedHostiles = countEnemies(procState.plan.rooms);
     pEl("procRawJson").value = JSON.stringify(procState.plan, null, 2);
     renderRealityBlueprintSummary(procState.plan);
   }
@@ -1664,10 +1641,10 @@ function drawProcMapTo(ctx, plan, w, h, opts = {}) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Illuminated vignette background (#1d1a26 -> #0b0a10)
+  // Illuminated vignette background (#172e36 -> #081015)
   const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-  bg.addColorStop(0, "#1d1a26");
-  bg.addColorStop(1, "#0b0a10");
+  bg.addColorStop(0, "#172e36");
+  bg.addColorStop(1, "#081015");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
@@ -1705,26 +1682,8 @@ function drawProcMapTo(ctx, plan, w, h, opts = {}) {
 
   const rooms = plan.rooms || [];
   const edges = plan.edges || [];
-  const posById = {};
-  const n = rooms.length;
-  const cols = n <= 5 ? Math.max(1, n) : Math.ceil(n / 2);
-  const rowsCnt = n <= 5 ? 1 : 2;
-  const padX = Math.max(70, w * 0.1);
-  const padY = Math.max(76, h * 0.22);
-  const spanX = Math.max(1, w - padX * 2);
-  const spanY = Math.max(1, h - padY * 2);
-
-  rooms.forEach((r, idx) => {
-    const row = rowsCnt === 1 ? 0 : Math.floor(idx / cols);
-    const colInRow = idx % cols;
-    const countInRow = row === 0 ? Math.min(cols, n) : Math.max(1, n - cols);
-    // Serpentine row 2 right-to-left for crisp non-crossing flow
-    const gx = row % 2 === 0 ? colInRow : (countInRow - 1 - colInRow);
-    const x = countInRow === 1 ? w / 2 : padX + (gx / (countInRow - 1)) * spanX;
-    const wave = (idx % 2 === 0 ? -1 : 1) * (rowsCnt === 1 ? 22 : 12);
-    const y = rowsCnt === 1 ? h * 0.5 + wave : (row === 0 ? padY : h - padY) + wave;
-    posById[r.id] = { x, y };
-  });
+  // Render and hit-test with the same coordinates, including after a drag.
+  const posById = Object.fromEntries(rooms.map(r => [r.id, getRoomCanvasPos(r, w, h)]));
 
   // Curved corridors & dashed gold secret doors
   for (const e of edges) {
@@ -1773,9 +1732,9 @@ function drawProcMapTo(ctx, plan, w, h, opts = {}) {
     const p = posById[r.id];
     const isSel = r.id === selId || r.id === procState.connectFromId;
     const isEntry = idx === 0 || r.archetype === "entrance";
-    const isBoss = idx === rooms.length - 1 || r.archetype === "boss_chamber";
+    const isBoss = r.archetype === "boss_chamber" || r.isMiniBoss;
     const isVault = r.archetype === "treasure_vault";
-    const plate = 40;
+    const plate = rooms.length > 12 ? 28 : 38;
     const half = plate / 2;
 
     if (isSel) {
@@ -1787,7 +1746,7 @@ function drawProcMapTo(ctx, plan, w, h, opts = {}) {
       ctx.stroke();
     }
 
-    const fill = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#2c2436";
+    const fill = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#15262f";
     const border = isSel ? "#f7dc94" : isEntry ? "#4ade80" : isBoss ? "#f43f5e" : isVault ? "#f2cf84" : "#c9a255";
     ctx.fillStyle = fill;
     ctx.strokeStyle = border;
@@ -1812,7 +1771,7 @@ function drawProcMapTo(ctx, plan, w, h, opts = {}) {
     ctx.fillText(String(idx + 1), p.x + half - 1, p.y - half + 1.5);
     ctx.textBaseline = "alphabetic";
 
-    if (showLabels) {
+    if (showLabels && (isSel || rooms.length <= 8)) {
       const lbl = _cleanMapChamberLabel(r.name, plan.theme);
       ctx.font = isSel ? "700 12px Segoe UI, sans-serif" : "600 12px Segoe UI, sans-serif";
       const tw = ctx.measureText(lbl).width;
@@ -1891,12 +1850,12 @@ function drawIlluminatedGrid(ctx, plan, w, h, opts = {}) {
 
   // Carved stone corridors & painted tiles (Phase 3.2)
   const stoneGrad = ctx.createLinearGradient(ox, oy, ox, oy + boardPx);
-  stoneGrad.addColorStop(0, "#3a3444");
-  stoneGrad.addColorStop(1, "#2c2735");
+  stoneGrad.addColorStop(0, "#3c5258");
+  stoneGrad.addColorStop(1, "#203038");
   for (const [key, ttype] of Object.entries(grid.tiles || {})) {
     const [c, r] = key.split(",").map(Number);
     if (c < 0 || r < 0 || c >= N || r >= N) continue;
-    ctx.fillStyle = ttype === "plaza" ? stoneGrad : (GRID_TILE_COLORS[ttype] || "#2c2735");
+    ctx.fillStyle = ttype === "plaza" ? stoneGrad : (GRID_TILE_COLORS[ttype] || "#203038");
     ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
     if (ttype === "plaza") {
       ctx.strokeStyle = "rgba(11, 10, 16, 0.55)";
@@ -2003,7 +1962,7 @@ function drawIlluminatedGrid(ctx, plan, w, h, opts = {}) {
       ctx.stroke();
     }
 
-    ctx.fillStyle = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#2c2436";
+    ctx.fillStyle = isEntry ? "#1c4a31" : isBoss ? "#5c1b28" : isVault ? "#4d3b18" : "#15262f";
     ctx.strokeStyle = isBlocked ? "#f43f5e" : isSel ? "#f7dc94" : isEntry ? "#4ade80" : isBoss ? "#f43f5e" : isVault ? "#f2cf84" : "#c9a255";
     ctx.lineWidth = isSel || isBlocked ? 2.2 : 1.5;
     ctx.beginPath();
@@ -2069,9 +2028,9 @@ function drawIlluminatedGrid(ctx, plan, w, h, opts = {}) {
 function drawProcMap() {
   const canvas = pEl("procMapCanvas");
   if (!canvas || !procState.plan) return;
-  const rect = canvas.parentElement.getBoundingClientRect();
-  const w = Math.max(420, Math.floor(rect.width));
-  const h = Math.max(420, Math.floor(rect.height || 500));
+  const w = canvas.clientWidth || 640;
+  const h = canvas.clientHeight || 480;
+  renderAtlasSummary(procState.plan);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -2245,36 +2204,25 @@ function drawSingleRoomMiniMap(r) {
 
 function randomizeSingleRoom(r) {
   if (!r || !procState.plan) return;
-  const dispersions = ["spread", "back_wall", "flanks", "patrol"];
-  const curIdx = dispersions.indexOf(r.dispersion || "spread");
-  r.dispersion = dispersions[(curIdx + 1 + Math.floor(Math.random() * 3)) % dispersions.length];
-
-  const archPool = ["combat_arena", "trap_corridor", "shrine", "library", "armory", "treasure_vault", "prison_block"];
-  if (r.archetype !== "entrance" && r.archetype !== "boss_chamber") {
-    r.archetype = archPool[Math.floor(Math.random() * archPool.length)];
+  if (r.locked) return showToast("Unlock this chamber before rolling it again.", true);
+  if (r.archetype === "entrance" || r.archetype === "treasure_vault" || r.archetype === "boss_chamber" || r.isMiniBoss) {
+    return showToast("This is a story chamber. Use the room editor for individual changes.");
   }
-  const facName = procState.plan.factions?.evilFactionName || procState.plan.faction || "Shadow Cult";
+  pushProcUndo("Roll chamber");
+  const variants = ["spread", "back_wall", "flanks", "patrol"].filter(v => v !== (r.dispersion || "spread"));
+  r.dispersion = variants[Math.floor(Math.random()*variants.length)];
+  const faction = procState.plan.factions?.evilFactionName || procState.plan.faction || "Shadow Cult";
   const roles = ["Vanguard", "Skirmisher", "Hexblade", "Sentinel", "Ravager", "Acolyte", "Stalker"];
-  const baseCr = Math.max(2, Number(procState.plan.difficulty || 5));
-  const cnt = 2 + Math.floor(Math.random() * 3);
-  const role = roles[Math.floor(Math.random() * roles.length)];
-  r.encounters = [
-    {
-      name: `${facName} ${role}`,
-      template: "c_orc",
-      cr: baseCr + (r.archetype === "boss_chamber" ? 3 : 0),
-      count: cnt,
-      role: "guard",
-      faction: 1,
-      behavior: "guard",
-      spawnRule: "placed",
-    },
-  ];
-  const relics = ["Gilded Reliquary", "Runed Warblade", "Potion of Greater Healing", "Ruby Signet", "Ancient Spell Scroll", "Pouch of Trade Bars"];
-  r.loot = [{ name: relics[Math.floor(Math.random() * relics.length)] }];
-  const trapPool = ["Poison Dart Pressure Plate", "Arcane Frost Glyph", "Swinging Scythe Blade", "Floor Flame Jet"];
-  r.traps = Math.random() < 0.6 ? [trapPool[Math.floor(Math.random() * trapPool.length)]] : [];
-
+  const templates = [...new Set(procState.plan.rooms.flatMap(room => room.encounters || [])
+    .filter(enc => enc.template && enc.behavior !== "boss").map(enc => enc.template))];
+  for (const enc of r.encounters || []) {
+    if (enc.behavior === "boss") continue;
+    enc.name = faction + " " + roles[Math.floor(Math.random()*roles.length)];
+    if (templates.length) enc.template = templates[Math.floor(Math.random()*templates.length)];
+  }
+  const traps = ["Poison Dart Pressure Plate", "Arcane Frost Glyph", "Swinging Scythe Blade", "Floor Flame Jet"];
+  if (procState.plan.includeTraps) r.traps = Math.random() < .6 ? [traps[Math.floor(Math.random()*traps.length)]] : [];
+  const cnt = (r.encounters || []).reduce((n, e) => n + Number(e.count || 1),0);
   renderSelectedRoomInspector();
   syncPlanJsonView();
   drawProcMap();
@@ -2312,7 +2260,7 @@ function renderSelectedRoomInspector() {
   const headerCard = panel.querySelector(".pf-insp-header-card");
   if (headerCard) {
     const isEntry = rIdx === 0 || r.archetype === "entrance";
-    const isBoss = rIdx === rooms.length - 1 || r.archetype === "boss_chamber";
+    const isBoss = r.archetype === "boss_chamber" || r.isMiniBoss;
     const isVault = r.archetype === "treasure_vault";
     const acc = isEntry ? "oklch(74% 0.14 150 / 0.25)" : isBoss ? "oklch(64% 0.19 22 / 0.30)" : isVault ? "oklch(82% 0.125 80 / 0.28)" : _hexToRgba(r.lighting?.color || "#d9ae5f", 0.22);
     const brd = isEntry ? "oklch(74% 0.14 150 / 0.45)" : isBoss ? "oklch(64% 0.19 22 / 0.50)" : "oklch(75% 0.13 78 / 0.35)";
@@ -2581,8 +2529,8 @@ function renderExportManifest() {
   const totalEnc = rooms.reduce((acc, r) => acc + (r.encounters?.length || 0), 0);
   const totalLoot = rooms.reduce((acc, r) => acc + (r.loot?.length || 0), 0);
   const totalTraps = rooms.reduce((acc, r) => acc + (r.traps?.length || 0), 0);
-  const topo = (plan.topology || "custom").replace(/_/g, " ");
-  box.innerHTML = `<strong>Pre-Export Manifest:</strong> ${rooms.length} Chambers (${escapeHtml(topo)}) • <strong>${totalNpcs}</strong> Named NPCs with .DLG • <strong>${totalEnc}</strong> Encounter Groups • <strong>${totalLoot}</strong> Named Loot Relics (+ stocked room boxes) • <strong>${totalTraps}</strong> Traps • <strong>Seed #${escapeHtml(String(plan.seed || "Auto"))}</strong>`;
+  const topo = plan.realFloorplan?.shellLabel || (plan.topology || "custom").replace(/_/g, " ");
+  box.innerHTML = `<strong>Export summary</strong> ${rooms.length} Chambers (${escapeHtml(topo)}) • <strong>${totalNpcs}</strong> cast members • <strong>${totalEnc}</strong> Encounter Groups • <strong>${totalLoot}</strong> planned items • <strong>${totalTraps}</strong> trap notes (Toolset setup required) • <strong>Seed #${escapeHtml(String(plan.seed ?? "Auto"))}</strong>`;
 }
 
 function renderDramatisPersonae() {
@@ -3186,10 +3134,12 @@ function bindProceduralEvents() {
     if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
     pEl("wizGenerateBtn")?.click();
   });
-  pEl("wizGenerateBtn")?.addEventListener("click", async () => {
+  pEl("wizGenerateBtn")?.addEventListener("click", () => forgeAdventure());
+  async function forgeAdventure(quick = null) {
     const btn = pEl("wizGenerateBtn");
+    if (btn.disabled || !procState.loaded) return;
     btn.disabled = true;
-    const aiCfg = collectAiConfig();
+    const aiCfg = collectAiConfig(quick ? false : undefined);
     if (aiCfg.useAi) {
       const ready = await ensureAiReadyOrPrompt("Forge Dungeon");
       if (!ready) {
@@ -3207,11 +3157,13 @@ function bindProceduralEvents() {
     try {
       const timeoutMs = aiCfg.useAi ? 180000 : 25000;
       const res = await apiPostWithTimeout("/api/procedural/quick-dungeon", {
-        params: {
+        params: quick || {
           targetLevel: parseInt(pEl("wizTargetLvl")?.value || "8", 10) || 8,
           worldKind: pEl("wizWorldKind")?.value || "dungeon",
           roomCount: Math.max(3, Math.min(20, parseInt(pEl("wizScope")?.value || "8", 10) || 8)),
-          enemyCount: Math.max(5, Math.min(40, parseInt(pEl("wizNpcCount")?.value || "20", 10) || 20)),
+          enemyCount: Math.max(4, Math.min(40, parseInt(pEl("wizNpcCount")?.value || "20", 10) || 20)),
+          topology: pEl("wizTopology").value,
+          shell: pEl("wizShell").value,
           contiguousMap: (pEl("wizMapMode")?.value || "contiguous") === "contiguous",
           escalationCurve: pEl("wizCurve")?.value || "progressive",
           combatDensity: pEl("wizCombatDensity")?.value || "rich",
@@ -3235,6 +3187,7 @@ function bindProceduralEvents() {
       if (res.plan?.seed && pEl("procSeed")) {
         pEl("procSeed").value = String(res.plan.seed);
       }
+      if (quick?.quickBuild) res.plan.quickBuild = quick;
       delete res.plan.spatialGrid;
       setForgingStep(5, "Sealing relics & traps...");
       applyPlanToFullStudioUi(res.plan);
@@ -3256,12 +3209,13 @@ function bindProceduralEvents() {
       } else {
         logClientAiError("Quick-Gen Dungeon", err instanceof Error ? err : new Error(errMsg));
         setAiProgress(2, 5, `Error: ${errMsg}`, "error");
-        showAiGuardBanner(`Forging failed (${errMsg}). Reconnect LM Studio or switch to Offline (No AI).`);
+        showAiGuardBanner(`Forging failed. ${errMsg}`);
       }
     } finally {
       btn.disabled = false;
     }
-  });
+  }
+  window.forgeAdventure = forgeAdventure;
 
   // Stage 01: Paste from clipboard, live word/character counter, Import .txt/.md & Offline Story
   const updateStoryCounter = () => {
@@ -3391,10 +3345,7 @@ function bindProceduralEvents() {
     setZoom((procState.mapZoom || 1.0) + (e.deltaY < 0 ? 0.15 : -0.15));
   }, { passive: false });
 
-  pEl("procRerollMapBtn")?.addEventListener("click", () => {
-    if (pEl("procSeed")) pEl("procSeed").value = "";
-    pEl("wizGenerateBtn")?.click();
-  });
+  pEl("procRerollMapBtn")?.addEventListener("click", () => rebuildFromMap(true));
 
   pEl("procAddLootBtn")?.addEventListener("click", () => {
     const r = getSelectedRoom();
@@ -3714,7 +3665,11 @@ function bindProceduralEvents() {
             }
             const arch = pEl("procStampBldgSel")?.value || "combat_arena";
             const archObj = procState.archetypes.find((a) => a.id === arch);
-            const newId = `room_c_${Date.now().toString().slice(-4)}`;
+            if (procState.plan.rooms.some(r => r.worldPos && Math.hypot(wx - r.worldPos[0],wy - r.worldPos[1]) < 2)) {
+              showToast("Choose a point at least 2 m from another marker.", true);
+              return;
+            }
+            const newId = `room_c_${Date.now()}`;
             const newName = `${archObj ? archObj.name : "Custom Chamber"} ${(procState.plan.rooms || []).length + 1}`;
             const newRm = {
               id: newId,
@@ -3722,8 +3677,8 @@ function bindProceduralEvents() {
               archetype: arch,
               level: 1,
               locked: false,
-              x: wx,
-              y: wy,
+              x: 165 + 70 * tc / Math.max(fp.width, 1),
+              y: 114 + 62 * tr / Math.max(fp.height, 1),
               worldPos: [wx, wy],
               description: `Custom chamber added at (${wx}, ${wy}).`,
               lighting: { color: "#ffd8a8", intensity: 1.0, flicker: true },
@@ -3739,6 +3694,8 @@ function bindProceduralEvents() {
             // Insert before Boss Sanctum so Boss stays the final chamber!
             const rms = procState.plan.rooms || [];
             const insertAt = rms.length >= 2 ? rms.length - 1 : rms.length;
+            pushProcUndo("Add chamber");
+            if (rms.length) procState.plan.edges.push({from: rms[Math.max(0,insertAt - 1)].id, to: newId, type: "corridor"});
             rms.splice(insertAt, 0, newRm);
             procState.plan.rooms = rms;
             procState.selectedRoomId = newId;
@@ -3789,9 +3746,13 @@ function bindProceduralEvents() {
         }
       }
 
+      if (procState.plan.realFloorplan && procState.mapTool === "add_room") {
+        showToast("Switch to Map and place the chamber on a floor tile.", true);
+        return;
+      }
       if (procState.mapTool === "add_room" && !hitRoom) {
         const nwn = canvasToNwnPos(mx, my, canvas.width, canvas.height);
-        const newId = `room_${Date.now().toString().slice(-4)}`;
+        const newId = `room_${Date.now()}`;
         const newRoom = {
           id: newId,
           name: `Custom Room ${(procState.plan.rooms.length || 0) + 1}`,
@@ -3808,7 +3769,9 @@ function bindProceduralEvents() {
           loot: [],
           npc: null,
         };
+        pushProcUndo("Add chamber");
         procState.plan.rooms.push(newRoom);
+        ensureSpatialGrid(procState.plan, true);
         if (procState.selectedRoomId) {
           procState.plan.edges.push({ from: procState.selectedRoomId, to: newId, type: "corridor" });
         }
@@ -3822,8 +3785,11 @@ function bindProceduralEvents() {
       if (!hitRoom) return;
 
       if (procState.mapTool === "delete_room") {
+        if (procState.plan.rooms.length === 1 || hitRoom.locked) return;
+        pushProcUndo("Delete chamber");
         procState.plan.rooms = procState.plan.rooms.filter((x) => x.id !== hitRoom.id);
         procState.plan.edges = procState.plan.edges.filter((ed) => ed.from !== hitRoom.id && ed.to !== hitRoom.id);
+        ensureSpatialGrid(procState.plan, true);
         if (procState.selectedRoomId === hitRoom.id) {
           procState.selectedRoomId = procState.plan.rooms[0]?.id || null;
         }
@@ -3838,6 +3804,12 @@ function bindProceduralEvents() {
           procState.connectFromId = hitRoom.id;
           drawProcMap();
         } else if (procState.connectFromId !== hitRoom.id) {
+          if (procState.plan.edges.some(ed => [ed.from, ed.to].includes(hitRoom.id) && [ed.from, ed.to].includes(procState.connectFromId))) {
+            procState.connectFromId = null;
+            drawProcMap();
+            return;
+          }
+          pushProcUndo("Link chambers");
           procState.plan.edges.push({
             from: procState.connectFromId,
             to: hitRoom.id,
@@ -3852,7 +3824,8 @@ function bindProceduralEvents() {
 
       // Default select/drag
       procState.selectedRoomId = hitRoom.id;
-      procState.draggingRoomId = hitRoom.id;
+      procState.draggingRoomId = hitRoom.locked ? null : hitRoom.id;
+      procState.dragStarted = false;
       canvas.setPointerCapture(e.pointerId);
       renderSelectedRoomInspector();
       drawProcMap();
@@ -3869,72 +3842,10 @@ function bindProceduralEvents() {
         if (procState.plan?.realFloorplan && Array.isArray(procState.plan.realFloorplan.floorTiles) && procState.plan.realFloorplan.floorTiles.length > 0) {
           const fp = procState.plan.realFloorplan;
           const m = getRealFloorplanMetrics(canvas.width, canvas.height, fp);
-          if (procState.gridTool === "stamp_building") {
-            // Convert canvas click back to exact NWN2 world (wx, wy) on the 1:1 floorplan!
-            const wx = Math.round((((mx - m.ox) / m.scale) * m.tileSize + (m.originX || 0)) * 10) / 10;
-            const wy = Math.round(((m.fh - (my - m.oy) / m.scale) * m.tileSize + (m.originY || 0)) * 10) / 10;
-            const tc = Math.floor((wx - (m.originX || 0)) / m.tileSize);
-            const tr = Math.floor((wy - (m.originY || 0)) / m.tileSize);
-            const onFloor = (fp.floorTiles || []).some(([c, r]) => c === tc && r === tr);
-            if (!onFloor) {
-              showToast("Click on any stone floor tile inside the dungeon walls to place a new chamber!", true);
-              return;
-            }
-            const arch = pEl("procStampBldgSel")?.value || "combat_arena";
-            const archObj = procState.archetypes.find((a) => a.id === arch);
-            const newId = `room_c_${Date.now().toString().slice(-4)}`;
-            const newName = `${archObj ? archObj.name : "Custom Chamber"} ${(procState.plan.rooms || []).length + 1}`;
-            const newRm = {
-              id: newId,
-              name: newName,
-              archetype: arch,
-              level: 1,
-              locked: false,
-              x: wx,
-              y: wy,
-              worldPos: [wx, wy],
-              description: `Custom chamber added at (${wx}, ${wy}).`,
-              lighting: { color: "#ffd8a8", intensity: 1.0, flicker: true },
-              audio: { musicDay: 103, musicBattle: 40, ambient: 15 },
-              props: [],
-              encounters: [],
-              loot: [],
-              npcs: [],
-              npc: null,
-              traps: [],
-              dispersion: "spread",
-            };
-            // Insert before Boss Sanctum so Boss stays the final chamber!
-            const rms = procState.plan.rooms || [];
-            const insertAt = rms.length >= 2 ? rms.length - 1 : rms.length;
-            rms.splice(insertAt, 0, newRm);
-            procState.plan.rooms = rms;
-            procState.selectedRoomId = newId;
-            renderSelectedRoomInspector();
-            syncPlanJsonView();
-            drawProcMap();
-            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
-            showToast(`✦ Added "${newName}" at (${wx}, ${wy}) — pick foes from the Dungeon Faction Roster on the right!`);
-            return;
-          }
-
-          let best = null;
-          let bestDist = 26;
-          for (const rm of procState.plan.rooms || []) {
-            if (!Array.isArray(rm.worldPos) || rm.worldPos.length !== 2) continue;
-            const rp = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
-            const d = Math.hypot(mx - rp.x, my - rp.y);
-            if (d < bestDist) {
-              bestDist = d;
-              best = rm;
-            }
-          }
-          if (best) {
-            procState.selectedRoomId = best.id;
-            renderSelectedRoomInspector();
-            drawProcMap();
-            if (window.ForgeAudio) window.ForgeAudio.playSfx("click");
-          }
+          // Moving the pointer is read-only. Stamping belongs to pointerdown.
+          const wx = (mx - m.ox) * m.tileSize / m.scale + m.originX;
+          const wy = (m.fh - (my - m.oy) / m.scale) * m.tileSize + m.originY;
+          pEl("procGridCoordsLbl").textContent = `World  ${wx.toFixed(1)}, ${wy.toFixed(1)} m`;
           return;
         }
         const grid = ensureSpatialGrid(procState.plan);
@@ -3955,6 +3866,10 @@ function bindProceduralEvents() {
       if (!procState.draggingRoomId) return;
       const r = (procState.plan.rooms || []).find((x) => x.id === procState.draggingRoomId);
       if (!r) return;
+      if (!procState.dragStarted) {
+        pushProcUndo("Move chamber");
+        procState.dragStarted = true;
+      }
       const nwn = canvasToNwnPos(mx, my, canvas.width, canvas.height);
       r.x = nwn.x;
       r.y = nwn.y;
@@ -3963,7 +3878,10 @@ function bindProceduralEvents() {
 
     const endDrag = () => {
       procState.isPainting = false;
-      if (procState.draggingRoomId) syncPlanJsonView();
+      if (procState.draggingRoomId && procState.dragStarted) {
+        syncPlanJsonView();
+        procState.dragStarted = false;
+      }
       procState.draggingRoomId = null;
     };
     canvas.addEventListener("pointerup", endDrag);
@@ -5345,7 +5263,7 @@ function undoProc() {
       selectedRoomId: procState.selectedRoomId,
     });
   }
-  procState.plan = _pfClonePlan(prev.plan);
+  applyPlanToFullStudioUi(_pfClonePlan(prev.plan));
   procState.selectedRoomId = prev.selectedRoomId || procState.plan.rooms?.[0]?.id || null;
   renderSelectedRoomInspector();
   renderRealityBlueprintSummary(procState.plan);
@@ -5367,7 +5285,7 @@ function redoProc() {
       selectedRoomId: procState.selectedRoomId,
     });
   }
-  procState.plan = _pfClonePlan(next.plan);
+  applyPlanToFullStudioUi(_pfClonePlan(next.plan));
   procState.selectedRoomId = next.selectedRoomId || procState.plan.rooms?.[0]?.id || null;
   renderSelectedRoomInspector();
   renderRealityBlueprintSummary(procState.plan);
@@ -5433,7 +5351,7 @@ function showProcMapToast(message, opts = {}) {
 // --- Phase 0.3: Seed Codex (last 12 forged maps with thumbnails & pin toggle) ---
 function captureSeedCodex(plan) {
   if (!plan || !plan.rooms || !plan.rooms.length) return;
-  const seed = String(plan.seed || Math.floor(100000 + Math.random() * 899999));
+  const seed = String(plan.seed ?? Math.floor(100000 + Math.random() * 899999));
   let thumbDataURL = "";
   try {
     const off = document.createElement("canvas");
@@ -5478,14 +5396,14 @@ function renderSeedCodex() {
     strip.innerHTML = `<span style="font-size:12px; color:var(--pf-text-muted); padding:6px 2px;">Forge or re-roll a map to populate recent seeds.</span>`;
     return;
   }
-  const activeSeed = String(procState.plan?.seed || "");
+  const activeSeed = String(procState.plan?.seed ?? "");
   strip.innerHTML = "";
   procSeedCodex.forEach((entry) => {
     const card = document.createElement("div");
     card.className = `pf-seed-card${entry.seed === activeSeed ? " active" : ""}`;
     card.title = `Restore "${entry.title}" (Seed #${entry.seed}, ${entry.roomsCount} chambers)`;
     card.innerHTML = `
-      ${entry.thumbDataURL ? `<img src="${entry.thumbDataURL}" alt="Seed ${escapeHtml(entry.seed)} map thumbnail" />` : `<div style="height:58px; background:#0b0a10; border-radius:4px;"></div>`}
+      ${entry.thumbDataURL ? `<img src="${entry.thumbDataURL}" alt="Seed ${escapeHtml(entry.seed)} map thumbnail" />` : `<div style="height:58px; background:#081015; border-radius:4px;"></div>`}
       <div class="pf-seed-meta">
         <span>#${escapeHtml(entry.seed)}</span>
         <button type="button" class="pf-seed-pin${entry.pinned ? " pinned" : ""}" title="${entry.pinned ? "Unpin seed" : "Pin seed so it survives re-rolls"}" aria-label="Pin seed ${escapeHtml(entry.seed)}">${entry.pinned ? "★" : "☆"}</button>
@@ -5630,7 +5548,7 @@ function setFieldProvenance(badgeId, prov) {
 
 function updatePfStepperSummaries() {
   const words = (pEl("procHooks")?.value || "").trim().split(/\s+/).filter(Boolean).length;
-  if (pEl("pfStep1Summary")) pEl("pfStep1Summary").textContent = words > 0 ? `${words} words ready` : "Write or paste premise";
+  if (pEl("pfStep1Summary")) pEl("pfStep1Summary").textContent = words > 0 ? `${words} words ready` : "Quick build or story";
   const lvl = pEl("wizTargetLvl")?.value || "8";
   if (pEl("pfStep2Summary")) pEl("pfStep2Summary").textContent = `3 factions · Lvl ${lvl}`;
   const rCnt = procState.plan?.rooms?.length || Number(pEl("wizScope")?.value || 8);
@@ -5646,7 +5564,7 @@ function renderStage2Preview() {
   if (procState.plan && procState.plan.rooms && procState.plan.rooms.length) {
     drawProcMapTo(ctx, procState.plan, cv.width, cv.height, { labels: false, viewMode: "grid", zoom: 1.0 });
   } else {
-    ctx.fillStyle = "#0b0a10";
+    ctx.fillStyle = "#081015";
     ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.fillStyle = "rgba(217, 174, 95, 0.55)";
     ctx.font = "600 12px Segoe UI, sans-serif";
@@ -5724,6 +5642,7 @@ function bindRefinedGrimoireEvents() {
       } else {
         procState.mode = preset === "city" ? "city" : "dungeon";
         if (pEl("wizWorldKind")) pEl("wizWorldKind").value = preset;
+        updateFloorControl();
       }
       renderStage2Preview();
       updatePfStepperSummaries();
@@ -5822,6 +5741,7 @@ function bindRefinedGrimoireEvents() {
     } else if ((e.key === "Delete" || e.key === "Backspace") && rooms.length > 1) {
       e.preventDefault();
       const rm = rooms[curIdx];
+      if (rm.locked) return;
       pushProcUndo(`Delete ${rm.name}`);
       procState.plan.rooms = rooms.filter((r) => r.id !== rm.id);
       procState.plan.edges = (procState.plan.edges || []).filter((ed) => ed.from !== rm.id && ed.to !== rm.id);
@@ -5870,7 +5790,7 @@ function bindRefinedGrimoireEvents() {
 function announceSelectedChamber(rm, idx, total) {
   const lr = pEl("procMapLiveRegion");
   if (!lr || !rm) return;
-  const foes = (rm.encounters || []).reduce((s, e) => s + Math.max(1, Number(e.count || 1)), 0);
+  const foes = countEnemies([rm]);
   lr.textContent = `Chamber ${idx + 1} of ${total}, ${rm.name || "Chamber"}, ${foes} foe${foes === 1 ? "" : "s"}`;
 }
 
@@ -5900,11 +5820,11 @@ function renderAllChambersList(plan) {
   let totalFoes = 0;
   box.innerHTML = "";
   rooms.forEach((rm, idx) => {
-    const foes = (rm.encounters || []).reduce((s, e) => s + Math.max(1, Number(e.count || 1)), 0);
+    const foes = countEnemies([rm]);
     totalFoes += foes;
     const maxCr = (rm.encounters || []).reduce((m, e) => Math.max(m, Number(e.cr || 0)), 0);
     const isEntry = idx === 0 || rm.archetype === "entrance";
-    const isBoss = idx === rooms.length - 1 || rm.archetype === "boss_chamber";
+    const isBoss = rm.archetype === "boss_chamber" || rm.isMiniBoss;
     const isSel = rm.id === procState.selectedRoomId;
 
     const btn = document.createElement("button");
@@ -5913,7 +5833,7 @@ function renderAllChambersList(plan) {
     btn.setAttribute("role", "option");
     btn.setAttribute("aria-selected", String(isSel));
     const badgeCls = isEntry && foes === 0 ? "safe" : isBoss ? "boss" : "";
-    const badgeTxt = isEntry && foes === 0 ? "Safe" : maxCr > 0 ? `CR ${maxCr}` : "Calm";
+    const badgeTxt = isEntry && foes === 0 ? "Entry" : maxCr > 0 ? `${foes} · CR ${maxCr}` : "Calm";
     btn.innerHTML = `
       <span style="display:flex; align-items:center; gap:7px; min-width:0;">
         <span class="pf-num" style="opacity:0.65; width:16px;">${idx + 1}</span>
@@ -5975,7 +5895,7 @@ function renderThreatSparkline(plan) {
 function renderCartographerDock(plan) {
   if (!plan) return;
   const lvl = pEl("wizTargetLvl")?.value || String(plan.difficulty || 8);
-  const rms = String(plan.rooms?.length || pEl("wizScope")?.value || 8);
+  const rms = String(pEl("wizScope")?.value || plan.rooms?.length || 8);
   const foes = pEl("wizNpcCount")?.value || String(plan.requestedHostiles || 20);
   if (pEl("pfDockLvl")) pEl("pfDockLvl").value = lvl;
   if (pEl("pfDockLvlVal")) pEl("pfDockLvlVal").textContent = lvl;
@@ -5984,7 +5904,7 @@ function renderCartographerDock(plan) {
   if (pEl("pfDockHostiles")) pEl("pfDockHostiles").value = foes;
   if (pEl("pfDockHostilesVal")) pEl("pfDockHostilesVal").textContent = foes;
   if (pEl("pfDockScopeTag")) pEl("pfDockScopeTag").textContent = `Lvl ${lvl} · ${rms} rms`;
-  if (pEl("pfDockSeed")) pEl("pfDockSeed").value = String(plan.seed || pEl("procSeed")?.value || "");
+  if (pEl("pfDockSeed")) pEl("pfDockSeed").value = pEl("procSeed").value;
 
   const fBox = pEl("pfDockFactionsSummary");
   if (fBox) {
@@ -6006,8 +5926,8 @@ function renderCartographerDock(plan) {
 
 function bindArcaneCartographerEvents() {
   // Restore saved layout preference
-  let savedLayout = "grimoire";
-  try { savedLayout = localStorage.getItem("dmForgeStudioLayout") || "grimoire"; } catch (_) {}
+  let savedLayout = "cartographer";
+  try { savedLayout = localStorage.getItem("dmForgeStudioLayout") || "cartographer"; } catch (_) {}
   setStudioLayoutMode(savedLayout);
 
   document.querySelectorAll("#proceduralStudioStage [data-pf-layout]").forEach((btn) => {
@@ -6037,11 +5957,11 @@ function bindArcaneCartographerEvents() {
   pEl("pfDockClearSeedBtn")?.addEventListener("click", () => {
     if (pEl("pfDockSeed")) pEl("pfDockSeed").value = "";
     if (pEl("procSeed")) pEl("procSeed").value = "";
-    pEl("wizGenerateBtn")?.click();
+    rebuildFromMap(true);
   });
   pEl("pfDockForgeBtn")?.addEventListener("click", () => {
     if (pEl("procSeed") && pEl("pfDockSeed")) pEl("procSeed").value = pEl("pfDockSeed").value.trim();
-    pEl("wizGenerateBtn")?.click();
+    rebuildFromMap(false);
   });
 
   // Ctrl + ArrowLeft / ArrowRight steps through Seed Codex variations!
@@ -6053,7 +5973,7 @@ function bindArcaneCartographerEvents() {
     const inField = e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName);
     if (inField) return;
     e.preventDefault();
-    const curSeed = String(procState.plan?.seed || "");
+    const curSeed = String(procState.plan?.seed ?? "");
     const curIdx = Math.max(0, procSeedCodex.findIndex((x) => x.seed === curSeed));
     const nextIdx = e.key === "ArrowRight"
       ? (curIdx + 1) % procSeedCodex.length

@@ -7,6 +7,7 @@
   <meta name="description" content="100% local offline Dungeon Master utility for Neverwinter Nights 2: Enhanced Edition — Character Editor, Item Crafter, Creature Tuner, and AI Procedural Module Studio." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315131c'/%3E%3Cpath d='M16 4l10 6v12l-10 6-10-6V10z' fill='none' stroke='%23d9ae5f' stroke-width='2.2'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23f2cf84' font-family='Georgia,serif' font-size='14' font-weight='bold'%3E2%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="forge.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -20,8 +21,8 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.1.1</span></div>
-            <h1>NWN2 EE DM Forge</h1>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.2.0</span></div>
+            <h1>DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
         </div>
@@ -50,13 +51,13 @@
           <div id="worldPillarNav" class="quick-pills hidden" style="margin:0; gap:6px;" role="group" aria-label="World and Adventure Studio Sub-Modules">
             <button type="button" class="pill-btn pillar-sub-btn" data-module="world-hub" title="Back to World &amp; Adventure Hub" style="padding:4px 9px; border-color:rgba(217,174,95,0.4);">◂ Hub</button>
             <button type="button" class="pill-btn pillar-sub-btn" data-module="procedural-studio" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
-              <img src="assets/nav_procedural_studio.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--lcars-teal);" /><span>Procedural Area Forge</span>
+              <img src="assets/nav_procedural_studio.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--lcars-teal);" /><span>Dungeon Forge</span>
             </button>
             <button type="button" class="pill-btn pillar-sub-btn" data-module="world-atlas" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
-              <img src="assets/nav_world_atlas.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>World &amp; Campaign Atlas</span>
+              <img src="assets/nav_world_atlas.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid var(--gold);" /><span>Atlas</span>
             </button>
             <button type="button" class="pill-btn pillar-sub-btn" data-module="world-lore" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
-              <img src="assets/nav_world_lore.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid #c084fc;" /><span>Dramatis Personae &amp; Lore</span>
+              <img src="assets/nav_world_lore.jpg" alt="" width="22" height="22" style="border-radius:50%; border:1px solid #c084fc;" /><span>Lore</span>
             </button>
           </div>
           <div class="forge-audio-dock" role="group" aria-label="Audio & Help Controls">
@@ -77,7 +78,7 @@
           </div>
           <button type="button" id="headerSettingsBtn" class="header-util-btn" data-module="settings" title="AI Backend (LM Studio) & Microphone Settings">
             <img src="assets/nav_settings.jpg" alt="" class="util-mini-icon" width="22" height="22" />
-            <span>AI &amp; Mic Settings</span>
+            <span>Settings</span>
             <span id="headerAiDot" class="status-dot offline" title="LM Studio status"></span>
           </button>
         </nav>
@@ -118,75 +119,35 @@
         <!-- HOME LAUNCHER: LCARS × GAME OF THRONES 3D TILE COMMAND DECK -->
         <div id="homeLauncherStage" class="module-stage">
           <div class="got-lcars-home">
-            <div class="got-lcars-hero">
-              <div class="got-lcars-elbow" aria-hidden="true">
-                <span class="elbow-cap">LCARS // FORGE</span>
-                <span class="elbow-bar"></span>
-                <span class="elbow-chip">SWORD COAST</span>
+            <div class="hall">
+              <section class="gate" aria-labelledby="gateTitle">
+                <div class="gate-copy">
+                  <div class="eyebrow">Adventure studio</div>
+                  <h2 id="gateTitle">Dungeon Forge</h2>
+                  <p>Build a dungeon, set the encounters and bring your party into Neverwinter Nights 2.</p>
+                  <div class="gate-actions">
+                    <button class="brass" data-module="procedural-studio">Open studio <span aria-hidden="true">→</span></button>
+                    <button class="glass" id="rollDungeon">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 7v11L12 23 2 18V7zM2 7l10 4 10-4M12 11v12M7 5l9 4M6 12v1m2 3v1m9-3v1"/></svg>
+                      Quick roll
+                    </button>
+                  </div>
+                  <small id="rollHint">Quick roll · Level 8 · 8 chambers · 20 foes · Offline</small>
+                </div>
+              </section>
+              <div class="hall-heading"><h3>Workspaces</h3><span></span><i aria-hidden="true"></i></div>
+              <nav class="hall-cards" aria-label="Other workspaces">
+                <button data-module="forge-hub"><b>Forge &amp; Bestiary</b><span>Heroes, equipment and creatures</span></button>
+                <button data-module="world-hub"><b>World &amp; Adventure</b><span>Maps, campaigns and lore</span></button>
+                <button data-module="dm-toolkit"><b>Live DM Tabletop</b><span>Scene cast and session controls</span></button>
+              </nav>
+              <div class="hall-footer">
+                <button id="openGuideHeaderBtn">Visual race guide ↗</button>
+                <button id="openHelpTileBtn">Field guide ↗</button>
+                <button data-module="settings">Settings</button>
+                <span>LM Studio · <b id="homeAiStatusVal">Not tested</b></span>
+                <span>Mic · <b id="homeMicStatusVal">Default</b></span>
               </div>
-              <div class="got-hero-row">
-                <div>
-                  <div class="got-hero-kicker">DUNGEON MASTER COMMAND DECK • SELECT YOUR DOMAIN</div>
-                  <h2 class="got-hero-title">Forge Heroes, Artifacts &amp; Living Realms</h2>
-                  <p class="got-hero-sub">100% local execution for Neverwinter Nights 2: Enhanced Edition. Every workspace adapts to your task — Character Vaults appear only when forging heroes, and AI &amp; Audio hardware live cleanly in Settings.</p>
-                </div>
-                <div class="got-telemetry-stack">
-                  <div class="got-telemetry-chip"><span class="tel-lbl">CORE ENGINE</span><span class="tel-val ok">100% OFFLINE</span></div>
-                  <div class="got-telemetry-chip"><span class="tel-lbl">AI BACKEND</span><span id="homeAiStatusVal" class="tel-val warn">Not Tested</span></div>
-                  <div class="got-telemetry-chip"><span class="tel-lbl">VOICE MIC</span><span id="homeMicStatusVal" class="tel-val">Default Mic</span></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="got-tile-grid" role="navigation" aria-label="DM Forge Core Pillars" style="grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px;">
-              <button type="button" class="got-tile accent-gold" data-module="forge-hub">
-                <span class="got-tile-rail" aria-hidden="true"></span>
-                <span class="got-tile-num">01</span>
-                <div class="got-tile-medallion">
-                  <img src="assets/nav_character_forge.jpg" alt="" width="88" height="88" />
-                </div>
-                <div class="got-tile-body">
-                  <div class="got-tile-kicker">HEROES • ITEMS • BESTIARY</div>
-                  <h3 class="got-tile-title">Forge &amp; Bestiary</h3>
-                  <p class="got-tile-desc">Edit Vault &amp; Saved Game heroes with live 3D previews, forge custom enchanted weapons &amp; armor, and tune 493 NWN2:EE monsters and bosses.</p>
-                </div>
-                <span class="got-tile-enter" aria-hidden="true">OPEN FORGE →</span>
-              </button>
-
-              <button type="button" class="got-tile accent-teal" data-module="world-hub">
-                <span class="got-tile-rail" aria-hidden="true"></span>
-                <span class="got-tile-num">02</span>
-                <div class="got-tile-medallion">
-                  <img src="assets/nav_world_atlas.jpg" alt="" width="88" height="88" />
-                </div>
-                <div class="got-tile-body">
-                  <div class="got-tile-kicker">DUNGEONS • CITIES • WORLD ATLAS</div>
-                  <h3 class="got-tile-title">World &amp; Adventure Studio</h3>
-                  <p class="got-tile-desc">Build playable Dungeons, Cities &amp; Outdoor zones with LM Studio or offline templates, draw regions on your World Map Overlay, and stitch 20-module campaigns.</p>
-                </div>
-                <span class="got-tile-enter" aria-hidden="true">BUILD WORLDS →</span>
-              </button>
-
-              <button type="button" class="got-tile accent-crimson" data-module="dm-toolkit">
-                <span class="got-tile-rail" aria-hidden="true"></span>
-                <span class="got-tile-num">03</span>
-                <div class="got-tile-medallion">
-                  <img src="assets/nav_dm_toolkit.jpg" alt="" width="88" height="88" />
-                </div>
-                <div class="got-tile-body">
-                  <div class="got-tile-kicker">MULTI-MONITOR &amp; FLOATING PALETTE</div>
-                  <h3 class="got-tile-title">Live DM Tabletop</h3>
-                  <p class="got-tile-desc">Run live sessions effortlessly — visual Stream Deck action buttons with Auto-Send to NWN2, pop-out always-on-top Floating Palette, live Scene Cast &amp; AI Improv.</p>
-                </div>
-                <span class="got-tile-enter" aria-hidden="true">RUN SESSION →</span>
-              </button>
-            </div>
-
-            <!-- Subtle Utility Strip (Reference Guides & Hardware Settings) -->
-            <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:18px; opacity:0.92;">
-              <button type="button" id="openGuideHeaderBtn" class="pill-btn">🎨 Visual Race Guide ↗</button>
-              <button type="button" id="openHelpTileBtn" class="pill-btn">📖 Field Guide &amp; Help ↗</button>
-              <button type="button" class="pill-btn" data-module="settings">⚙ AI, Mic &amp; Folders</button>
             </div>
           </div>
         </div>
@@ -1211,8 +1172,8 @@
                 <button type="button" class="lcars-step-pill active" data-lcars-stage="1" aria-current="step">
                   <span class="lcars-step-num">01</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-label">Story &amp; Seed</span>
-                    <span id="pfStep1Summary" class="lcars-step-kicker">Write or paste premise</span>
+                    <span class="lcars-step-label">Start</span>
+                    <span id="pfStep1Summary" class="lcars-step-kicker">Quick build or story</span>
                   </span>
                 </button>
                 <button type="button" class="lcars-step-pill" data-lcars-stage="2">
@@ -1225,14 +1186,14 @@
                 <button type="button" class="lcars-step-pill" data-lcars-stage="3">
                   <span class="lcars-step-num">03</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-label">2D Dungeon Map</span>
+                    <span class="lcars-step-label">Map &amp; encounters</span>
                     <span id="pfStep3Summary" class="lcars-step-kicker">8 chambers</span>
                   </span>
                 </button>
                 <button type="button" class="lcars-step-pill" data-lcars-stage="4">
                   <span class="lcars-step-num">04</span>
                   <span class="lcars-step-meta">
-                    <span class="lcars-step-label">Export Module</span>
+                    <span class="lcars-step-label">Export</span>
                     <span id="pfStep4Summary" class="lcars-step-kicker">NWN2:EE modules/</span>
                   </span>
                 </button>
@@ -1240,12 +1201,38 @@
 
               <!-- ==================== STAGE 01: STORY GENESIS ==================== -->
               <section id="lcarsStage1" class="lcars-stage active" aria-label="Stage 1: Story Genesis">
+                <section class="quick-start" aria-labelledby="quickTitle">
+                  <div class="quick-head">
+                    <div class="eyebrow">Quick build · Offline</div>
+                    <h2 id="quickTitle">Choose your dungeon</h2>
+                    <p>Start with a floor plan or build a network of linked areas. Every roll is editable.</p>
+                  </div>
+                  <form id="quickForm">
+                    <fieldset class="floor-choices">
+                      <legend class="sr-only">Dungeon floor</legend>
+                      <label><input type="radio" name="floor" value="0" checked><canvas width="162" height="100"></canvas><b>Mausoleum</b><small>Burial halls</small></label>
+                      <label><input type="radio" name="floor" value="1"><canvas width="162" height="100"></canvas><b>Crypt</b><small>Labyrinth</small></label>
+                      <label><input type="radio" name="floor" value="2"><canvas width="162" height="100"></canvas><b>Stronghold</b><small>Cult enclave</small></label>
+                      <label><input type="radio" name="floor" value="3"><canvas width="162" height="100"></canvas><b>Fortress</b><small>Great hall</small></label>
+                      <label><input type="radio" name="floor" value="linked"><canvas width="162" height="100"></canvas><b>Linked areas</b><small>Room transitions</small></label>
+                    </fieldset>
+                    <div class="quick-params">
+                      <label>Party level<input class="forge-input" type="number" id="quickLevel" min="1" max="30" value="8" required></label>
+                      <label>Chambers<input class="forge-input" type="number" id="quickRooms" min="3" max="20" value="8" required></label>
+                      <label>Foes<input class="forge-input" type="number" id="quickFoes" min="4" max="40" value="20" required></label>
+                      <label>Random seed<input class="forge-input" type="text" id="quickSeed" placeholder="Auto"></label>
+                      <label id="quickRouteLabel" hidden>Route<select id="quickRoute" class="forge-input"></select></label>
+                      <button class="brass" id="quickBuild">Generate map <span aria-hidden="true">→</span></button>
+                    </div>
+                    <div id="quickHint" role="status">Loading local NWN2 area previews…</div>
+                  </form>
+                </section>
                 <article class="lcars-panel">
                   <div class="lcars-panel-head">
-                    <h3>01 • STORY GENESIS</h3>
+                    <h3>Story builder</h3>
                     <span class="tag-gold">Step 1 of 4</span>
                   </div>
-                  <p class="card-note" style="margin-bottom:12px;">Enter a one-sentence idea to craft a Forgotten Realms premise with AI or Offline Templates — or paste your own adventure storyline below.</p>
+<p class="card-note">For a custom adventure, write or import a story. Continue to Cast &amp; Scale to choose factions, map and combat style.</p>
 
                   <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:12px; flex-wrap:wrap;">
                     <div class="field-row" style="flex:1; min-width:260px; margin-bottom:0;">
@@ -1339,8 +1326,8 @@
                         </div>
                         <div class="mini-grid">
                           <div class="field-row" style="margin-bottom:0;">
-                            <label for="wizNpcCount">Hostile Foes (5–40)</label>
-                            <input type="number" id="wizNpcCount" min="5" max="40" value="20" class="forge-input" />
+                            <label for="wizNpcCount">Hostile Foes (4–40)</label>
+                            <input type="number" id="wizNpcCount" min="4" max="40" value="20" class="forge-input" />
                           </div>
                           <div class="field-row" style="margin-bottom:0;">
                             <label for="wizCurve">Monster Curve</label>
@@ -1428,8 +1415,8 @@
                             <button type="button" id="procRerollSeedBtn" class="pf-tool-btn" style="padding:8px 12px;" title="Roll a fresh random seed">Re-Roll Seed</button>
                           </div>
                           <div style="display:flex; gap:14px; flex-wrap:wrap;">
-                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizIncludeTraps" checked /> Include Dungeon Traps</label>
-                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizAreaTriggers" checked /> Area-Trigger NPC Dialogues</label>
+                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizIncludeTraps" checked /> Plan dungeon traps</label>
+                            <label class="checkbox-inline" style="font-size:12px;"><input type="checkbox" id="wizAreaTriggers" checked /> Plan area-trigger dialogue</label>
                           </div>
                         </div>
                       </details>
@@ -1451,7 +1438,18 @@
                               <label for="wizMapMode">Map Architecture</label>
                               <select id="wizMapMode" class="forge-input">
                                 <option value="contiguous" selected>One Contiguous Map (Seamless)</option>
-                                <option value="instanced">Multi-Area Instanced</option>
+                                <option value="instanced">Linked areas</option>
+                              </select>
+                              <label for="wizShell" id="wizShellLabel">Dungeon floor</label>
+                              <select id="wizShell" class="forge-input">
+                                <option value="auto">From seed</option><option value="0">Mausoleum</option>
+                                <option value="1">Crypt</option><option value="2">Stronghold</option><option value="3">Fortress</option>
+                              </select>
+                              <label for="wizTopology">Story route</label>
+                              <select id="wizTopology" class="forge-input">
+                                <option value="auto">From seed</option><option value="branching_wings">Split wings</option>
+                                <option value="central_hub">Junctions</option><option value="loop_catacomb">Catacomb loop</option>
+                                <option value="serpentine_gauntlet">Gauntlet</option>
                               </select>
                             </div>
                           </div>
@@ -1528,7 +1526,13 @@
               <!-- ==================== STAGE 03: MAP-FIRST 2D STUDIO (Phase 2 & 3) ==================== -->
               <section id="lcarsStage3" class="lcars-stage" aria-label="Stage 3: 2D Dungeon Map & Chamber Inspector">
                 <article class="lcars-panel">
-                  <!-- Single-Row Segmented SVG Toolbar (Phase 2.4) -->
+                  <div class="atlas-strip">
+                  <div><div id="atlasType" class="eyebrow">Dungeon map</div><h2 id="atlasName">Untitled adventure</h2></div>
+                  <div id="atlasStats"></div>
+                  <button type="button" class="glass" id="rerollMap">New seed</button>
+                  <button type="button" class="brass" data-lcars-goto="4">Export options →</button>
+                  </div>
+                  <p class="atlas-note" id="atlasNote"></p>
                   <div class="pf-map-toolbar" role="toolbar" aria-label="Map tools">
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                       <!-- Undo / Redo -->
@@ -1550,7 +1554,7 @@
                         </button>
                         <button type="button" class="pf-tool-btn" id="procViewGraphBtn" data-proc-view="graph" aria-pressed="false" title="Story Graph">
                           <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></svg>
-                          <span>Graph</span>
+                          <span>Route</span>
                         </button>
                       </div>
 
@@ -1686,7 +1690,7 @@
                         </div>
                         <div class="pf-slider-row">
                           <label for="pfDockHostiles"><span>Hostiles Target</span><strong id="pfDockHostilesVal" class="pf-num" style="color:var(--pf-gold-300);">20</strong></label>
-                          <input type="range" id="pfDockHostiles" min="5" max="40" value="20" />
+                          <input type="range" id="pfDockHostiles" min="4" max="40" value="20" />
                         </div>
                       </div>
 
@@ -1770,10 +1774,10 @@
                         </div>
 
                         <div class="pf-map-legend" aria-hidden="true">
-                          <span><i class="pf-leg-dot" style="background:#4ade80;"></i>Safe spawn</span>
+                          <span><i class="pf-leg-dot" style="background:#4ade80;"></i>Entry</span>
                           <span><i class="pf-leg-dot" style="background:#f2cf84;"></i>Treasure</span>
                           <span><i class="pf-leg-dot" style="background:#f43f5e;"></i>Boss</span>
-                          <span><i class="pf-leg-dot" style="background:transparent; border:1px dashed #f2cf84;"></i>Secret door</span>
+                          <span><i class="pf-leg-dot" style="background:transparent; border:1px dashed #f2cf84;"></i>Secret link</span>
                         </div>
 
                         <div class="preview3d-hint" id="procMapHint" style="font-size:12px; left:auto; right:12px; transform:none;">Click chamber • Arrows cycle • Enter opens Editor</div>
@@ -1924,7 +1928,7 @@
                         <div class="field-row" style="margin-bottom:0;">
                           <label style="display:flex; justify-content:space-between; align-items:center;">
                             <span>Traps &amp; Hazards</span>
-                            <button type="button" id="procAddTrapBtn" class="pf-tool-btn">+ Add Trap</button>
+                            <button type="button" id="procAddTrapBtn" class="pf-tool-btn">+ Trap note</button>
                           </label>
                           <div id="procRoomTrapsList" class="insp-props" style="margin-top:6px;"></div>
                         </div>
@@ -1973,7 +1977,7 @@
                         <input type="text" id="procModuleFolder" class="forge-input" value="" placeholder="e.g. The Order of the Ashen Ledger" aria-label="Target NWN2 Module title and folder name" />
                       </div>
                       <div id="procExportManifest" class="insp-desc" style="font-size:12px; line-height:1.55; margin-bottom:10px;">Generate or load a dungeon to view its pre-export manifest.</div>
-                      <p class="card-note">Exports connected multi-area real NWN2 indoor shells (<code>.ARE/.GIT/.GIC/.TRN/.trx</code>), custom <code>repute.FAC</code>, forged <code>.UTI</code> loot, <code>.UTC</code> monsters/cast, <code>.UTM</code> vendors, and compiled <code>.DLG</code> trees directly into <code>modules/</code>.</p>
+                      <p class="card-note">Exports a directory under <code>modules/</code>. Existing files are backed up before export. Check walkability and clearance in the Toolset. Trap notes and dialogue triggers need manual setup.</p>
                       <button id="procExportBtn" class="lcars-cta-btn" type="button" style="width:100%; margin-top:6px;">⚔ EXPORT PLAYABLE NWN2:EE MODULE</button>
                       <details class="advanced-box" style="margin-top:10px;">
                         <summary style="font-size:12px; color:var(--gold); cursor:pointer;">Inspect Raw Plan JSON (Advanced)</summary>
@@ -2780,6 +2784,7 @@
   <script type="module" src="creature3d.js"></script>
   <script src="creature_tuner.js"></script>
   <script src="procedural.js"></script>
+  <script src="forge.js"></script>
   <script src="dm_toolkit.js"></script>
   <script src="world_lore.js"></script>
 </body>

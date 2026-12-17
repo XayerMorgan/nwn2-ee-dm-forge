@@ -342,7 +342,7 @@ def _browse_windows_file(mode: str = "open", title: str = "Select DM Forge Proje
 
 
 TOOL_DIR = _detect_runtime_dir()
-APP_VERSION = "5.1.1"
+APP_VERSION = "5.2.0"
 NWN2_ROOT = _detect_nwn2_root()
 _detected_data = _detect_nwn2_data_dir()
 if _detected_data and _detected_data.is_dir():
@@ -1254,6 +1254,16 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 self.send_json(get_creature_3d_model(app_id, model_stem, race, subrace, gender, head, hair))
                 return
 
+            if route == "/api/procedural/floors":
+                from nwn2_interior_shells import CONTIGUOUS_MEGA_DUNGEONS, get_world_shell_blueprint
+                floors = []
+                for idx, (_, area, _) in enumerate(CONTIGUOUS_MEGA_DUNGEONS):
+                    fp = get_world_shell_blueprint("dungeon", idx)
+                    floors.append({k: fp[k] for k in ("floorTiles", "entrySpot", "tileSize")}
+                                  if fp and fp["shellResRef"] == area else None)
+                self.send_json({"floors": floors})
+                return
+
             if route == "/api/procedural/meta":
                 self.send_json(
                     {
@@ -1441,7 +1451,7 @@ class ForgeHandler(BaseHTTPRequestHandler):
             # Static files
             rel = "index.html" if route in ("", "/") else route.lstrip("/")
             file_path = (STATIC_DIR / rel).resolve()
-            if not str(file_path).startswith(str(STATIC_DIR.resolve())) or not file_path.is_file():
+            if not file_path.is_relative_to(STATIC_DIR.resolve()) or not file_path.is_file():
                 self.send_response(HTTPStatus.NOT_FOUND)
                 self.end_headers()
                 self.wfile.write(b"Not found")

@@ -14,6 +14,9 @@ Features:
 
 from __future__ import annotations
 
+from dungeon_design import (ROUTES, budget_encounters, connect_rooms, encounter_positions,
+                            free_actor_spot, place_zones, seed_number, validate_links)
+
 import copy
 import datetime
 import json
@@ -318,7 +321,7 @@ def _random_villain_name(evil_faction: str = "", seed: Optional[int] = None) -> 
         title = rng.choice(_VILLAIN_TITLES)
         given = rng.choice(_VILLAIN_GIVEN_NAMES)
         cand = f"{title} {given}"
-        if cand.lower() not in recent_low:
+        if seed is not None or cand.lower() not in recent_low:
             _remember_villain(cand)
             return cand
     return f"{rng.choice(_VILLAIN_TITLES)} {rng.choice(_VILLAIN_GIVEN_NAMES)}"
@@ -604,17 +607,7 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
     faction = str(params.get("faction", "Ironfang Raiders")).strip() or "Ironfang Raiders"
     treasure = str(params.get("treasure", "Standard")).strip()
     hooks = str(params.get("storyHooks", "")).strip()
-    raw_seed = params.get("seed")
-    seed_val = "" if raw_seed is None else str(raw_seed).strip()
-    if seed_val.lower() in ("none", "null", "auto", "random"):
-        seed_val = ""
-    if seed_val.isdigit():
-        seed_int = int(seed_val)
-    elif seed_val:
-        seed_int = sum(ord(c) * (i + 1) for i, c in enumerate(seed_val)) % 900000 + 100000
-    else:
-        # Fresh cryptographic seed every single run so dungeons never repeat!
-        seed_int = random.SystemRandom().randint(100000, 999999)
+    seed_int = seed_number(params.get("seed"))
     rng = random.Random(seed_int)
 
     locked_by_id = {r["id"]: r for r in (locked_rooms or []) if r.get("locked")}
@@ -799,7 +792,7 @@ def generate_deterministic_plan(params: Dict[str, Any], locked_rooms: Optional[L
     else:
         for i in range(len(rooms) - 1):
             same_lvl = rooms[i]["level"] == rooms[i + 1]["level"]
-            conn_type = "stairs" if not same_lvl else ("secret" if rooms[i + 1]["archetype"] == "treasure_vault" else "corridor")
+            conn_type = "stairs" if not same_lvl else "corridor"
             edges.append({"from": rooms[i]["id"], "to": rooms[i + 1]["id"], "type": conn_type})
         if len(rooms) >= 5:
             edges.append({"from": rooms[1]["id"], "to": rooms[-2]["id"], "type": "secret"})
@@ -1144,6 +1137,34 @@ def export_procedural_nwn2_module(
     if mod_dir.parent != (nwn2_root / "modules").resolve():
         raise ValueError("Invalid module folder name.")
 
+    # Resolve templates and check a plan before creating or overwriting files.
+    rooms = plan.get("rooms") or []
+    if not rooms:
+        raise ValueError("Plan has no rooms to export.")
+    world_kind = str(plan.get("worldKind") or plan.get("mode") or "dungeon").lower()
+    contiguous_shell = None
+    positions = {}
+    if plan.get("contiguousMap", True) and world_kind in ("dungeon", "city", "outdoor", "wilderness"):
+        variant = _safe_int(plan.get("shellSeed"), _safe_int(plan.get("seed"), 0))
+        if world_kind == "dungeon":
+            contiguous_shell = extract_contiguous_dungeon_shell(variant)
+        else:
+            contiguous_shell = extract_exterior_world_shell("city" if world_kind == "city" else "outdoor", seed_variant=variant)
+        expected = (plan.get("realFloorplan") or {}).get("shellResRef")
+        if expected and (not contiguous_shell or expected != contiguous_shell["shellResRef"]):
+            raise ValueError("The previewed NWN2 area is unavailable. Regenerate or select linked areas.")
+    for r in rooms:
+        for e in r.get("encounters") or []:
+            if not 1 <= int(e.get("count", 1)) <= 10:
+                raise ValueError("Each squad must have 1 to 10 creatures. Split larger squads before export.")
+    if world_kind == "dungeon" and contiguous_shell and any(r.get("encounters") for r in rooms):
+        positions = encounter_positions(rooms, contiguous_shell["floorplan"], contiguous_shell["floorSpots"], contiguous_shell["entrySpot"])
+    if not contiguous_shell:
+        validate_links(rooms, plan.get("edges") or [])
+    if mod_dir.is_dir() and any(mod_dir.iterdir()):
+        # Repeated seeds often reuse a title. Preserve previous exports and hand edits.
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        shutil.copytree(mod_dir, backup_dir / "modules" / f"{clean_folder}_{stamp}")
     mod_dir.mkdir(parents=True, exist_ok=True)
 
     # Optional legacy shell fallback (Fighting Arena if present), but 100% SELF-CONTAINED on any fresh PC!
@@ -1189,11 +1210,7 @@ def export_procedural_nwn2_module(
         orig_lights = base_git.get("LightList", []) or []
         proto_light = copy.deepcopy(orig_lights[0]) if orig_lights else None
     proto_door = _load_base_door_struct()
-
-    rooms = plan.get("rooms") or []
     edges = plan.get("edges") or []
-    if not rooms:
-        raise ValueError("Plan has no rooms to export.")
 
     # Map room ID -> area resref (`pr_area_1`, `pr_area_2`, ...)
     area_resrefs: Dict[str, str] = {}
@@ -1279,17 +1296,8 @@ def export_procedural_nwn2_module(
     plan_seed_int = _safe_int(plan.get("seed"), random.SystemRandom().randint(100000, 999999))
 
     # === CONTIGUOUS SINGLE-MAP WORLD PATH (Dungeons, Cities, OR Outdoor Wilderness!) ===
-    world_kind = str(plan.get("worldKind") or plan_mode or "dungeon").lower()
-    use_contiguous = bool(plan.get("contiguousMap", True)) and world_kind in ("dungeon", "city", "outdoor", "wilderness")
-    if use_contiguous:
-        if world_kind in ("city", "outdoor", "wilderness"):
-            contiguous_shell = extract_exterior_world_shell("city" if world_kind == "city" else "outdoor", seed_variant=plan_seed_int)
-        else:
-            contiguous_shell = extract_contiguous_dungeon_shell(plan_seed_int)
-    else:
-        contiguous_shell = None
     if contiguous_shell is not None:
-        mod_display_name = str(plan.get("moduleName") or mod_folder).strip() or "Forged Dungeon"
+        mod_display_name = str(plan.get("moduleName") or clean_folder).strip() or "Forged Dungeon"
         ares = "pr_area_1"
         area_list_structs.append(GffStruct(struct_id=6, fields={"Area_Name": GffField(GFF_CRESREF, ares)}))
         total_real_interiors = 1
@@ -1485,46 +1493,49 @@ def export_procedural_nwn2_module(
                     c_struct = copy.deepcopy(base_gff.root)
                     c_struct.struct_id = 4
                     c_struct.set_value("PerceptionRange", 8, GFF_BYTE)
-                    if is_boss_zone:
-                        pref_idx = max(0, n_cs - 1 - (c_i % min(3, n_cs)))
-                    elif r_disp == "back_wall":
-                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
-                    elif r_disp == "flanks":
-                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 3))
+                    if positions:
+                        ex, ey = positions[idx, e_idx, c_i]
                     else:
-                        pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
-                    c_cursor += 1
-                    bx, by = _pick_dispersed_combat_spot(pref_idx, is_boss_zone)
-                    ang = (2.0 * math.pi * c_i) / max(1, count)
-                    # Honor per-room dispersion pattern with generous personal space so evil NPCs are NEVER tightly packed!
-                    if r_disp == "back_wall":
-                        ex = round(bx + (c_i - (count - 1) / 2.0) * 2.6, 2)
-                        ey = round(by + (1.1 if c_i % 2 == 0 else -1.1), 2)
-                    elif r_disp == "flanks":
-                        side = -1.0 if (c_i % 2 == 0) else 1.0
-                        ex = round(bx + side * 3.6, 2)
-                        ey = round(by + (c_i // 2) * 2.4, 2)
-                    elif r_disp == "patrol":
-                        rad = 4.2 if count > 1 else 0.0
-                        ex = round(bx + math.cos(ang) * rad, 2)
-                        ey = round(by + math.sin(ang) * rad, 2)
-                    else:
-                        # spread across room with comfortable 3.8m radius
-                        rad = 3.8 if count > 1 else 0.0
-                        ex = round(bx + math.cos(ang) * rad, 2)
-                        ey = round(by + math.sin(ang) * rad, 2)
-                    # Enforce minimum 3.2m personal-space separation between any two hostiles!
-                    for _step in range(8):
-                        too_close = any(math.hypot(ex - hx, ey - hy) < 3.2 for hx, hy in placed_hostile_coords)
-                        if not too_close:
-                            break
-                        push_ang = ang + (_step + 1) * 0.85
-                        ex = round(bx + math.cos(push_ang) * (3.4 + _step * 0.65), 2)
-                        ey = round(by + math.sin(push_ang) * (3.4 + _step * 0.65), 2)
-                    # Final safety clamp: never let dispersion push a hostile closer than 20m to spawn!
-                    if math.hypot(ex - entry_x, ey - entry_y) < 20.0:
-                        ex, ey = round(bx, 2), round(by, 2)
-                    placed_hostile_coords.append((ex, ey))
+                        if is_boss_zone:
+                            pref_idx = max(0, n_cs - 1 - (c_i % min(3, n_cs)))
+                        elif r_disp == "back_wall":
+                            pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
+                        elif r_disp == "flanks":
+                            pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 3))
+                        else:
+                            pref_idx = min(max(0, n_cs - 2), zone_combat_anchor + (c_i % 2))
+                        c_cursor += 1
+                        bx, by = _pick_dispersed_combat_spot(pref_idx, is_boss_zone)
+                        ang = (2.0 * math.pi * c_i) / max(1, count)
+                        # Honor per-room dispersion pattern with generous personal space so evil NPCs are NEVER tightly packed!
+                        if r_disp == "back_wall":
+                            ex = round(bx + (c_i - (count - 1) / 2.0) * 2.6, 2)
+                            ey = round(by + (1.1 if c_i % 2 == 0 else -1.1), 2)
+                        elif r_disp == "flanks":
+                            side = -1.0 if (c_i % 2 == 0) else 1.0
+                            ex = round(bx + side * 3.6, 2)
+                            ey = round(by + (c_i // 2) * 2.4, 2)
+                        elif r_disp == "patrol":
+                            rad = 4.2 if count > 1 else 0.0
+                            ex = round(bx + math.cos(ang) * rad, 2)
+                            ey = round(by + math.sin(ang) * rad, 2)
+                        else:
+                            # spread across room with comfortable 3.8m radius
+                            rad = 3.8 if count > 1 else 0.0
+                            ex = round(bx + math.cos(ang) * rad, 2)
+                            ey = round(by + math.sin(ang) * rad, 2)
+                        # Enforce minimum 3.2m personal-space separation between any two hostiles!
+                        for _step in range(8):
+                            too_close = any(math.hypot(ex - hx, ey - hy) < 3.2 for hx, hy in placed_hostile_coords)
+                            if not too_close:
+                                break
+                            push_ang = ang + (_step + 1) * 0.85
+                            ex = round(bx + math.cos(push_ang) * (3.4 + _step * 0.65), 2)
+                            ey = round(by + math.sin(push_ang) * (3.4 + _step * 0.65), 2)
+                        # Final safety clamp: never let dispersion push a hostile closer than 20m to spawn!
+                        if math.hypot(ex - entry_x, ey - entry_y) < 20.0:
+                            ex, ey = round(bx, 2), round(by, 2)
+                        placed_hostile_coords.append((ex, ey))
                     c_struct.set_value("XPosition", ex, GFF_FLOAT)
                     c_struct.set_value("YPosition", ey, GFF_FLOAT)
                     c_struct.set_value("ZPosition", 0.0, GFF_FLOAT)
@@ -1705,7 +1716,6 @@ def export_procedural_nwn2_module(
         area_creatures: List[GffStruct] = []
         area_stores: List[GffStruct] = []
         floor_spots: List[Tuple[float, float]] = []
-        floor_cursor = 0
         area_sample_z = lambda _x, _y: 0.0
 
         # 4. Generate real .UTI loot blueprints for this room (used by both exterior and interior)
@@ -2124,30 +2134,20 @@ def export_procedural_nwn2_module(
         safe_deep_spots = [pt for pt in reversed(sorted_by_dist) if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 8.5] or list(reversed(sorted_by_dist))
         safe_mid_spots = [pt for pt in sorted_by_dist if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 5.5] or list(reversed(sorted_by_dist))
         safe_entry_spots = [pt for pt in sorted_by_dist if math.hypot(pt[0] - ref_ex, pt[1] - ref_ey) >= 4.2] or sorted_by_dist
-        deep_cursor = 0
-        mid_cursor = 0
-        entry_cursor = 0
+        occupied = [(ref_ex, ref_ey)]
+        occupied.extend((wp.get("XPosition"), wp.get("YPosition")) for wp in area_wps
+                        if str(wp.get("Tag", "")).startswith("WP_"))
+        occupied.extend((p.get("X"), p.get("Y")) for p in area_plcs
+                        if p.get("X") is not None and p.get("Y") is not None)
 
         def _next_actor_spot(default_dx: float, default_dy: float, zone_pos: str = "deep") -> Tuple[float, float]:
-            nonlocal floor_cursor, deep_cursor, mid_cursor, entry_cursor
-            zp = (zone_pos or "deep").lower()
-            if zp == "entry" and safe_entry_spots:
-                pt = safe_entry_spots[entry_cursor % len(safe_entry_spots)]
-                entry_cursor += 1
-                return pt
-            if zp == "mid" and safe_mid_spots:
-                pt = safe_mid_spots[mid_cursor % len(safe_mid_spots)]
-                mid_cursor += 1
-                return pt
-            if safe_deep_spots:
-                pt = safe_deep_spots[deep_cursor % len(safe_deep_spots)]
-                deep_cursor += 1
-                return pt
-            if floor_spots:
-                pt = floor_spots[floor_cursor % len(floor_spots)]
-                floor_cursor += 1
-                return pt
-            return (round(ref_ex + default_dx, 2), round(ref_ey + default_dy, 2))
+            priority = {"entry": safe_entry_spots, "mid": safe_mid_spots}.get(zone_pos, safe_deep_spots)
+            candidates = list(dict.fromkeys(priority + list(reversed(sorted_by_dist))))
+            if not candidates:
+                candidates = [(round(ref_ex + default_dx, 2), round(ref_ey + default_dy, 2))]
+            spot = free_actor_spot(candidates, occupied)
+            occupied.append(spot)
+            return spot
 
         # 6. Place Real .UTC Encounters in this room
         for e_idx, enc in enumerate(room.get("encounters") or []):
@@ -2161,7 +2161,7 @@ def export_procedural_nwn2_module(
             faction_id = int(enc.get("faction", 1))
             behavior = str(enc.get("behavior", "guard"))
             spawn_rule = str(enc.get("spawnRule", "placed"))
-            count = max(1, min(6, int(enc.get("count", 1))))
+            count = max(1, min(10, int(enc.get("count", 1))))
 
             dest_utc, _ = save_utc_file(
                 mod_dir,
@@ -2296,7 +2296,7 @@ def export_procedural_nwn2_module(
             # (`WP_<TAG>_01..03`) so built-in nw_c2_default9 + nw_c2_default1 walks them around the room!
             if is_walker and proto_wp is not None and len(floor_spots) >= 2:
                 for step_i in range(3):
-                    wx, wy = floor_spots[(floor_cursor + step_i) % len(floor_spots)]
+                    wx, wy = floor_spots[step_i % len(floor_spots)]
                     pwp = copy.deepcopy(proto_wp)
                     pwp.set_value("XPosition", wx, GFF_FLOAT)
                     pwp.set_value("YPosition", wy, GFF_FLOAT)
@@ -2427,7 +2427,7 @@ def export_procedural_nwn2_module(
                 "theme": plan.get("theme"),
                 "storyHooks": plan.get("storyHooks"),
                 "generatedAt": datetime.datetime.now().isoformat(),
-                "areas": [area_resrefs[str(r.get("id"))] for r in rooms],
+                "areas": [a.get("Area_Name") for a in area_list_structs],
                 "npcs": ai_profiles,
             },
             indent=2,
@@ -2439,7 +2439,7 @@ def export_procedural_nwn2_module(
         "ok": True,
         "moduleFolder": clean_folder,
         "modulePath": str(mod_dir),
-        "areas": len(rooms),
+        "areas": len(area_list_structs),
         "realInteriors": total_real_interiors,
         "areaShells": area_shells_summary,
         "doors": total_doors,
@@ -2871,6 +2871,7 @@ def populate_room_cast_with_lm_studio(
 def extract_story_factions_and_npcs(
     story_text: str,
     ai_cfg: Optional[Dict[str, Any]] = None,
+    seed: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Extract structured Factions (Good/Allied, Neutral Guild/Patron, Evil/Antagonist) and
@@ -3019,7 +3020,7 @@ def extract_story_factions_and_npcs(
                         }
                     )
             if not extracted_villain:
-                extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""))
+                extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""), seed)
             return {
                 "ok": True,
                 "source": "lm_studio",
@@ -3031,7 +3032,7 @@ def extract_story_factions_and_npcs(
             }
 
     if not extracted_villain:
-        extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""))
+        extracted_villain = _random_villain_name(fac_cfg.get("evilFactionName", ""), seed)
     return {
         "ok": True,
         "source": "deterministic",
@@ -3053,8 +3054,8 @@ def generate_progressive_dungeon_plan(
     ('progressive', 'swarm', 'boss_rush'), Gear Readiness recommendations, optional
     Entrance Supply Chest, and automatic Storyline Faction & NPC extraction!
     """
-    target_lvl = max(1, min(30, int(params.get("targetLevel", params.get("difficulty", 8)))))
-    room_count = max(3, min(20, int(params.get("roomCount", 8))))
+    target_lvl = max(1, min(30, _safe_int(params.get("targetLevel", params.get("difficulty")), 8)))
+    room_count = max(3, min(20, _safe_int(params.get("roomCount"), 8)))
     curve = str(params.get("escalationCurve", "progressive")).lower()
     combat_density = str(params.get("combatDensity", "rich")).lower()
     # Explicit HOSTILE ENEMY COUNT (default 20 bad guys to fight — NOT 20 friendly prisoners!)
@@ -3063,10 +3064,10 @@ def generate_progressive_dungeon_plan(
     theme = str(params.get("theme") or "Vault of the Ashen Ledger").strip()
     story_hooks = str(params.get("storyHooks") or "").strip()
     stock_supply = bool(params.get("stockSupplyChest", True))
-    seed_val = params.get("seed")
+    seed_val = seed_number(params.get("seed"))
 
     # 1. Auto-extract factions & key NPCs from story hooks if provided!
-    extracted = extract_story_factions_and_npcs(story_hooks, ai_cfg=None) if story_hooks else None
+    extracted = extract_story_factions_and_npcs(story_hooks, ai_cfg=None, seed=seed_val) if story_hooks else None
     fac_cfg = extracted["factions"] if extracted else default_module_factions(str(params.get("faction") or "Cult of the Dragon"))
     primary_antag = str(params.get("faction") or fac_cfg.get("evilFactionName") or "Cult of the Dragon").strip()
     fac_cfg["evilFactionName"] = primary_antag[:32]
@@ -3091,17 +3092,13 @@ def generate_progressive_dungeon_plan(
     area_trigger_dlgs = bool(params.get("areaTriggerDialogues", True))
     explicit_cast = params.get("dramatisPersonae") if isinstance(params.get("dramatisPersonae"), list) else []
 
-    # Always mint a fresh cryptographic seed when blank so EVERY generation is truly different!
-    raw_seed = "" if seed_val is None else str(seed_val).strip()
-    if raw_seed.lower() in ("", "none", "null", "auto", "random"):
-        seed_val = str(random.SystemRandom().randint(100000, 999999))
 
     # 3. Generate base dungeon plan (with optional LM Studio story enrichment)
     gen_params = {
         "mode": "dungeon",
         "theme": theme,
         "roomCount": room_count,
-        "levels": 2 if room_count >= 8 else 1,
+        "levels": 2 if not contiguous_map and room_count >= 8 else 1,
         "difficulty": target_lvl,
         "faction": primary_antag,
         "treasure": "High" if target_lvl >= 12 else "Standard",
@@ -3112,6 +3109,10 @@ def generate_progressive_dungeon_plan(
     plan["factions"] = fac_cfg
     plan["escalationCurve"] = curve
     plan["gearReadiness"] = gear_readiness
+    plan["difficulty"] = target_lvl
+    plan["combatDensity"] = combat_density
+    plan["stockSupplyChest"] = stock_supply
+    plan["villainName"] = explicit_villain
 
     # 4. Enforce exact Monster Escalation Curve & Progressive Loot across Room 1 .. Room N!
     pool = _pick_creature_pool(theme, primary_antag)
@@ -3125,24 +3126,14 @@ def generate_progressive_dungeon_plan(
         r["name"] = _strip_room_number_suffix(r.get("name", "Chamber"))
         frac = i / max(1, n - 1)
         is_first = (i == 0)
-        is_pre_boss = (n >= 5 and i == n - 2)
+        is_pre_boss = (n >= 4 and i == n - 2)
         is_boss = (i == n - 1)
 
         if is_first:
             r["archetype"] = "entrance"
-            r["tierLabel"] = "Tier 1: Skirmish"
-            r["encounters"] = [
-                {
-                    "name": f"{primary_antag} Scouts",
-                    "template": low_tmpl,
-                    "cr": max(1, target_lvl - 2),
-                    "count": 3 if curve != "boss_rush" else 1,
-                    "role": "Scout",
-                    "faction": 7,
-                    "behavior": "guard",
-                    "spawnRule": "placed",
-                }
-            ]
+            r["tierLabel"] = "Entry & supplies" if stock_supply else "Entry"
+            r["encounters"] = []
+            r["loot"] = []
             if stock_supply:
                 r["loot"] = [
                     {"name": f"Auditor's Steel Blade +{rec_enh}", "baseKey": "longsword", "enhancement": rec_enh, "value": rec_enh * 2500},
@@ -3222,19 +3213,27 @@ def generate_progressive_dungeon_plan(
             else:
                 r["traps"] = []
 
-    # 4b. Randomize 2D Map Topology & Coordinates by Seed so every run has a genuinely different layout!
+    # Keep art, props and room names aligned with the final route.
     topo_rng = random.Random(_safe_int(plan.get("seed"), 123456))
-    topo_kind = topo_rng.choice(["branching_wings", "serpentine_gauntlet", "central_hub", "loop_catacomb"])
+    topo_kind = params.get("topology")
+    if topo_kind not in ROUTES:
+        topo_kind = topo_rng.choice(ROUTES)
     mid_archs = ["combat_arena", "trap_corridor", "library", "armory", "prison", "shrine", "wizard_lab"]
     topo_rng.shuffle(mid_archs)
-    new_edges: List[Dict[str, Any]] = []
-    used_mid_names = {rooms[0].get("name", ""), rooms[-1].get("name", "")} if rooms else set()
-    if n >= 5:
-        used_mid_names.add(rooms[-2].get("name", ""))
+
+    used_mid_names = set()
     generic_arch_names = {a["name"].lower() for a in ROOM_ARCHETYPES}
     for i, r in enumerate(rooms):
-        if 0 < i < n - 2 and not r.get("locked"):
-            new_aid = mid_archs[(i - 1) % len(mid_archs)]
+        r["npc"] = None
+        if not r.get("locked"):
+            if not i:
+                new_aid = "entrance"
+            elif i == n - 1:
+                new_aid = "boss_chamber"
+            elif i == n - 2 and n >= 4:
+                new_aid = "treasure_vault"
+            else:
+                new_aid = mid_archs[(i - 1) % len(mid_archs)]
             r["archetype"] = new_aid
             arch_meta = ARCHETYPE_BY_ID.get(new_aid)
             if arch_meta:
@@ -3245,7 +3244,7 @@ def generate_progressive_dungeon_plan(
                     or cur_low in generic_arch_names
                     or any(cur_low.endswith(" " + gn) for gn in generic_arch_names)
                 )
-                if is_generic:
+                if is_generic and i > 0:
                     cand_name = arch_meta["name"]
                     if cand_name in used_mid_names:
                         for pfx in ("Shadowed", "Upper", "Lower", "Old", "East", "West", "Sunken", "Silent"):
@@ -3261,36 +3260,9 @@ def generate_progressive_dungeon_plan(
                 clean_dt = re.sub(r"^(?:a|an|the)\s+", "", theme.strip(), flags=re.IGNORECASE).strip() or "forgotten"
                 d_lead = "An" if clean_dt[:1].lower() in "aeiou" else "A"
                 r["description"] = f"{d_lead} {clean_dt.lower()} {arch_meta['name'].lower()} shaped by {primary_antag}."
-        # Assign distinct NWN2 world coordinates (10..55m) per topology
-        if topo_kind == "serpentine_gauntlet":
-            row = i // 3
-            col = (i % 3) if (row % 2 == 0) else (2 - (i % 3))
-            r["x"] = round(14.0 + col * 16.0 + topo_rng.uniform(-2.0, 2.0), 1)
-            r["y"] = round(14.0 + row * 16.0 + topo_rng.uniform(-2.0, 2.0), 1)
-        elif topo_kind == "central_hub":
-            if i == 0:
-                r["x"], r["y"] = 30.0, 30.0
-            else:
-                ang = (2.0 * math.pi * (i - 1)) / max(1, n - 1) + topo_rng.uniform(-0.2, 0.2)
-                rad = 17.0 if i < n - 1 else 21.0
-                r["x"] = round(30.0 + math.cos(ang) * rad, 1)
-                r["y"] = round(30.0 + math.sin(ang) * rad, 1)
-        elif topo_kind == "loop_catacomb":
-            ang = (2.0 * math.pi * i) / max(1, n) - math.pi / 2
-            r["x"] = round(30.0 + math.cos(ang) * 18.0 + topo_rng.uniform(-1.5, 1.5), 1)
-            r["y"] = round(30.0 + math.sin(ang) * 16.0 + topo_rng.uniform(-1.5, 1.5), 1)
-        else:  # branching_wings
-            r["x"] = round(12.0 + (i / max(1, n - 1)) * 38.0, 1)
-            wing = (-1 if i % 2 == 1 else 1) * (10.0 + topo_rng.uniform(0.0, 6.0))
-            r["y"] = round(30.0 + (0.0 if i in (0, n - 1) else wing), 1)
-
-        if i > 0:
-            prev_idx = 0 if (topo_kind == "central_hub" and i < n - 1) else (i - 1)
-            new_edges.append({"from": rooms[prev_idx]["id"], "to": r["id"], "type": "corridor"})
-    if n >= 4 and topo_kind in ("loop_catacomb", "branching_wings"):
-        new_edges.append({"from": rooms[1]["id"], "to": rooms[n - 2]["id"], "type": "secret"})
-    plan["edges"] = new_edges
+    plan["edges"] = connect_rooms(rooms, topo_kind)
     plan["topology"] = topo_kind
+    plan["routeChoice"] = params.get("topology") or "auto"
     plan["includeTraps"] = include_traps
     plan["areaTriggerDialogues"] = area_trigger_dlgs
 
@@ -3341,58 +3313,24 @@ def generate_progressive_dungeon_plan(
         if explicit_villain and rooms[-1].get("encounters"):
             rooms[-1]["encounters"][0]["name"] = explicit_villain
 
-    # 5b. Calibrate EXACT Total Hostile Enemies (`requested_enemies`, e.g. 20 bad guys!)
-    #     with rich, unnumbered fantasy enemy titles — NEVER spawning 20 numbered friendly NPCs!
+    # Assign titles before allocating the hostile budget.
     plan["contiguousMap"] = contiguous_map
     enemy_titles = [
         "Zealot", "Shadowblade", "Warden", "Bloodsworn Marauder",
         "Acolyte", "Inquisitor", "Ironclad Reaver", "Crypt Stalker",
         "Hexblade", "Executioner", "Sentinel", "Dread Vanguard",
     ]
-    combat_rooms = [r for i, r in enumerate(rooms) if i > 0 and i < n - 1 and r.get("archetype") != "treasure_vault"]
-    if not combat_rooms and n >= 2:
-        combat_rooms = rooms[1:]
-    # Clear Room 1 (Entrance) of hostile enemies so players NEVER get ambushed on spawn!
-    if rooms:
-        rooms[0]["encounters"] = []
-    cur_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
-    if combat_rooms:
-        # Scale / add enemy squads to hit requested_enemies cleanly
-        seed_off = _safe_int(plan.get("seed"), 7)
-        for ci, cr_room in enumerate(combat_rooms):
-            for ei, enc in enumerate(cr_room.get("encounters") or []):
-                title = enemy_titles[(ci * 2 + ei + seed_off) % len(enemy_titles)]
+    for i, room in enumerate(rooms[1:-1]):
+        for j, enc in enumerate(room["encounters"]):
+            if enc["behavior"] != "boss":
+                title = enemy_titles[(i * 2 + j + plan["seed"]) % len(enemy_titles)]
                 enc["name"] = f"{primary_antag} {title}"
-        # Adjust counts cleanly to match requested_enemies
-        guard_loop = 0
-        while cur_foes < requested_enemies and guard_loop < 60:
-            r_pick = combat_rooms[guard_loop % len(combat_rooms)]
-            encs = r_pick.get("encounters") or []
-            if encs:
-                encs[0]["count"] = min(8, int(encs[0].get("count", 1)) + 1)
-                cur_foes += 1
-            else:
-                title = enemy_titles[(guard_loop + seed_off) % len(enemy_titles)]
-                r_pick["encounters"] = [{
-                    "name": f"{primary_antag} {title}",
-                    "template": low_tmpl,
-                    "cr": max(1, target_lvl - 1),
-                    "count": 2,
-                    "role": "Guard",
-                    "faction": 7,
-                    "behavior": "guard",
-                    "spawnRule": "placed",
-                    "zonePos": "deep",
-                }]
-                cur_foes += 2
-            guard_loop += 1
-
     # 5b2. Designate 3-Act WoW-Style Wing Mini-Bosses on dungeons/zones with >= 6 chambers!
     world_kind = str(params.get("worldKind") or params.get("mode") or "dungeon").lower()
     plan["worldKind"] = world_kind
     if n >= 6:
         mb1_idx = max(1, int(round(n * 0.35)))
-        mb2_idx = max(mb1_idx + 1, min(n - 2, int(round(n * 0.70))))
+        mb2_idx = max(mb1_idx + 1, min(n - 3, int(round(n * 0.70))))
         for mb_i, mb_title, cr_bump in (
             (mb1_idx, f"{primary_antag} Wing Warden", 2),
             (mb2_idx, f"{primary_antag} High Inquisitor", 3),
@@ -3433,67 +3371,34 @@ def generate_progressive_dungeon_plan(
                     }
                 ]
 
-    # 5c. Final exact hostile count calibration (after Mini-Boss assignment) so chip & rooms ALWAYS agree (fixes U5!)
-    non_mb_combat = [r for r in combat_rooms if not r.get("isMiniBoss")]
-    actual_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
-    cal_guard = 0
-    while actual_foes < requested_enemies and non_mb_combat and cal_guard < 60:
-        r_pick = non_mb_combat[cal_guard % len(non_mb_combat)]
-        encs = r_pick.get("encounters") or []
-        if encs and int(encs[0].get("count", 1)) < 8:
-            encs[0]["count"] = int(encs[0].get("count", 1)) + 1
-            actual_foes += 1
-        cal_guard += 1
-    cal_guard = 0
-    while actual_foes > requested_enemies and non_mb_combat and cal_guard < 80:
-        progressed = False
-        for r_pick in reversed(non_mb_combat):
-            if actual_foes <= requested_enemies:
-                break
-            encs = r_pick.get("encounters") or []
-            for enc in reversed(encs):
-                if actual_foes <= requested_enemies:
-                    break
-                cnt = int(enc.get("count", 1))
-                if cnt > 1:
-                    enc["count"] = cnt - 1
-                    actual_foes -= 1
-                    progressed = True
-        if not progressed:
-            break
-        cal_guard += 1
-
+    budget_encounters(rooms, requested_enemies, plan["seed"])
     # Re-sum exact final count across every room
     actual_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
+    if actual_foes != requested_enemies:
+        raise ValueError("Dungeon encounter allocation failed.")
     plan["placedHostiles"] = actual_foes
     plan["requestedHostiles"] = requested_enemies
 
-    # 5d. Attach the REAL 1:1 NWN2:EE Floorplan Blueprint (Dungeon, City, OR Outdoor Wilderness!)
+    # Match preview and export to the same installed area.
     if contiguous_map:
-        bp = get_world_shell_blueprint(world_kind, seed_variant=_safe_int(plan.get("seed"), 0))
-        if bp:
-            ex0, ey0 = bp["entrySpot"]
-            w_spots = bp.get("walkableSpots") or [[ex0, ey0]]
-            safe_spots = [p for p in w_spots if math.hypot(p[0] - ex0, p[1] - ey0) >= 22.0] or w_spots[max(1, len(w_spots) // 3):] or w_spots
-            for i, rm in enumerate(rooms):
-                if i == 0:
-                    rm["worldPos"] = [ex0, ey0]
-                elif i == n - 1:
-                    # Final Boss ALWAYS anchors on the very farthest walkable spot in the dungeon!
-                    rm["worldPos"] = [safe_spots[-1][0], safe_spots[-1][1]]
-                else:
-                    s_max = max(0, len(safe_spots) - 2)
-                    s_idx = min(s_max, int(round(((i - 1) / max(1, n - 2)) * s_max)))
-                    rm["worldPos"] = [safe_spots[s_idx][0], safe_spots[s_idx][1]]
+        requested_shell = str(params.get("shell", "auto"))
+        shell_seed = int(requested_shell) if world_kind == "dungeon" and requested_shell in ("0", "1", "2", "3") else plan["seed"]
+        plan["shellSeed"] = shell_seed
+        plan["shellChoice"] = requested_shell
+        bp = get_world_shell_blueprint(world_kind, seed_variant=shell_seed)
+        if bp and (world_kind != "dungeon" or place_zones(rooms, bp, plan["seed"])):
+            if world_kind != "dungeon":
+                entry = bp["entrySpot"]
+                spots = bp.get("walkableSpots") or [entry]
+                safe = [pos for pos in spots if math.dist(entry, pos) >= 22] or spots
+                for i, room in enumerate(rooms):
+                    room["worldPos"] = entry if not i else safe[round((i-1) * (len(safe)-1) / max(1,n-2))]
             plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
-
-    map_lbl = f"Contiguous Single Map ({plan.get('realFloorplan', {}).get('shellLabel', 'Mega-Dungeon')})" if contiguous_map else "Multi-Area Instanced"
-    foes_lbl = (
-        f"{actual_foes} Hostiles"
-        if actual_foes == requested_enemies
-        else f"{actual_foes} of {requested_enemies} foes placed"
-    )
-    plan["aiNote"] = f"{map_lbl} • {foes_lbl} (22m+ Safe Spawn) • Seed #{plan.get('seed')}"
+        elif world_kind == "dungeon":
+            plan["contiguousMap"] = False
+            plan["layoutWarning"] = "No suitable single area was available. Switched to linked areas."
+    label = plan.get("realFloorplan", {}).get("shellLabel") or ("Single area" if plan["contiguousMap"] else "Linked areas")
+    plan["aiNote"] = f"{label} · {actual_foes} foes · Seed {plan['seed']}"
     return plan
 
 
@@ -3629,7 +3534,7 @@ def _apply_story_plot_sequence(
     key_npcs = list((extracted or {}).get("keyNpcs") or [])
     ally_name = f"Captain of the {good_faction}"
     captive_name = "Bound Captive" if is_rescue else "Trapped Archivist"
-    villain_name = str((extracted or {}).get("villainName") or "").strip() or _random_villain_name(primary_antag)
+    villain_name = str((extracted or {}).get("villainName") or "").strip() or _random_villain_name(primary_antag, plan["seed"])
     scout_name = f"Wounded {good_faction} Scout"
 
     for kn in key_npcs:
@@ -3688,6 +3593,8 @@ def _apply_story_plot_sequence(
         if cand_v and "grand archon" not in cand_v.lower():
             villain_name = cand_v
             _remember_villain(villain_name)
+    if plan.get("villainName"):
+        villain_name = plan["villainName"]
     if ai_beats.get("relicName"):
         relic_name = str(ai_beats["relicName"]).strip()
 

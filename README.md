@@ -1,4 +1,7 @@
-# NWN2 EE DM Forge
+# NWN2 EE DM Forge 5.2
+
+Start with the [Dungeon Forge guide and audit](docs/Dungeon-Forge-Audit.md). The local desktop build is `dist/NWN2_DM_Forge_5.2.exe`.
+
 
 A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory Tool** for **Neverwinter Nights 2: Enhanced Edition** on Windows.
 
@@ -57,8 +60,8 @@ A 100% local, dark-fantasy **Dungeon Master Character, Save, 3D Model & Armory T
 
 ## Quick Start (Windows `.exe` — Recommended)
 
-1. Download **`NWN2_EE_DM_Forge.exe`** from the **[Releases](../../releases)** page.
-2. Put it in any folder (e.g. `Desktop` or `Documents\NWN2 DM Forge\`) and double-click **`NWN2_EE_DM_Forge.exe`**.
+1. Download **`NWN2_DM_Forge_5.2.exe`** from the **[Releases](../../releases)** page.
+2. Put it in any folder (e.g. `Desktop` or `Documents\NWN2 DM Forge\`) and double-click **`NWN2_DM_Forge_5.2.exe`**.
 3. It automatically detects:
    - Your `Documents\Neverwinter Nights 2` (including OneDrive Documents)
    - Your Steam / GOG `NWN2 Enhanced Edition\Data` folder (across all Steam drives)

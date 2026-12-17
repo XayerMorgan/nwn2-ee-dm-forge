@@ -27,17 +27,15 @@ def ensure_icon() -> None:
 
 
 def main() -> None:
-    ensure_icon()
-    import shutil
-    import tempfile
-    workpath = Path(tempfile.gettempdir()) / "nwn2_forge_build"
-    distpath = Path(tempfile.gettempdir()) / "nwn2_forge_dist"
+    if not CREST_ICO.is_file():
+        ensure_icon()
+    workpath = TOOL_DIR / "build"
+    distpath = TOOL_DIR / "dist"
     cmd = [
         sys.executable,
         "-m",
         "PyInstaller",
         "--noconfirm",
-        "--clean",
         "--onefile",
         "--windowed",
         "--workpath",
@@ -45,7 +43,7 @@ def main() -> None:
         "--distpath",
         str(distpath),
         "--name",
-        "NWN2_EE_DM_Forge",
+        "NWN2_DM_Forge_5.2",
         "--icon",
         str(CREST_ICO),
         "--add-data",
@@ -56,29 +54,10 @@ def main() -> None:
     ]
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, cwd=str(TOOL_DIR), check=True)
-    built_exe = distpath / "NWN2_EE_DM_Forge.exe"
+    built_exe = distpath / "NWN2_DM_Forge_5.2.exe"
     if not built_exe.is_file():
         raise RuntimeError("Build finished but executable was not found.")
-
-    local_dist = TOOL_DIR / "dist"
-    local_dist.mkdir(parents=True, exist_ok=True)
-    final_exe = local_dist / "NWN2_EE_DM_Forge.exe"
-
-    # Ensure no running instance locks dist\NWN2_EE_DM_Forge.exe and retry past brief OneDrive/AV scan locks
-    import time
-    subprocess.run(["taskkill", "/F", "/IM", "NWN2_EE_DM_Forge.exe"], capture_output=True)
-    for attempt in range(6):
-        try:
-            shutil.copy2(built_exe, final_exe)
-            break
-        except PermissionError:
-            if attempt == 5:
-                raise
-            time.sleep(1.0)
-    # Clean up temporary staging folders so only ONE canonical .exe exists
-    shutil.rmtree(distpath, ignore_errors=True)
-    shutil.rmtree(workpath, ignore_errors=True)
-    print(f"\nSUCCESS! Canonical EXE ready at: {final_exe} ({final_exe.stat().st_size / (1024*1024):.1f} MB)")
+    print(f"Built {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
 
 
 if __name__ == "__main__":
