@@ -1,10 +1,8 @@
 """
-Build script to compile NWN2 EE DM Forge into:
-  1. Standalone portable executable: dist/NWN2_EE_DM_Forge.exe
-  2. Windows Setup Installer:        dist/NWN2_EE_DM_Forge_Setup_<version>.exe
-     (also staged to ../Installers/NWN2_EE_DM_Forge_Setup_<version>.exe)
+Build script to compile NWN2 EE DM Forge into its own Windows Setup Installer:
+  dist/NWN2_EE_DM_Forge_Setup_<version>.exe
 
-Uses PyInstaller (scratch workdir in %TEMP% so the repo stays 100% clean)
+Uses PyInstaller (scratch & intermediate exe in %TEMP% so the repo stays 100% clean)
 and NSIS makensis.exe (auto-detected from PATH, Program Files, or electron-builder cache).
 """
 
@@ -23,7 +21,6 @@ TOOL_DIR = Path(__file__).resolve().parent
 CREST_JPG = TOOL_DIR / "static" / "assets" / "crest.jpg"
 CREST_ICO = TOOL_DIR / "static" / "assets" / "crest.ico"
 DIST_DIR = TOOL_DIR / "dist"
-SHARED_INSTALLERS_DIR = TOOL_DIR.parent / "Installers"
 
 
 def read_app_version() -> str:
@@ -152,19 +149,6 @@ SectionEnd
     return setup_out
 
 
-def stage_installer(setup_path: Path) -> None:
-    SHARED_INSTALLERS_DIR.mkdir(parents=True, exist_ok=True)
-    for old in SHARED_INSTALLERS_DIR.glob("NWN2_EE_DM_Forge_Setup_*.exe"):
-        if old.name != setup_path.name:
-            try:
-                old.unlink()
-            except OSError:
-                pass
-    staged = SHARED_INSTALLERS_DIR / setup_path.name
-    shutil.copy2(setup_path, staged)
-    print(f"Staged copy:     {staged}")
-
-
 def main() -> None:
     version = read_app_version()
     if not CREST_ICO.is_file():
@@ -173,6 +157,8 @@ def main() -> None:
     clean_old_dist_exes()
     workpath = Path(tempfile.gettempdir()) / "nwn2_forge_build"
     workpath.mkdir(parents=True, exist_ok=True)
+    stage_dist = workpath / "pyinstaller_dist"
+    stage_dist.mkdir(parents=True, exist_ok=True)
 
     cmd = [
         sys.executable,
@@ -187,7 +173,7 @@ def main() -> None:
         "--specpath",
         str(workpath),
         "--distpath",
-        str(DIST_DIR),
+        str(stage_dist),
         "--name",
         "NWN2_EE_DM_Forge",
         "--icon",
@@ -201,15 +187,18 @@ def main() -> None:
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, cwd=str(TOOL_DIR), check=True)
 
-    built_exe = DIST_DIR / "NWN2_EE_DM_Forge.exe"
+    built_exe = stage_dist / "NWN2_EE_DM_Forge.exe"
     if not built_exe.is_file():
         raise RuntimeError("Build finished but executable was not found.")
-    print(f"Standalone EXE:  {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
+    print(f"Intermediate EXE: {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
 
     setup_exe = build_nsis_installer(built_exe, version, workpath)
     if setup_exe:
-        print(f"Installer ready: {setup_exe} ({setup_exe.stat().st_size / (1024*1024):.1f} MB)")
-        stage_installer(setup_exe)
+        print(f"Installer ready:  {setup_exe} ({setup_exe.stat().st_size / (1024*1024):.1f} MB)")
+    else:
+        fallback = DIST_DIR / "NWN2_EE_DM_Forge.exe"
+        shutil.copy2(built_exe, fallback)
+        print(f"Fallback EXE:     {fallback}")
 
 
 if __name__ == "__main__":
