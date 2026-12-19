@@ -80,6 +80,7 @@ class InstalledGameExport(unittest.TestCase):
             tags = {}
             links = []
             count = 0
+            ratings = []
             for area in areas:
                 git = parse_gff((folder/(area+".GIT")).read_bytes()).root
                 for wp in git.get("WaypointList"):
@@ -94,6 +95,7 @@ class InstalledGameExport(unittest.TestCase):
                     placed.add(pt)
                     if cr.get("FactionID") == 7:
                         count += 1
+                        ratings.append(int(cr.get("ChallengeRating")))
                         if p["contiguousMap"]:
                             self.assertGreaterEqual(math.dist(entry,pt),22)
                             self.assertIn([int(v//9) for v in pt],p["realFloorplan"]["floorTiles"])
@@ -102,6 +104,8 @@ class InstalledGameExport(unittest.TestCase):
                             if len(areas) >= 4:
                                 self.assertNotEqual(area,areas[-2])
             self.assertEqual(count,p["requestedHostiles"])
+            expected = [e["cr"] for r in p["rooms"] for e in r["encounters"] for _ in range(e["count"])]
+            self.assertCountEqual(ratings,expected)
             if not p["contiguousMap"]:
                 self.assertEqual(len(links),2*len(p["edges"]))
                 self.assertTrue(all(tags[target] != src for src,target in links))
@@ -115,6 +119,7 @@ class InstalledGameExport(unittest.TestCase):
                 self.check_module(p)
 
     def test_linked_areas(self):
-        for n, target in ((8,20),(3,40)):
+        for n, target in ((8,20),(3,40),(6,6)):
             with self.subTest(n=n):
-                self.check_module(build(roomCount=n, enemyCount=target, topology="branching_wings"))
+                self.check_module(build(roomCount=n, enemyCount=target, topology="branching_wings",
+                                        partySize=1 if n==6 else 4, quickBuild=True, theme="The Broken Stair"))

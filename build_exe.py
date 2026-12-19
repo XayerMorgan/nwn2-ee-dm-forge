@@ -3,7 +3,7 @@ Build script to compile NWN2 EE DM Forge into its own Windows Setup Installer:
   dist/NWN2_EE_DM_Forge_Setup_<version>.exe
 
 Uses PyInstaller (scratch & intermediate exe in %TEMP% so the repo stays 100% clean)
-and NSIS makensis.exe (auto-detected from PATH, Program Files, or electron-builder cache).
+and NSIS. A native x64 .NET Framework packager handles systems without a working NSIS compiler.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def read_app_version() -> str:
         m = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', server_py.read_text(encoding="utf-8"), re.M)
         if m:
             return m.group(1).strip()
-    return "5.2.0"
+    raise ValueError("APP_VERSION missing in server.py")
 
 
 def ensure_icon() -> None:
@@ -61,13 +61,27 @@ def find_makensis() -> Path | None:
     return None
 
 
-def clean_old_dist_exes() -> None:
+def publish_build(source: Path, installer: bool) -> Path:
+    """Copy to the destination volume and switch atomically, even on cross-drive builds."""
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    for old in DIST_DIR.glob("NWN2_*.exe"):
-        try:
-            old.unlink()
-        except OSError:
-            pass
+    target = DIST_DIR / source.name
+    with tempfile.NamedTemporaryFile(dir=DIST_DIR, suffix=".tmp", delete=False) as fp:
+        staging = Path(fp.name)
+    try:
+        shutil.copyfile(source, staging)
+        if staging.stat().st_size != source.stat().st_size or not staging.stat().st_size:
+            raise RuntimeError("Incomplete build")
+        staging.replace(target)
+    finally:
+        staging.unlink(missing_ok=True)
+    if installer:
+        for previous in DIST_DIR.glob("NWN2_EE_DM_Forge_Setup_*.exe"):
+            if previous != target and re.fullmatch(r"NWN2_EE_DM_Forge_Setup_\d+\.\d+\.\d+\.exe", previous.name):
+                try:
+                    previous.unlink()
+                except OSError as err:
+                    print(f"Could not retire {previous}: {err}")
+    return target
 
 
 def build_nsis_installer(standalone_exe: Path, version: str, workpath: Path) -> Path | None:
@@ -77,7 +91,7 @@ def build_nsis_installer(standalone_exe: Path, version: str, workpath: Path) -> 
         return None
 
     setup_name = f"NWN2_EE_DM_Forge_Setup_{version}.exe"
-    setup_out = DIST_DIR / setup_name
+    setup_out = workpath / setup_name
     nsi_script = workpath / "dm_forge_installer.nsi"
 
     # Clean per-user Windows installer with Start Menu, Desktop shortcut & Uninstaller
@@ -149,14 +163,47 @@ SectionEnd
     return setup_out
 
 
+def build_windows_installer(standalone: Path, version: str, workpath: Path) -> Path | None:
+    """Prefer the regular NSIS install. Keep build-script errors visible."""
+    try:
+        setup = build_nsis_installer(standalone, version, workpath)
+        if setup:
+            return setup
+    except OSError as err:
+        if getattr(err, "winerror", None) not in (193, 216, 623):
+            raise
+        print(f"NSIS could not start (Windows error {err.winerror}). Trying x64 setup.")
+    compiler = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    if not compiler.is_file():
+        return None
+    setup = workpath / f"NWN2_EE_DM_Forge_Setup_{version}.exe"
+    remove = workpath / "Uninstall.exe"
+    attributes = workpath / "Version.cs"
+    attributes.write_text(f'[assembly: System.Reflection.AssemblyVersion("{version}.0")]\n'
+                          '[assembly: System.Reflection.AssemblyProduct("NWN2 EE DM Forge")]\n',
+                          encoding="utf-8")
+    cmd = [str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+           f"/win32icon:{CREST_ICO}", "/reference:System.Windows.Forms.dll",
+           "/reference:System.Drawing.dll", "/reference:Microsoft.CSharp.dll"]
+    files = [str(TOOL_DIR / "Setup.cs"), str(attributes)]
+    subprocess.run(cmd + ["/define:REMOVE", f"/out:{remove}"] + files, check=True)
+    resources = [f"/resource:{path},{path.name}" for path in (standalone, remove, CREST_ICO)]
+    subprocess.run(cmd + [f"/out:{setup}"] + resources + files, check=True)
+    if setup.stat().st_size <= standalone.stat().st_size:
+        raise RuntimeError("Missing x64 installer payload")
+    return setup
+
+
 def main() -> None:
     version = read_app_version()
     if not CREST_ICO.is_file():
         ensure_icon()
 
-    clean_old_dist_exes()
-    workpath = Path(tempfile.gettempdir()) / "nwn2_forge_build"
-    workpath.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nwn2_forge_build_") as folder:
+        build(version, Path(folder))
+
+
+def build(version: str, workpath: Path) -> None:
     stage_dist = workpath / "pyinstaller_dist"
     stage_dist.mkdir(parents=True, exist_ok=True)
 
@@ -192,12 +239,12 @@ def main() -> None:
         raise RuntimeError("Build finished but executable was not found.")
     print(f"Intermediate EXE: {built_exe} ({built_exe.stat().st_size / (1024*1024):.1f} MB)")
 
-    setup_exe = build_nsis_installer(built_exe, version, workpath)
+    setup_exe = build_windows_installer(built_exe, version, workpath)
     if setup_exe:
+        setup_exe = publish_build(setup_exe, True)
         print(f"Installer ready:  {setup_exe} ({setup_exe.stat().st_size / (1024*1024):.1f} MB)")
     else:
-        fallback = DIST_DIR / "NWN2_EE_DM_Forge.exe"
-        shutil.copy2(built_exe, fallback)
+        fallback = publish_build(built_exe, False)
         print(f"Fallback EXE:     {fallback}")
 
 

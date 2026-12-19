@@ -15,6 +15,7 @@ Features:
 from __future__ import annotations
 
 from dungeon_design import (ROUTES, budget_encounters, connect_rooms, encounter_positions,
+                            suggested_foes, tune_dungeon,
                             free_actor_spot, place_zones, seed_number, validate_links)
 
 import copy
@@ -1002,8 +1003,15 @@ def _build_clean_module_jrl_bytes(plan: Optional[Dict[str, Any]] = None) -> byte
     boss_name = "The Final Overlord"
     if rooms and rooms[-1].get("encounters"):
         boss_name = str(rooms[-1]["encounters"][0].get("name") or boss_name)
-    mb1 = next((e.get("name") for r in rooms[1:max(2, len(rooms)//2)] for e in (r.get("encounters") or []) if r.get("isMiniBoss")), f"{antag} Vanguard Captain")
-    mb2 = next((e.get("name") for r in rooms[max(2, len(rooms)//2):-1] for e in (r.get("encounters") or []) if r.get("isMiniBoss")), f"{antag} Inner Commander")
+    leaders = [str(e["name"]) for room in rooms if room.get("isMiniBoss")
+               for e in room.get("encounters", []) if e.get("role") == "Mini-Boss" and e.get("name")]
+    objective = "Look for survivors on the way to the inner door."
+    if leaders:
+        objective = "Watch for " + " and ".join(leaders) + "."
+        if not plan.get("contiguousMap") and plan.get("topology") == "branching_wings":
+            objective += " Either wing leads to the vault. Explore both to learn the full story."
+    refuge = "Regroup in the vault." if any(r.get("archetype") == "treasure_vault" for r in rooms) else ""
+    briefing = " Speak to the witness at the entrance." if rooms[0].get("npc") else ""
 
     entries = [
         GffStruct(
@@ -1011,7 +1019,7 @@ def _build_clean_module_jrl_bytes(plan: Optional[Dict[str, Any]] = None) -> byte
             fields={
                 "ID": GffField(GFF_DWORD, 10),
                 "End": GffField(GFF_WORD, 0),
-                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act I — The Outer Wing: {story[:280]} Speak with your ally at the entrance and break through {mb1}.")])),
+                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act I | {story[:280]}{briefing}")])),
             },
         ),
         GffStruct(
@@ -1019,7 +1027,7 @@ def _build_clean_module_jrl_bytes(plan: Optional[Dict[str, Any]] = None) -> byte
             fields={
                 "ID": GffField(GFF_DWORD, 20),
                 "End": GffField(GFF_WORD, 0),
-                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act II — The Inner Sanctum: Push deeper into {mod_name}, aid any trapped allies, claim the enchanted vault relics, and defeat {mb2}.")])),
+                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act II | {objective} {refuge}".strip())])),
             },
         ),
         GffStruct(
@@ -1027,7 +1035,7 @@ def _build_clean_module_jrl_bytes(plan: Optional[Dict[str, Any]] = None) -> byte
             fields={
                 "ID": GffField(GFF_DWORD, 30),
                 "End": GffField(GFF_WORD, 1),
-                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act III — Final Reckoning: Confront {boss_name} in the deepest sanctum of {mod_name} and end the reign of {antag}.")])),
+                "Text": GffField(GFF_CEXOLOC_STRING, GffLocString(-1, [(0, f"Act III | Confront {boss_name} in {rooms[-1].get('name') or mod_name}. Decide the fate of the {antag}.")])),
             },
         ),
     ]
@@ -3060,6 +3068,11 @@ def generate_progressive_dungeon_plan(
     combat_density = str(params.get("combatDensity", "rich")).lower()
     # Explicit HOSTILE ENEMY COUNT (default 20 bad guys to fight — NOT 20 friendly prisoners!)
     requested_enemies = max(4, min(40, _safe_int(params.get("enemyCount", params.get("npcCount")), 20)))
+    party_size = min(6, max(1, _safe_int(params.get("partySize"), 4)))
+    world_kind = str(params.get("worldKind") or params.get("mode") or "dungeon").lower()
+    auto_foes = world_kind == "dungeon" and params.get("autoFoes") is True
+    if auto_foes:
+        requested_enemies = suggested_foes(room_count, party_size, curve)
     contiguous_map = bool(params.get("contiguousMap", True))
     theme = str(params.get("theme") or "Vault of the Ashen Ledger").strip()
     story_hooks = str(params.get("storyHooks") or "").strip()
@@ -3112,6 +3125,10 @@ def generate_progressive_dungeon_plan(
     plan["difficulty"] = target_lvl
     plan["combatDensity"] = combat_density
     plan["stockSupplyChest"] = stock_supply
+    if params.get("quickBuild") and not (explicit_villain or explicit_cast or (ai_cfg or {}).get("useAi")):
+        from session_design import MYSTERIES
+        if theme in MYSTERIES:
+            explicit_villain = MYSTERIES[theme].villain
     plan["villainName"] = explicit_villain
 
     # 4. Enforce exact Monster Escalation Curve & Progressive Loot across Room 1 .. Room N!
@@ -3207,7 +3224,7 @@ def generate_progressive_dungeon_plan(
                 ]
             else:
                 r["loot"] = []
-            if include_traps and (i % 2 == 1):
+            if world_kind != "dungeon" and include_traps and (i % 2 == 1):
                 trap_names = ["Floor Spike Trap", "Arcane Frost Ward", "Poison Dart Mechanism", "Collapsing Masonry Trap"]
                 r["traps"] = [trap_names[(i + _safe_int(plan.get("seed"), 3)) % len(trap_names)]]
             else:
@@ -3326,11 +3343,35 @@ def generate_progressive_dungeon_plan(
                 title = enemy_titles[(i * 2 + j + plan["seed"]) % len(enemy_titles)]
                 enc["name"] = f"{primary_antag} {title}"
     # 5b2. Designate 3-Act WoW-Style Wing Mini-Bosses on dungeons/zones with >= 6 chambers!
-    world_kind = str(params.get("worldKind") or params.get("mode") or "dungeon").lower()
     plan["worldKind"] = world_kind
+    if world_kind == "dungeon":
+        plan.update(partySize=party_size, autoFoes=auto_foes)
+    # Match preview and export to the same installed area.
+    if contiguous_map:
+        requested_shell = str(params.get("shell", "auto"))
+        shell_seed = int(requested_shell) if world_kind == "dungeon" and requested_shell in ("0", "1", "2", "3") else plan["seed"]
+        plan["shellSeed"] = shell_seed
+        plan["shellChoice"] = requested_shell
+        bp = get_world_shell_blueprint(world_kind, seed_variant=shell_seed)
+        if bp and (world_kind != "dungeon" or place_zones(rooms, bp, plan["seed"])):
+            if world_kind != "dungeon":
+                entry = bp["entrySpot"]
+                spots = bp.get("walkableSpots") or [entry]
+                safe = [pos for pos in spots if math.dist(entry, pos) >= 22] or spots
+                for i, room in enumerate(rooms):
+                    room["worldPos"] = entry if not i else safe[round((i-1) * (len(safe)-1) / max(1,n-2))]
+            plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
+        elif world_kind == "dungeon":
+            plan["contiguousMap"] = False
+            plan["layoutWarning"] = "No suitable single area was available. Switched to linked areas."
+
+    # Only linked areas use graph edges for traversal. A fixed floor stays in depth order.
+    split_wings = n >= 6 and topo_kind == "branching_wings" and not plan["contiguousMap"]
     if n >= 6:
         mb1_idx = max(1, int(round(n * 0.35)))
         mb2_idx = max(mb1_idx + 1, min(n - 3, int(round(n * 0.70))))
+        if split_wings:
+            mb1_idx, mb2_idx = n - 4, n - 3
         for mb_i, mb_title, cr_bump in (
             (mb1_idx, f"{primary_antag} Wing Warden", 2),
             (mb2_idx, f"{primary_antag} High Inquisitor", 3),
@@ -3371,7 +3412,9 @@ def generate_progressive_dungeon_plan(
                     }
                 ]
 
-    budget_encounters(rooms, requested_enemies, plan["seed"])
+    budget_encounters(rooms, requested_enemies, plan["seed"], split_wings)
+    if world_kind == "dungeon":
+        tune_dungeon(rooms, target_lvl, party_size, split_wings, include_traps, plan["seed"])
     # Re-sum exact final count across every room
     actual_foes = sum(sum(int(e.get("count", 1)) for e in (r.get("encounters") or [])) for r in rooms)
     if actual_foes != requested_enemies:
@@ -3379,25 +3422,11 @@ def generate_progressive_dungeon_plan(
     plan["placedHostiles"] = actual_foes
     plan["requestedHostiles"] = requested_enemies
 
-    # Match preview and export to the same installed area.
-    if contiguous_map:
-        requested_shell = str(params.get("shell", "auto"))
-        shell_seed = int(requested_shell) if world_kind == "dungeon" and requested_shell in ("0", "1", "2", "3") else plan["seed"]
-        plan["shellSeed"] = shell_seed
-        plan["shellChoice"] = requested_shell
-        bp = get_world_shell_blueprint(world_kind, seed_variant=shell_seed)
-        if bp and (world_kind != "dungeon" or place_zones(rooms, bp, plan["seed"])):
-            if world_kind != "dungeon":
-                entry = bp["entrySpot"]
-                spots = bp.get("walkableSpots") or [entry]
-                safe = [pos for pos in spots if math.dist(entry, pos) >= 22] or spots
-                for i, room in enumerate(rooms):
-                    room["worldPos"] = entry if not i else safe[round((i-1) * (len(safe)-1) / max(1,n-2))]
-            plan["realFloorplan"] = {k: v for k, v in bp.items() if k != "walkableSpots"}
-        elif world_kind == "dungeon":
-            plan["contiguousMap"] = False
-            plan["layoutWarning"] = "No suitable single area was available. Switched to linked areas."
     label = plan.get("realFloorplan", {}).get("shellLabel") or ("Single area" if plan["contiguousMap"] else "Linked areas")
+    if world_kind == "dungeon":
+        from session_design import prepare_session
+        prepare_session(plan, preset=bool(params.get("quickBuild")), authored=bool(explicit_cast),
+                        enriched=bool((ai_cfg or {}).get("useAi")))
     plan["aiNote"] = f"{label} · {actual_foes} foes · Seed {plan['seed']}"
     return plan
 

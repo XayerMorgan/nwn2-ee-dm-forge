@@ -121,17 +121,60 @@
     a.play().catch(() => {});
   }
 
+  // Short, offline cues. One bus keeps the mute control effective mid-note.
+  let context, cueBus;
+  const clips=new Set();
+  const chords = {
+    lead: [392,587.33,783.99],
+    alarm: [196,146.83,98],
+    reunion: [293.66,440,587.33,739.99,880]
+  };
+  function playChord(notes) {
+    if (!window.AudioContext) return;
+    try {
+      if (!context) {
+        context=new AudioContext();
+        cueBus=context.createGain();
+        cueBus.connect(context.destination);
+      }
+      if (context.state==="suspended") context.resume().catch(()=>{});
+      cueBus.gain.value=Math.min(1,Math.max(0,prefs.masterVolume));
+      notes.forEach((pitch,i)=>{
+        const start=context.currentTime+.115*i;
+        const tone=context.createOscillator(),env=context.createGain();
+        tone.type="sine";
+        tone.frequency.value=pitch;
+        env.gain.setValueAtTime(0,start);
+        env.gain.linearRampToValueAtTime(.115,start+.016);
+        env.gain.exponentialRampToValueAtTime(.0001,start+.72);
+        tone.connect(env).connect(cueBus);
+        tone.onended=()=>{tone.disconnect();env.disconnect();};
+        tone.start(start);
+        tone.stop(start+.74);
+      });
+    } catch { /* Audio can be unavailable on a remote desktop. */ }
+  }
+
   function playSfx(key) {
     if (prefs.muted || !prefs.sfxEnabled) return;
+    if (Object.hasOwn(chords,key)) return playChord(chords[key]);
     const src = SFX_FILES[key];
     if (!src) return;
     const a = new Audio(src);
     a.volume = Math.max(0, Math.min(1, prefs.masterVolume * 0.72));
-    a.play().catch(() => {});
+    clips.add(a);
+    a.onended=a.onerror=()=>clips.delete(a);
+    a.play().catch(() => clips.delete(a));
   }
 
   function setPref(key, val) {
     prefs[key] = val;
+    if (prefs.muted || !prefs.sfxEnabled) {
+      for (const a of clips) a.pause();
+      clips.clear();
+      if (cueBus) cueBus.gain.value=0;
+    }
+    if (prefs.muted && activeVoice) activeVoice.pause();
     savePrefs();
     applyMusicState();
     syncAudioUi();

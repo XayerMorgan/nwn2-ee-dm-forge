@@ -77,7 +77,7 @@ def connect_rooms(rooms, kind):
             for i, j, secret in links]
 
 
-def budget_encounters(rooms, target, seed):
+def budget_encounters(rooms, target, seed, split_wings=False):
     """Reserve unique bosses, then apportion the remaining slots by squad weight."""
     groups = []
     for room in rooms[1:-1]:
@@ -90,11 +90,27 @@ def budget_encounters(rooms, target, seed):
     rng.shuffle(groups)
     groups.sort(key=lambda g: (not (g[0].get("isMiniBoss") and g[3]), not g[3]))
     allocation = [0] * len(groups)
+    # A short wing still gets half the opposition. Compare path totals first,
+    # then distribute by squad weight, breaking ties with the seeded shuffle.
+    wings = {id(r): i % 2 for i, r in enumerate(rooms)}
+    pressure = [0, 0]
+    occupancy = {id(r): 0 for r in rooms}
+
+    def priority(k):
+        room, _, weight, unique = groups[k]
+        # Protect named bosses, then fill empty rooms before adding another foe.
+        # This also prevents a second squad from doubling a room's share.
+        return (pressure[wings[id(room)]] if split_wings else 0,
+                not (room.get("isMiniBoss") and unique), occupancy[id(room)],
+                not unique, allocation[k] / weight, k)
+
     while remaining:
         available = [i for i, (_, _, _, unique) in enumerate(groups) if not unique or not allocation[i]]
         if not available:
             raise ValueError("No eligible room for the requested encounters.")
-        i = min(available, key=lambda k: (allocation[k] / groups[k][2], k))
+        i = min(available, key=priority)
+        pressure[wings[id(groups[i][0])]] += 1
+        occupancy[id(groups[i][0])] += 1
         allocation[i] += 1
         remaining -= 1
     for (room, enc, _, _), count in zip(groups, allocation):
@@ -105,6 +121,60 @@ def budget_encounters(rooms, target, seed):
     for r in rooms[1:-1]:
         if not r["encounters"] and r["archetype"] != "treasure_vault":
             r["tierLabel"] = "Hazard" if r.get("traps") else "Exploration"
+
+
+def suggested_foes(size, party, curve):
+    """One final opponent plus a party-sized group per combat room, rounded half up."""
+    groups = max(1, size - 3)  # three-room adventures have no sanctuary
+    percent = {"swarm": 125, "boss_rush": 65}.get(curve, 95)
+    return min(40, max(4, 1 + (groups * party * percent + 50) // 100))
+
+
+def tune_dungeon(rooms, level, party, split_wings, traps, seed):
+    """Keep exact counts. Scale individual opponents and give each path room to breathe."""
+    rng = Random(seed ^ 0xDC51)
+    interior = rooms[1:-2] if len(rooms) > 3 else rooms[1:-1]
+    for room in rooms:
+        room["traps"] = []
+        groups = room["encounters"]
+        count = sum(e["count"] for e in groups)
+        if not groups:
+            continue
+        # A level-1 solo character shouldn't face a level-5 boss. Reinforcements
+        # also cost power, even if the DM explicitly asks for a large crowd.
+        crowd = min(5, max(0, ceil(count / party) - 1))
+        modifier = (-2, -1, 0, 0, 1, 1)[party-1]
+        boss_bonus = min(level // 3 + 1, party-1, 4)
+        for group in groups:
+            if group["role"] == "Raid Boss":
+                rating = level + boss_bonus
+            elif group["behavior"] == "boss":
+                rating = min(group["cr"] + modifier, level + max(0, boss_bonus - 1)) - min(2, crowd)
+            else:
+                rating = min(group["cr"] + modifier - crowd, level + boss_bonus - 1)
+            group["cr"] = min(30, max(1, rating))
+        peak = max(e["cr"] for e in groups)
+        if "(CR " in room["tierLabel"]:
+            room["tierLabel"] = room["tierLabel"].split("(CR ")[0] + f"(CR {peak})"
+    if not traps:
+        return
+    # Balance the two wings independently of their even/odd room indices.
+    # Prefer the lighter fights. Never add a hazard to the entrance or refuge.
+    lanes = [interior[::2], interior[1::2]] if split_wings else [interior]
+    rng.shuffle(lanes)
+    for lane in lanes:
+        rng.shuffle(lane)
+        lane.sort(key=lambda r: (r.get("isMiniBoss", False),
+                                 sum(e["count"] for e in r["encounters"]),
+                                 r["archetype"] != "trap_corridor"))
+    kinds = ["Floor Spike Trap", "Arcane Frost Ward", "Poison Dart Mechanism", "Collapsing Masonry Trap"]
+    rng.shuffle(kinds)
+    for i in range(ceil(len(interior)/2)):
+        lane = lanes[i % len(lanes)]
+        room = lane[i // len(lanes)]
+        room["traps"] = [kinds[i % len(kinds)]]
+        if not room["encounters"]:
+            room["tierLabel"] = "Hazard"
 
 
 def floor_candidates(fp, spots):

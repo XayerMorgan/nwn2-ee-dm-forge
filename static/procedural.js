@@ -3136,6 +3136,7 @@ function bindProceduralEvents() {
   });
   pEl("wizGenerateBtn")?.addEventListener("click", () => forgeAdventure());
   async function forgeAdventure(quick = null) {
+    if (procState.plan?.session && !window.confirm("Start a new dungeon? Save your session as a project first if you want to return to it.")) return;
     const btn = pEl("wizGenerateBtn");
     if (btn.disabled || !procState.loaded) return;
     btn.disabled = true;
@@ -3163,6 +3164,8 @@ function bindProceduralEvents() {
           roomCount: Math.max(3, Math.min(20, parseInt(pEl("wizScope")?.value || "8", 10) || 8)),
           enemyCount: Math.max(4, Math.min(40, parseInt(pEl("wizNpcCount")?.value || "20", 10) || 20)),
           topology: pEl("wizTopology").value,
+          partySize: Number(pEl("wizParty").value),
+          autoFoes: pEl("wizAuto").checked,
           shell: pEl("wizShell").value,
           contiguousMap: (pEl("wizMapMode")?.value || "contiguous") === "contiguous",
           escalationCurve: pEl("wizCurve")?.value || "progressive",
@@ -3184,7 +3187,7 @@ function bindProceduralEvents() {
       clearTimeout(t3);
       hideAiGuardBanner();
       setForgingStep(4, "Populating encounters...");
-      if (res.plan?.seed && pEl("procSeed")) {
+      if (res.plan?.seed != null && pEl("procSeed")) {
         pEl("procSeed").value = String(res.plan.seed);
       }
       if (quick?.quickBuild) res.plan.quickBuild = quick;
@@ -4463,7 +4466,8 @@ window.addEventListener("DOMContentLoaded", bindNwn2PathsSettings);
 // ==================== PROJECT FILE OPEN / SAVE & COMMIT CAST TO MAP (v2.15.0) ====================
 function bindProjectFileControls() {
   // 💾 Save complete 4-stage project directly into NWN2 modules/ via native Windows Save dialog
-  pEl("procSaveProjectBtn")?.addEventListener("click", async () => {
+  pEl("procSaveProjectBtn")?.addEventListener("click", saveForgeProject);
+  async function saveForgeProject() {
     const plan = procState.plan ? JSON.parse(JSON.stringify(procState.plan)) : {
       schemaVersion: "1.0",
       mode: "dungeon",
@@ -4481,12 +4485,17 @@ function bindProjectFileControls() {
 
     try {
       const res = await apiPost("/api/procedural/project/save", { plan });
-      if (res.cancelled) return;
-      showToast(`💾 Saved "${res.filename}" right inside your NWN2 modules/ folder!`);
+      if (res.cancelled) return "Save cancelled";
+      const message = "Saved " + res.filename;
+      showToast(message);
+      return message;
     } catch (err) {
-      showToast(`Could not save project: ${err.message}`, true);
+      const message = "Could not save project. " + err.message;
+      showToast(message, true);
+      return message;
     }
-  });
+  }
+  window.saveForgeProject = saveForgeProject;
 
   // 📂 Open saved .dmforge.json project directly from NWN2 modules/ via native Windows Open dialog
   pEl("procOpenProjectBtn")?.addEventListener("click", async () => {

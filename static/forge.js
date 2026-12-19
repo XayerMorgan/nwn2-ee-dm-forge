@@ -10,11 +10,11 @@ const dungeonThemes = [
 function restoreDungeonSettings(plan) {
   const settings = {wizMapMode: plan.contiguousMap === false ? "instanced" : "contiguous",
     wizTopology: plan.routeChoice ?? plan.topology ?? "auto", wizShell: plan.shellChoice ?? "auto", wizNpcCount: plan.requestedHostiles,
-    wizCurve: plan.escalationCurve, wizCombatDensity: plan.combatDensity};
+    wizParty: plan.partySize || 4, wizCurve: plan.escalationCurve, wizCombatDensity: plan.combatDensity};
   for (const [id,value] of Object.entries(settings)) {
     if (value != null) pEl(id).value = String(value);
   }
-  for (const [id,value] of Object.entries({wizSupplyChest:plan.stockSupplyChest,
+  for (const [id,value] of Object.entries({wizAuto:Boolean(plan.autoFoes), wizSupplyChest:plan.stockSupplyChest,
     wizIncludeTraps:plan.includeTraps, wizAreaTriggers:plan.areaTriggerDialogues})) {
     if (value != null) pEl(id).checked = value;
   }
@@ -32,6 +32,7 @@ function countEnemies(rooms) {
 }
 
 function renderAtlasSummary(plan) {
+  window.syncSessionButton?.(plan);
   const rooms = plan.rooms || [];
   const fp = plan.realFloorplan;
   const foes = countEnemies(rooms);
@@ -108,14 +109,38 @@ async function loadFloorCards() {
   }
 }
 
-function updateQuickHint() {
-  const linked = pEl("quickForm").elements.floor.value === "linked";
+// Mirrors suggested_foes in dungeon_design.py. A manual edit always wins.
+function suggestedFoes(rooms, party, curve) {
+  const rate = curve === "swarm" ? 125 : curve === "boss_rush" ? 65 : 95;
+  return Math.min(40,Math.max(4,1+Math.round(Math.max(1,rooms-3)*party*rate/100)));
+}
+
+function updateWizardBudget() {
+  if (pEl("wizAuto").checked && pEl("wizWorldKind").value === "dungeon") {
+    const count = suggestedFoes(+pEl("wizScope").value,+pEl("wizParty").value,pEl("wizCurve").value);
+    pEl("wizNpcCount").value = String(count);
+    pEl("pfDockHostiles").value = String(count);
+    pEl("pfDockHostilesVal").textContent = count;
+  }
+}
+
+function updateQuickHint(e) {
+  const floor = pEl("quickForm").elements.floor.value;
+  const linked = floor === "linked";
+  const cover = document.querySelector(".quick-head");
+  if (cover) cover.dataset.plate = linked ? 3 : Math.min(2,Number(floor));
   pEl("quickRouteLabel").hidden = !linked;
   const n = Number(pEl("quickRooms").value);
-  const crowd = Number(pEl("quickFoes").value) > 8 * Math.max(1,n-3) + 1;
-  pEl("quickHint").textContent = crowd ? "Dense encounters. Check creature clearance in the Toolset before play." :
+  if (e?.target === pEl("quickFoes")) pEl("quickAuto").checked=false;
+  const size = Number(pEl("quickParty").value);
+  const suggested = suggestedFoes(n,size,pEl("quickCurve").value);
+  if (pEl("quickAuto").checked) pEl("quickFoes").value=String(suggested);
+  const crowd = Number(pEl("quickFoes").value) > 2 * Math.max(1,n-3) * size + 1;
+  const guidance = pEl("quickAuto").checked ? "Auto count · Edit foes for a fixed budget. " :
+    "Fixed count · Party recommendation · "+suggested+". ";
+  pEl("quickHint").textContent = guidance + (crowd ? "Dense encounters. Check creature clearance in the Toolset before play." :
     linked ? "Each room has its own area. Six or more chambers give branching routes room to spread out." :
-    "One seamless area. The marker shows the entrance. Leave the seed blank for a fresh roll.";
+    "One seamless area. The marker shows the entrance. Leave the seed blank for a fresh roll.");
 }
 
 function rebuildFromMap(fresh) {
@@ -126,6 +151,8 @@ function rebuildFromMap(fresh) {
     return;
   }
   window.forgeAdventure({...options, targetLevel:Number(pEl("wizTargetLvl").value),
+    partySize:Number(pEl("wizParty").value),autoFoes:pEl("wizAuto").checked,
+    includeTraps:pEl("wizIncludeTraps").checked,escalationCurve:pEl("wizCurve").value,
     roomCount:Number(pEl("wizScope").value), enemyCount:Number(pEl("wizNpcCount").value),
     seed:fresh ? null : pEl("procSeed").value.trim() || null});
 }
@@ -144,7 +171,9 @@ async function quickDungeon(floor, defaults=false) {
     targetLevel:defaults ? 8 : Number(pEl("quickLevel").value),
     roomCount:defaults ? 8 : Number(pEl("quickRooms").value),
     enemyCount:defaults ? 20 : Number(pEl("quickFoes").value),
-    contiguousMap:!linked, topology:linked ? pEl("quickRoute").value : "auto",
+    partySize:defaults ? 4 : +pEl("quickParty").value, autoFoes:defaults || pEl("quickAuto").checked,
+    contiguousMap:!linked, topology:linked ? (defaults ? "branching_wings" : pEl("quickRoute").value) : "auto",
+    escalationCurve:defaults ? "progressive" : pEl("quickCurve").value,
     seed:defaults ? null : pEl("quickSeed").value.trim() || null,
     quickBuild:true,
   });
@@ -153,6 +182,10 @@ async function quickDungeon(floor, defaults=false) {
 window.addEventListener("DOMContentLoaded", () => {
   pEl("quickRoute").innerHTML = pEl("wizTopology").innerHTML;
   pEl("quickForm").addEventListener("input",updateQuickHint);
+  for (const id of ["wizAuto","wizScope","wizParty","wizCurve","wizWorldKind"]) {
+    pEl(id).addEventListener("input",updateWizardBudget);
+  }
+  pEl("wizNpcCount").addEventListener("input",()=>{pEl("wizAuto").checked=false;});
   pEl("quickForm").addEventListener("submit",e => {
     e.preventDefault();
     quickDungeon(e.currentTarget.elements.floor.value);

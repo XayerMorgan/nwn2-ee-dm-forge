@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NWN2 EE DM Forge — Help &amp; Mode Guides</title>
+  <title>NWN2 EE DM Forge | Field Guide</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     html, body { overflow: auto; height: auto; }
@@ -41,42 +41,151 @@
       border: 1px solid var(--border-gold); background: rgba(217, 174, 95, 0.09);
       font-size: 13px; color: var(--text-main);
     }
+    .help-header {
+      background: linear-gradient(100deg, #0e1119 10%, rgba(13,17,26,.7)), url("assets/gate.png") center 45% / cover;
+      min-height: 106px;
+    }
+    .help-header p, .help-tab, .help-search span { color: #cecad0; }
+    .help-header button { flex-shrink: 0; }
+    .help-search { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .help-search label, .help-card a { color: var(--gold-bright); }
+    .help-search span { font-size: 14px; }
+    .help-search input {
+      min-width: 0; flex: 1 1 265px; padding: 10px 12px; border: 1px solid var(--border-gold);
+      border-radius: 6px; color: var(--text-main); background: #0e1119; font-size: 15px;
+    }
+    .help-tabs { justify-content: flex-start; }
+    .help-tab { padding: 8px 13px; }
+    .help-tab:hover, .help-routes a:hover { border-color: var(--gold); }
+    .help-pane + .help-pane.active { margin-top: 16px; }
+    .help-card { overflow-wrap: anywhere; }
+    .help-card[hidden] { display: none; }
+    .help-card p, .help-card li { font-size: 15px; }
+    .help-card p + p, .help-card ol + p, .help-card ul + p, .help-card p + ul { margin-top: 10px; }
+    .help-routes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+    .help-routes a { padding: 14px; border: 1px solid var(--border-gold); border-radius: 8px; text-decoration: none; }
+    .help-routes span { display: block; margin-top: 5px; font-size: 14px; line-height: 1.5; color: var(--text-main); }
+    .help-shell :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+    @media (max-width: 640px) {
+      .help-shell { padding: 12px; }
+      .help-header { align-items: flex-start; flex-direction: column; }
+      .help-card, .help-header { padding: 14px; }
+      .help-routes { grid-template-columns: 1fr; }
+      .help-tab { padding: 8px; }
+      .help-search label { width: 100%; }
+      .help-search input { flex-basis: 170px; }
+      .help-search span { width: 100%; }
+    }
   </style>
 </head>
 <body>
   <div class="help-shell">
     <header class="help-header">
       <div>
-        <h1>NWN2 EE DM Forge <span class="version-pill" style="vertical-align:middle; margin-left:6px;">v5.2.0</span> — Mode Help &amp; Field Guide</h1>
-        <p>Complete offline reference for <strong>Character Vaults</strong>, <strong>Item Crafter</strong>, <strong>Creature Tuner</strong>, <strong>Dungeon Forge</strong>, <strong>World Atlas</strong>, and <strong>Live DM Tabletop</strong>.</p>
+        <h1>NWN2 EE DM Forge <span class="version-pill" style="vertical-align:middle; margin-left:6px;">v5.4.0</span> Field Guide</h1>
+        <p>Press <kbd>/</kbd> to search all topics or <kbd>Esc</kbd> to clear your search.</p>
       </div>
       <button class="btn-secondary" onclick="window.close()">Close Help</button>
     </header>
 
-    <div class="help-tabs">
-      <button class="help-tab active" data-pane="local">Local Vault</button>
+    <div class="help-search">
+      <label for="guide-search">Find a topic</label>
+      <input type="search" id="guide-search" aria-controls="guide" placeholder="Try clues, party size or backups" autocomplete="off" />
+      <button class="btn-secondary" id="clear-guide" type="button">Clear</button>
+      <span id="guide-status" role="status" aria-live="polite"></span>
+    </div>
+    <nav class="help-tabs" aria-label="Guide topics">
+      <button class="help-tab active" data-pane="start">Start here</button>
+      <button class="help-tab" data-pane="session">Run a session</button>
+      <button class="help-tab" data-pane="procedural">Dungeon Forge</button>
+      <button class="help-tab" data-pane="local">Local Vault</button>
       <button class="help-tab" data-pane="dm">DM Vault</button>
       <button class="help-tab" data-pane="server">Server Vault</button>
       <button class="help-tab" data-pane="saves">Saved Games</button>
       <button class="help-tab" data-pane="crafter">Item Crafter</button>
       <button class="help-tab" data-pane="creatures">Creature Tuner</button>
-      <button class="help-tab" data-pane="procedural">Dungeon Forge</button>
       <button class="help-tab" data-pane="world">World Atlas &amp; Lore</button>
       <button class="help-tab" data-pane="tabletop">Live DM Tabletop</button>
-    </div>
+    </nav>
+
+    <div id="guide">
+    <section id="pane-start" class="help-pane active">
+      <article class="help-card">
+        <h2>Choose where to begin</h2>
+        <p>For a first session, select <strong>Run a one-shot</strong> on the home screen. It opens <em>The Broken Stair</em> with eight chambers, four level 8 adventurers and 20 foes. You can start the session offline without creating a module.</p>
+        <div class="help-routes">
+          <a href="#procedural">Build a dungeon<span>Set the level, party and route. Export to NWN2.</span></a>
+          <a href="#session">Run a session<span>Scout rooms, reveal a map and resolve the finale.</span></a>
+          <a href="#saves">Edit a saved game<span>Choose a hero or companion and check backups.</span></a>
+          <a href="#tabletop">Use the DM palette<span>Launch clients and prepare console commands.</span></a>
+        </div>
+      </article>
+      <article class="help-card">
+        <h2>Find your game folders</h2>
+        <p>In <strong>Settings</strong>, select <strong>Auto-Detect Folders</strong>. If the game or an existing save is missing, select <strong>Browse</strong> and check both locations before choosing <strong>Save &amp; Apply Paths</strong>.</p>
+        <ul>
+          <li><strong>NWN2 Documents Folder</strong> contains <code>localvault</code>, <code>saves</code> and <code>modules</code>. Pick the folder your game actually uses.</li>
+          <li><strong>NWN2:EE Game Install / Data Folder</strong> contains the resources used for floor previews, blueprints and exports.</li>
+        </ul>
+        <p class="callout">Close the game or disconnect the player before editing an active character. Keep your own copy of important saves. Forge keeps its local backups in <code>backups/</code>.</p>
+      </article>
+      <article class="help-card">
+        <h2>Choose the right save format</h2>
+        <ul>
+          <li><strong>Project → Save Project</strong> stores the dungeon, room edits, decisions and private notes in a <code>.dmforge.json</code> file. To resume, use <strong>Project → Open Project (.dmforge.json)</strong> and <strong>Resume session</strong>.</li>
+          <li><strong>Export options</strong> writes NWN2 module files for the Toolset and game. Save the project separately to keep session progress.</li>
+          <li><a href="#world">World Atlas</a> uses <code>.campaign.json</code> for a campaign that connects modules.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section id="pane-session" class="help-pane">
+      <article class="help-card">
+        <h2>Run a session</h2>
+        <p>Start with <strong>Run a one-shot</strong> or choose <strong>Run session</strong> on a generated dungeon. Open <strong>Chart</strong> to inspect the route. Select <strong>Scene</strong> to return to the room reading and decisions.</p>
+        <h3>Scout a room without moving the party</h3>
+        <p>Choose a room in the sidebar, a numbered marker on the chart or a key lead. The dotted ring follows your private preview. The gold marker stays with the party. Choose <strong>Find party</strong> to return to its current location.</p>
+        <h3>Travel and reveal rooms</h3>
+        <p>Follow an exit from the current scene, or choose <strong>Move party here</strong> in a preview. The second option lets you jump past a connection. Use it when the group takes a shortcut or you need to correct its position.</p>
+        <p>Green markers show resolved chambers. Blue diamonds mark key leads. The orange diamond marks the finale. A dashed line is a secret connection. Players see the line only after visiting both ends and investigating at least one.</p>
+        <p>On a single NWN2 floor the chart reveals tiles near visited zones. The sequence is story order. Use the actual map to check which passages connect.</p>
+      </article>
+      <article class="help-card">
+        <h2>Share the player view</h2>
+        <ol>
+          <li>Use <strong>Edit reading</strong> and <strong>Use reading</strong> to prepare the public text. Keep secrets in <strong>Private notes</strong>.</li>
+          <li>Open <strong>Player view</strong> before sharing your window. It follows the party, even if you are previewing a different room.</li>
+          <li>Choose <strong>Explored map</strong> to review visited locations. Player numbers follow discovery order and can differ from the DM chart. Select a number to revisit its reading.</li>
+          <li>Use <strong>Cover screen</strong> or <kbd>Esc</kbd> for intermission. Stop screen sharing before choosing <strong>Return to DM</strong>.</li>
+        </ol>
+        <p class="callout"><strong>Cover screen</strong> hides the scene inside DM Forge. It does not turn off screen sharing in your meeting app. Keep the project file private.</p>
+      </article>
+      <article class="help-card">
+        <h2>Decisions, the watch and endings</h2>
+        <p>After an encounter choose <strong>Move quietly</strong> to resolve it without alerting the watch, or <strong>Investigate</strong> to gain a clue. Open the chart’s <strong>Clue ledger</strong> to review discoveries.</p>
+        <ul>
+          <li><strong>One clue</strong> makes the watch suspicious. In three- or four-room dungeons it also unlocks negotiation.</li>
+          <li><strong>Two clues</strong> alert the watch and allow a negotiated ending in longer adventures.</li>
+          <li><strong>Three or more clues</strong> put the watch on ambush alert. Give the party a sign of the danger before initiative.</li>
+        </ul>
+        <p>In a preset adventure with at least five rooms, investigate both key leads to unlock <strong>Reveal the full story</strong>. Any two clues can open negotiations, but only the two marked discoveries give the full ending.</p>
+        <p>After resolving the finale, open its scene in player view and choose <strong>Read ending</strong>. To revise an earlier decision, choose <strong>Reopen finale</strong> first, then <strong>Undo decision</strong> in the relevant room.</p>
+        <p>Use <strong>Save project</strong> before leaving. Progress, discoveries and notes belong to your project. These choices are DM rulings and do not change scripts in a running NWN2 game.</p>
+      </article>
+    </section>
 
     <!-- LOCAL VAULT -->
-    <section id="pane-local" class="help-pane active">
+    <section id="pane-local" class="help-pane">
       <article class="help-card">
         <h2>Local Vault Mode (<code>localvault</code>)</h2>
         <p>Your <strong>Local Vault</strong> stores standalone <code>.bic</code> hero files used when starting single-player campaigns, custom modules, arenas, or local LAN games.</p>
         <h3>How to Edit a Local Character</h3>
         <ol>
           <li>Click the <strong>Local</strong> tab in the left sidebar and select any hero card.</li>
-          <li>Use the <strong>Level &amp; Gold</strong> tab to set XP to any target level (safe method), add gold, tweak HP/BAB, or run a <strong>Full Class Respec</strong>.</li>
+          <li>Use the <strong>Level &amp; Gold</strong> tab to set XP to any target level, add gold, tweak HP/BAB, or run a <strong>Full Class Respec</strong>.</li>
           <li>Use <strong>Attributes &amp; Alignment</strong> for ability scores and the 3×3 Alignment Compass.</li>
           <li>Use <strong>Race &amp; Appearance</strong> to change Race/Subrace, Gender (<strong>⇄ Flip</strong>), Voice Set (with <strong>🔊 Preview</strong>), Head/Hair/Beard in the <strong>Live 3D Preview</strong>, Wings, Tail, Scale, and RGB Tints.</li>
-          <li>Use <strong>Inventory &amp; Armory</strong> to inspect equipped/backpack gear, search 2,650+ NWN2 EE items by Category/Subtype/Magic Only, and click <strong>+ Add to Backpack</strong> or <strong>✕</strong> to delete items.</li>
+          <li>Use <strong>Inventory &amp; Armory</strong> to inspect equipped/backpack gear, search NWN2 EE items by Category/Subtype/Magic Only, and click <strong>+ Add to Backpack</strong> or <strong>✕</strong> to delete items.</li>
           <li>Click <strong>Inscribe to Vault</strong> (crimson wax seal) to save. An automatic backup is created first.</li>
         </ol>
         <div class="callout">
@@ -93,8 +202,8 @@
         <h3>How to Prepare a DM Avatar</h3>
         <ol>
           <li>Click the <strong>DM</strong> tab in the left sidebar and pick your DM avatar. <em>(If empty, create a DM character once in NWN2 EE or copy a <code>.bic</code> into <code>dmvault\</code>.)</em></li>
-          <li>Customize your DM look in <strong>Race &amp; Appearance</strong> — add Wings (Angel/Demon/Dragon), adjust Scale, or open the <strong>Visual Race Guide</strong> to apply special DM creature appearances (Lich, Vampire, Mind Flayer, Balor).</li>
-          <li>Audition any of the 93 Player &amp; Companion voice sets with <strong>🔊 Preview</strong>.</li>
+          <li>Customize your DM look in <strong>Race &amp; Appearance</strong>. Add Wings (Angel/Demon/Dragon), adjust Scale, or open the <strong>Visual Race Guide</strong> to apply special DM creature appearances (Lich, Vampire, Mind Flayer, Balor).</li>
+          <li>Audition the available Player &amp; Companion voice sets with <strong>🔊 Preview</strong>.</li>
           <li>Stock your DM backpack in <strong>Inventory &amp; Armory</strong> with loot, wands, or quest items to drop for players.</li>
           <li>Click <strong>Inscribe to Vault</strong> before launching your DM Client.</li>
         </ol>
@@ -115,7 +224,7 @@
           <li>Click the <strong>Server</strong> tab in the left sidebar and select the character.</li>
           <li>Award XP/Gold, grant quest items from <strong>Inventory &amp; Armory</strong>, fix alignment/voice/appearance, or run a <strong>Full Class Respec</strong>.</li>
           <li>Click <strong>Inscribe to Vault</strong>. A timestamped backup is automatically saved to <code>backups/</code> before writing.</li>
-          <li>Have the player reconnect — all edits take effect immediately.</li>
+          <li>Have the player reconnect and verify the changes.</li>
         </ol>
         <div class="callout">
           <strong>Nested Player Subfolders:</strong> If your dedicated server organizes characters into <code>servervault\&lt;PlayerAccount&gt;\hero.bic</code>, copy the <code>.bic</code> into <code>localvault\</code>, edit it in Local mode, and copy it back.
@@ -127,19 +236,19 @@
     <section id="pane-saves" class="help-pane">
       <article class="help-card">
         <h2>Saved Games Mode (<code>saves</code>)</h2>
-        <p>Edit characters <strong>mid-campaign</strong> inside your Neverwinter Nights 2 Story Campaigns (<em>Original Campaign</em>, <em>Mask of the Betrayer</em>, <em>Storm of Zehir</em>) and custom modules — including both your <strong>Player Character</strong> and all <strong>Story Companions</strong> (Khelgar, Neeshka, Elanee, Casavir, Qara, Sand, Bishop, etc.).</p>
+        <p>Edit characters <strong>mid-campaign</strong> inside your Neverwinter Nights 2 Story Campaigns (<em>Original Campaign</em>, <em>Mask of the Betrayer</em>, <em>Storm of Zehir</em>) and custom modules, including both your <strong>Player Character</strong> and all <strong>Story Companions</strong> (Khelgar, Neeshka, Elanee, Casavir, Qara, Sand, Bishop, etc.).</p>
         <h3>How to Edit a Saved Game</h3>
         <ol>
-          <li>Save your game in NWN2 EE (and exit to the Main Menu, or reload the save after editing).</li>
+          <li>Create a new save slot, exit NWN2 EE and copy the save folder before editing.</li>
           <li>Click the <strong>Saves</strong> tab in the left sidebar and pick your save from the <strong>Saved Game / Module</strong> dropdown (newest first).</li>
           <li>Click your <strong>Player</strong> card (<code>player.bic</code>) or any <strong>Companion</strong> card (<code>*.ros</code>).</li>
           <li>Make your edits (Level/XP, Gold, Stats, Respec, Race/Appearance, Voice, or Inventory) and click <strong>Inscribe to Vault</strong>.</li>
-          <li>Reload that save inside NWN2 EE!</li>
+          <li>Reload the edited slot in NWN2 EE and check the party before saving again.</li>
         </ol>
         <h3>How Respec &amp; Leveling Work in Saves</h3>
         <ul>
           <li><strong>Automatic Dual-Sync:</strong> When editing your Player Character, DM Forge automatically updates <strong>both</strong> <code>player.bic</code> and <code>playerlist.ifo</code> inside <code>resgff.zip</code> so NWN2 loads your changes cleanly.</li>
-          <li><strong>Full Class Respec:</strong> Resets the hero to Level 1 of your new class while preserving all XP, Gold, Gear, and Appearance (and resets <code>MClassLevUpIn = 0</code> so clicking Level Up never crashes). Load the save in-game and click the glowing <strong>Level Up</strong> button to rebuild every level cleanly!</li>
+          <li><strong>Full Class Respec</strong> resets the character to level 1 in the chosen class. Check XP, gear and appearance, then use <strong>Level Up</strong> in the game to rebuild the character.</li>
           <li><strong>Full Save Backups:</strong> Every save edit backs up the entire original <code>resgff.zip</code> to <code>backups/</code> with one-click Restore in the <strong>Backups</strong> tab.</li>
         </ul>
       </article>
@@ -148,13 +257,13 @@
     <!-- ITEM CRAFTER -->
     <section id="pane-crafter" class="help-pane">
       <article class="help-card">
-        <h2>Item Crafter Studio (Module 2 — <code>.uti</code> Forge)</h2>
-        <p>Design custom Neverwinter Nights 2 EE weapons, shields, armor, rings, and amulets with <strong>Live 3D <code>.mdb</code> weapon/shield previews</strong>, 3-channel RGB tints, and 17 verified enchantment types — then inject them straight into any Vault or Saved Game character's backpack.</p>
+        <h2>Item Crafter Studio (<code>.uti</code>)</h2>
+        <p>Design custom Neverwinter Nights 2 EE weapons, shields, armor, rings, and amulets with <strong>Live 3D <code>.mdb</code> weapon/shield previews</strong>, 3-channel RGB tints, and enchantments. Send the item to your chosen character’s backpack.</p>
         <h3>How to Forge &amp; Send a Custom Item</h3>
         <ol>
           <li>Select your target hero (or companion) in the left sidebar under <strong>Local</strong>, <strong>DM</strong>, <strong>Server</strong>, or <strong>Saves</strong>.</li>
           <li>Click <strong>Item Crafter</strong> in the top navigation bar.</li>
-          <li>Pick any of the <strong>27 Base Item Types</strong>, customize its Name, Lore, Gold Value, Icon ID, and RGB Metal/Trim/Grip tints.</li>
+          <li>Pick a <strong>Base Item Type</strong>, customize its Name, Lore, Gold Value, Icon ID, and RGB Metal/Trim/Grip tints.</li>
           <li>For weapons &amp; shields, use the <strong>Blade / Hilt / Pommel</strong> steppers to mix-and-match real NWN2 EE 3D parts in the rotatable 3D viewport.</li>
           <li>Use the <strong>Enchantment Forge</strong> to add Enhancement Bonuses, Elemental Damage, Visual Weapon Glows (Fire/Frost/Holy/Evil/Shock/Acid), AC, Ability Bonuses, Keen, Haste, True Seeing, Spell Resistance, and more.</li>
           <li>Click <strong>⚔ Send to [Hero]'s Backpack</strong> (auto-backs up your file first!) or <strong>Save to Library</strong> to keep a reusable <code>.uti</code> file in <code>custom_items/</code>.</li>
@@ -164,54 +273,52 @@
     <!-- CREATURE TUNER -->
     <section id="pane-creatures" class="help-pane">
       <article class="help-card">
-        <h2>Creature Creator &amp; NPC Tuner (Module 3 — <code>.utc</code> Forge)</h2>
-        <p>Clone and tune any of <strong>493 NWN2 EE creature blueprints</strong> (Dragons, Balors, Liches, Orcs, Skeletons, Golems, Guards) or edit existing module NPCs with <strong>Live 3D Preview</strong> and one-click Boss Scaling.</p>
+        <h2>Creature Tuner (<code>.utc</code>)</h2>
+        <p>Clone and tune <strong>NWN2 EE creature blueprints</strong> (Dragons, Balors, Liches, Orcs, Skeletons, Golems, Guards) or edit existing module NPCs with <strong>Live 3D Preview</strong> and one-click Boss Scaling.</p>
         <h3>How to Create &amp; Spawn a Custom Creature</h3>
         <ol>
           <li>Click <strong>Creature Tuner</strong> in the top navigation bar.</li>
           <li>Pick a starting creature from <strong>Bestiary</strong>, <strong>Module</strong>, or <strong>My Bestiary</strong>.</li>
           <li>Use the <strong>Quick Encounter / Boss Scaler</strong> (Minion CR 1 → Epic Raid Boss CR 20) or fine-tune Name, ResRef, Faction, HP, AC, Attributes, Scale, Voice, Conversation <code>.dlg</code>, Flags, and AI Scripts.</li>
-          <li>Pick your target module folder (e.g. <code>Fighting Arena</code>) and click <strong>⚔ Save .utc to Module</strong> — or click <strong>Save to My Bestiary</strong> to store a reusable <code>.utc</code>.</li>
+          <li>Pick your target module folder (e.g. <code>Fighting Arena</code>) and click <strong>⚔ Save .utc to Module</strong> or click <strong>Save to My Bestiary</strong> to store a reusable <code>.utc</code>.</li>
           <li>Spawn it in-game using the displayed <code>CreateObject(...)</code> NWScript line or place it in the NWN2 Toolset!</li>
         </ol>
       </article>
     </section>
     <!-- PROCEDURAL & SPATIAL GRID STUDIO -->
     <section id="pane-procedural" class="help-pane">
-      <article class="help-card" style="border-color: var(--border-gold);">
-        <h2>Module 4 — Seeded Dungeon Forge &amp; Redesigned Map Studio (v5.2.0)</h2>
-        <p>Design, paint, and export playable <strong>Neverwinter Nights 2: Enhanced Edition</strong> dungeons, cities, and wilderness areas with deterministic seeded dungeon generation, a map-first illuminated cartographer canvas, a live <strong>Grimoire / Cartographer</strong> 3-column Studio Layout toggle (with Threat-Curve CR Sparkline, floating glass toolbar, collectible chamber banner, and All Chambers quick roster), 50-step Undo/Redo (<code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code>), Seed Codex filmstrip (<code>Ctrl+←/→</code> to step), rarity-coded relics, keyboard chamber navigation, and AI pre-flight guards.</p>
-        <div class="callout" style="margin-bottom:12px;">
-          <strong>What Works WITHOUT AI (100% Offline) vs. What Requires AI (LM Studio / OpenAI-Compatible API):</strong>
-          <ul style="margin-top:6px;">
-            <li><strong>✅ 100% Offline (No AI Needed):</strong> Character Forge (Vaults &amp; Saves, 3D Preview, Respec, Armory, Voices), Item Crafter Studio (Live 3D), Creature Tuner (493 Bestiary), 2D Spatial Grid Painter, Deterministic Progressive Dungeon Generator (Little → Elite → Raid Boss), Real NWN2 Indoor Shells, `.UTM` Vendors, Walking Waitresses, Custom `repute.FAC` Factions, and Module Manager (Load/Duplicate/Delete).</li>
-            <li><strong>✦ Requires LM Studio (Local/LAN Open-Weights LLM) or an OpenAI-Compatible API URL + Key:</strong> Custom AI Story Genesis Writing (from a 1-sentence seed), Deep AI Story-to-Factions &amp; NPCs Extraction, Custom AI Room Descriptions, AI Cast Prompting, and AI-authored Branching <code>.DLG</code> Dialogue Trees.</li>
-          </ul>
-        </div>
-        <h3>Push-to-Talk Voice Dictation (🎙) &amp; Unified Audio Dock</h3>
+      <article class="help-card">
+        <h2>Build a dungeon</h2>
+        <p>Choose <strong>Open studio</strong> on the home screen. In <strong>Quick build</strong>, select an installed floor or <strong>Linked areas</strong>. Enter the party level, party size and number of chambers, then select <strong>Generate map</strong>.</p>
+        <h3>Pick a layout</h3>
         <ul>
-          <li><strong>100% Offline Windows Push-to-Talk:</strong> Click any <strong>🎙 Talk / Push-to-Talk</strong> button to dictate with your selected Windows microphone (choose your mic in <strong>⚙ AI &amp; Mic Settings</strong>) using built-in Windows Speech Recognition with zero cloud calls.</li>
-          <li><strong>Unified Top-Bar Audio &amp; Help Dock:</strong> Independently toggle <strong>🔊 Voice</strong> (bundled offline <strong>Professor Charlie</strong> DM voiceover cues), <strong>🎵 Music</strong> (dark-fantasy citadel ambient loop), <strong>🔔 SFX</strong> (dice &amp; parchment UI sounds), Master Volume / Mute, and <strong>?</strong> Help from any screen.</li>
+          <li><strong>Mausoleum</strong>, <strong>Crypt</strong>, <strong>Stronghold</strong> and <strong>Fortress</strong> use existing NWN2 areas. The markers represent encounter zones. Changing the seed moves content within the installed geometry.</li>
+          <li><strong>Linked areas</strong> gives each room a separate area. For two parallel routes with separate leaders, choose <strong>Split wings</strong> and at least six chambers. Either wing leads to the vault.</li>
+          <li>Choose <strong>Junctions</strong> for side rooms, <strong>Catacomb loop</strong> for connecting passages, or <strong>Gauntlet</strong> for a linear route. Small plans have less room to branch.</li>
         </ul>
-        <h3>1. Contiguous Single-Map Mode &amp; True 1:1 NWN2 Area Map (Default)</h3>
-        <ul>
-          <li><strong>Seamless Multi-Wing Mega-Dungeons:</strong> By default, Dungeon Forge builds your entire 3–20 chamber adventure on <strong>ONE contiguous NWN2:EE dungeon complex</strong> (<code>2060brycetomb</code>, <code>1212_crypt</code>, <code>1623_complex_in</code>, or <code>2110_ck_inter</code>) — zero loading screens between rooms.</li>
-          <li><strong>True 1:1 Floorplan in Stage 03:</strong> Stage 03 reads the actual NWN2 <code>.ARE</code> <code>TileList</code> and draws the exact in-game stone floor tiles, walls, interior doors, emerald <strong>SPAWN (22m SAFE)</strong> ring, and clickable numbered chamber markers at their real world coordinates.</li>
-          <li><strong>Zero Entrance Crowding:</strong> Every hostile squad spawns strictly <strong>≥ 22m</strong> from the entrance behind closed interior doors (<code>OpenState = 0</code>) with Short perception (<code>PerceptionRange = 8</code>), so a 4-player party can spawn, buff, and speak with their entrance guide safely.</li>
-          <li><strong>Accurate Gender &amp; Clean Dialogue:</strong> Titles like <em>Lady, Queen, Priestess, Waitress</em> vs. <em>Lord, King, Sir, Brother</em> automatically select matching Female/Male <code>c_human</code> models &amp; voice sets, and all Unicode smart apostrophes/quotes/dashes are sanitized in <code>gff.py</code> so in-game dialogue never shows <code>?</code>.</li>
-        </ul>
-        <h3>2. Dedicated Room Container Editor (🔍 Room Editor) &amp; Dispersion</h3>
-        <ul>
-          <li><strong>Room-by-Room Stepper:</strong> Use <strong>◂ / Room X of N ▾ / ▸</strong> or click any chamber on the map (default tool is <strong>👆 Select / Inspect</strong>) to inspect a single room, or click <strong>🎲</strong> to re-roll just that room.</li>
-          <li><strong>🔍 Open Room Container Editor:</strong> Opens a dedicated full-screen container view for the selected room with an <strong>interactive drag-to-place floorplan</strong> (drag gold NPC dots to set exact <code>(xOffset, yOffset)</code> coordinates in meters), per-room <strong>Hostile Dispersion</strong> (<em>Spread</em>, <em>Back Wall</em>, <em>Flanks</em>, <em>Patrol Ring</em>), and inline editing for NPCs (Name, Gender, Role), Hostile Squads, Chest Relics, Furniture/Placeables, and Traps.</li>
-          <li><strong>Spatial Grid &amp; Auto-Fix QC (Instanced / City Mode):</strong> When painting custom 8×8–32×32 quadrants, any blocked doorway appears as a clickable error pill under the map — click an error pill to jump right to that room, or click <strong>✨ Auto-Fix Collisions</strong> to clear all doorway collisions in one click.</li>
-        </ul>
-        <h3>3. My NWN2 Modules Manager, Factions &amp; Smart LM Studio</h3>
-        <ul>
-          <li><strong>Load / Duplicate / Delete Modules:</strong> Manage your <code>modules/</code> folders in Stage 04 — reload any saved plan, duplicate under a clean English title, or delete with an automatic safety <code>.zip</code> backup in <code>backups/</code>.</li>
-          <li><strong>Module Factions (<code>repute.FAC</code>) &amp; Zero Empty Boxes:</strong> Configure Good, Guild, and Antagonist factions plus Player Allegiance. Harmless NPCs stay in <strong>Commoner (Neutral 50)</strong>, Vendors in <strong>Merchant (3)</strong>, and every room container is guaranteed stocked with level-appropriate treasure.</li>
-          <li><strong>Smart LM Studio Auto-Connect &amp; Telemetry:</strong> On startup, DM Forge automatically probes your saved LM Studio URL (LAN <code>192.168.4.152:1234/v1</code> or <code>Localhost</code>) and picks the best loaded model. Stage 02's <strong>🎲 GENERATE 2D MAP</strong> button sits right beneath the live Telemetry progress bar &amp; <code>tok/s</code> meter.</li>
-        </ul>
+        <p>Leave the seed blank for a fresh roll. Reuse the same seed, settings and generator version to repeat the layout. A seed cannot restore manual edits. Save a project before choosing <strong>New seed</strong>.</p>
+        <h3>Balance the fights</h3>
+        <p>Set <strong>Party size</strong> from one to six. In Quick build, <strong>Auto count</strong> is on by default. It reserves one final opponent and sizes the other groups for the party. Type a number in <strong>Foes</strong> for a fixed budget of 4 to 40. In the story wizard, turn on Auto count to use the same recommendation.</p>
+        <p><strong>Escalating</strong> increases pressure toward the boss. <strong>Swarms</strong> favors more opponents. <strong>Boss rush</strong> favors champions. Individual challenge ratings still reflect crowding and party size. A three- or four-room plan has only one combat room before the boss.</p>
+        <p class="callout"><strong>Example</strong> · With four adventurers, three chambers and Escalating, Auto count gives four enemies in the middle room and one in the finale. A manual budget of 20 would put 19 in that middle room.</p>
+      </article>
+      <article class="help-card">
+        <h2>Review and export a module</h2>
+        <ol>
+          <li>Review the cast, map and threat display. Select a room to inspect its opponents, traps, dialogue and loot. The room editor supports placement and formation changes. Check the exits in <strong>Route</strong> for linked areas.</li>
+          <li>Choose <strong>Project → Save Project</strong>. To play the adventure at the table, choose <a href="#session">Run session</a>.</li>
+          <li>For NWN2, open <strong>Export options</strong>. Choose a unique module title. Reusing a title can replace an existing export. Keep a separate copy of any Toolset edits.</li>
+          <li>Review the manifest, then choose <strong>Export playable NWN2:EE module</strong>. Look under <code>modules</code> in the configured NWN2 documents folder.</li>
+          <li>Open the export in the Toolset. Check transitions, the starting point, walkable paths, conversations, enemy sight lines and spacing.</li>
+        </ol>
+        <p>The single-area generator keeps hostiles outside a 22 m entrance buffer. This distance alone cannot guarantee safe entry. The quest journal and encounter records export to NWN2. Session alerts and branching endings remain under DM control.</p>
+        <h3>If a floor is missing</h3>
+        <p>Check both paths under <a href="#start">Settings</a>. If a layout cannot fit the zones, review the warning above the map. Reduce the chamber count, try a different installed floor or choose Linked areas.</p>
+      </article>
+      <article class="help-card">
+        <h2>Offline tools, AI and audio</h2>
+        <p>Seeded dungeons, chambers, encounter budgets and session controls work without an AI provider. For optional AI writing, configure a local LM Studio server or another provider in Settings. Review the endpoint before submitting private campaign text.</p>
+        <p>Use the audio controls for voice, music, sound effects and master volume. During a session, <strong>Mute</strong> also silences discovery and alarm cues. For dictation, select your Windows microphone in Settings and use the push-to-talk control.</p>
       </article>
 
       <article class="help-card">
@@ -244,44 +351,121 @@
     <!-- WORLD ATLAS & NARRATIVE BUILDER -->
     <section id="pane-world" class="help-pane">
       <article class="help-card" style="border-color: var(--border-gold);">
-        <h2>World &amp; Campaign Atlas + Dramatis Personae &amp; Lore (v5.2.0)</h2>
-        <p>Connect up to 20 NWN2:EE modules into a unified persistent campaign on an interactive World Map Overlay, and author deep campaign lore offline or with multi-provider AI.</p>
-        <ul>
-          <li><strong>World &amp; Campaign Atlas:</strong> Import your illustrated world map (e.g., exported from <em>Aethelgard Cartography Studio</em>), draw/pin module regions, wire bidirectional cross-module portals, save/reload <code>.campaign.json</code>, and stitch playable multi-module NWN2:EE campaigns.</li>
-          <li><strong>Dramatis Personae &amp; Narrative Builder:</strong> Multi-layer world map overlays (Climate, Political, Ethnic, Religious, Trade), 7-Pillar World Bible, George Polti's 36 Dramatic Situations, 5 Mythic Structures, 14 DSM-5-TR NPC Psychology Profiles, Dialogue Chain Builder, NWN2 <code>.nss</code> Script Builder, and 1-click Google Drive Sync.</li>
-        </ul>
+        <h2>Connect modules in World Atlas</h2>
+        <ol>
+          <li>Import a world map and mark the region for each module. Use the overlays for geography, politics, faith and trade.</li>
+          <li>Link regions with portals. Check both ends of each connection, then save your campaign as a <code>.campaign.json</code> file.</li>
+          <li>Use <strong>Dramatis Personae</strong> to develop the cast. Build dialogue chains and review the generated NWScript before adding it to a module.</li>
+          <li>Keep a local copy of the campaign and its module folders. Test travel in both directions with the same character.</li>
+        </ol>
       </article>
     </section>
 
-    <!-- LIVE DM TABLETOP -->
     <section id="pane-tabletop" class="help-pane">
-      <article class="help-card" style="border-color: var(--border-gold);">
-        <h2>Live DM Tabletop &amp; Floating Multi-Monitor Palette (v5.2.0)</h2>
-        <p>Run live Neverwinter Nights 2: Enhanced Edition sessions with zero Alt-Tab friction using visual Stream Deck action tiles and an always-on-top Pop-Out Palette.</p>
-        <ul>
-          <li><strong>1-Click Launchers &amp; G.O.A.T. Detection:</strong> Launch Official DM Client (<code>-dmc</code>), Player Client, or Toolset with saved Direct-Connect presets.</li>
-          <li><strong>Silent Clipboard Commands:</strong> Click any DM tile (XP, Gold, Level, Heal, God Mode, Jump, VFX, Language Scrambler, or AI Improv) to copy ready-to-paste NWN2 console commands silently with zero terminal flash or camera spin.</li>
-          <li><strong>Hero Wealth, Item Flags &amp; Local Variables (<code>VarTable</code>):</strong> Inspect and edit <code>Identified</code>, <code>Plot</code>, <code>Stolen</code>, <code>Cursed</code>, <code>Droppable</code> flags and NWScript local variables directly on any hero.</li>
-        </ul>
+      <article class="help-card">
+        <h2>Run the game with the floating DM palette</h2>
+        <p>For a session using the built-in map, clue ledger and player display, see <a href="#session">Run a session</a>. The tabletop palette helps with a running NWN2 client.</p>
+        <ol>
+          <li>Check the game path in Settings. Choose the DM Client (<code>-dmc</code>), Player Client or Toolset. Check the server address if you use a saved connection.</li>
+          <li>Open the pop-out palette and move it to your DM screen. Keep it outside the shared window.</li>
+          <li>Choose an action tile to copy the command. Verify the target and amount before pasting it into the game console. Check the result before repeating a reward.</li>
+        </ol>
       </article>
     </section>
+    </div>
   </div>
 
   <script>
-    function copyPrompt(elId, btn) {
-      const txt = document.getElementById(elId).textContent.trim();
-      navigator.clipboard?.writeText(txt);
-      const orig = btn.textContent;
-      btn.textContent = "✓ Copied!";
-      setTimeout(() => (btn.textContent = orig), 1800);
+    const search = document.getElementById("guide-search");
+    const statusLine = document.getElementById("guide-status");
+    const tabs = [...document.querySelectorAll(".help-tab")];
+    const topics = tabs.map(tab => {
+      const pane = document.getElementById("pane-" + tab.dataset.pane);
+      const cards = [...pane.querySelectorAll(".help-card")].map(card => ({
+        card,
+        text: (tab.textContent + " " + card.textContent).toLowerCase()
+      }));
+      return { tab, pane, cards };
+    });
+
+    function renderGuide() {
+      const query = search.value.toLowerCase().trim();
+      const words = query.split(/\s+/);
+      const current = topics.find(t => t.tab.dataset.pane === location.hash.slice(1)) || topics[0];
+      let count = 0;
+      for (const topic of topics) {
+        const selected = !query && topic === current;
+        topic.tab.classList.toggle("active", selected);
+        if (selected) topic.tab.setAttribute("aria-current", "page");
+        else topic.tab.removeAttribute("aria-current");
+        let visible = false;
+        for (const { card, text } of topic.cards) {
+          card.hidden = query ? !words.every(word => text.includes(word)) : !selected;
+          if (!card.hidden) { visible = true; count++; }
+        }
+        topic.pane.classList.toggle("active", visible);
+      }
+      statusLine.textContent = !query ? current.tab.textContent :
+        count ? count + (count === 1 ? " result" : " results") : "No matches. Try fewer words.";
     }
-    function activate(pane) {
-      document.querySelectorAll(".help-tab").forEach((b) => b.classList.toggle("active", b.dataset.pane === pane));
-      document.querySelectorAll(".help-pane").forEach((p) => p.classList.toggle("active", p.id === `pane-${pane}`));
+
+    function openTopic() {
+      search.value = "";
+      renderGuide();
+      window.scrollTo(0, 0);
     }
-    document.querySelectorAll(".help-tab").forEach((btn) => btn.addEventListener("click", () => activate(btn.dataset.pane)));
-    const h = (window.location.hash || "").replace("#", "");
-    if (["local", "dm", "server", "saves", "crafter", "creatures", "procedural", "world", "tabletop"].includes(h)) activate(h);
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        location.hash = tab.dataset.pane;
+        openTopic();
+      });
+    }
+    document.querySelectorAll('.help-card a[href^="#"]').forEach(link => {
+      link.addEventListener("click", () => {
+        if (location.hash === link.hash) openTopic();
+      });
+    });
+    window.addEventListener("hashchange", openTopic);
+    search.addEventListener("input", renderGuide);
+    function clearSearch() {
+      search.value = "";
+      renderGuide();
+      search.focus();
+    }
+    document.getElementById("clear-guide").addEventListener("click", clearSearch);
+    document.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key === "/" && event.target !== search) {
+        event.preventDefault();
+        search.focus();
+        search.select();
+      } else if (event.key === "Escape" && search.value) {
+        event.preventDefault();
+        clearSearch();
+      }
+    });
+    renderGuide();
+
+    async function copyPrompt(elId, btn) {
+      const source = document.getElementById(elId);
+      const original = btn.textContent;
+      btn.disabled = true;
+      try {
+        await navigator.clipboard.writeText(source.textContent.trim());
+        btn.textContent = "Copied";
+      } catch {
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.selectAllChildren(source);
+        btn.textContent = "Text selected. Press Ctrl+C to copy.";
+      } finally {
+        setTimeout(() => {
+          btn.textContent = original;
+          btn.disabled = false;
+        }, 2500);
+      }
+    }
   </script>
 </body>
 </html>
