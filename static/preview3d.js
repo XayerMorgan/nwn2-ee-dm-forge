@@ -37,7 +37,7 @@ class Forge3DPreview {
 
     const w = this.canvas.clientWidth || 420;
     const h = this.canvas.clientHeight || 360;
-    this.camera = new THREE.PerspectiveCamera(34, w / h, 0.05, 50);
+    this.camera = new THREE.PerspectiveCamera(34, w / h, 0.15, 25);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -241,11 +241,23 @@ class Forge3DPreview {
           t3 = t.hair?.["3"] || "";
         }
 
+        const isHairLayer = m.part === "hair" || m.part === "fhair";
         const matOpts = {
           roughness: m.part === "eye" ? 0.25 : 0.72,
           metalness: m.part === "body" ? 0.12 : 0.04,
-          side: m.part === "hair" || m.part === "fhair" ? THREE.DoubleSide : THREE.FrontSide,
+          side: isHairLayer ? THREE.DoubleSide : THREE.FrontSide,
         };
+
+        // Prevent coplanar head-vs-hair/beard/eye z-fighting on NWN2 .mdb meshes
+        if (m.part === "head") {
+          matOpts.polygonOffset = true;
+          matOpts.polygonOffsetFactor = 1;
+          matOpts.polygonOffsetUnits = 1;
+        } else if (isHairLayer) {
+          matOpts.polygonOffset = true;
+          matOpts.polygonOffsetFactor = -1.5;
+          matOpts.polygonOffsetUnits = -2;
+        }
 
         if (m.diffuse) {
           const tqs = new URLSearchParams({ diff: m.diffuse, tint: m.tint || "", t1, t2, t3 });
@@ -254,8 +266,8 @@ class Forge3DPreview {
           tex.wrapS = THREE.RepeatWrapping;
           tex.wrapT = THREE.RepeatWrapping;
           matOpts.map = tex;
-          if (m.part === "hair" || m.part === "fhair") {
-            matOpts.alphaTest = 0.25;
+          if (isHairLayer) {
+            matOpts.alphaTest = 0.45;
           }
         } else {
           matOpts.color = 0x8f7e6a;
@@ -263,6 +275,8 @@ class Forge3DPreview {
 
         const mat = new THREE.MeshStandardMaterial(matOpts);
         const mesh = new THREE.Mesh(geo, mat);
+        const orderMap = { body: 0, head: 1, eye: 2, hair: 3, fhair: 4 };
+        mesh.renderOrder = orderMap[m.part] ?? 1;
         this.heroGroup.add(mesh);
       }
 
