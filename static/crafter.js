@@ -262,17 +262,17 @@ async function initItemCrafter() {
 }
 
 const MODULE_META = {
-  "home-launcher": { label: "Main Menu", icon: "assets/crest.jpg" },
-  "forge-hub": { label: "Forge & Bestiary", icon: "assets/nav_character_forge.jpg" },
-  "world-hub": { label: "World & Adventure Studio", icon: "assets/nav_world_atlas.jpg" },
-  "character-forge": { label: "Character Forge", icon: "assets/nav_character_forge.jpg" },
-  "item-crafter": { label: "Item Crafter", icon: "assets/nav_item_crafter.jpg" },
-  "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.jpg" },
-  "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.jpg" },
-  "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.jpg" },
-  "world-lore": { label: "Dramatis Personae & Narrative Builder", icon: "assets/nav_world_lore.jpg" },
-  "dm-toolkit": { label: "Live DM Tabletop", icon: "assets/nav_dm_toolkit.jpg" },
-  "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.jpg" },
+  "home-launcher": { label: "Main Menu", icon: "assets/crest.webp" },
+  "forge-hub": { label: "Forge & Bestiary", icon: "assets/nav_character_forge.webp" },
+  "world-hub": { label: "World & Adventure Studio", icon: "assets/nav_world_atlas.webp" },
+  "character-forge": { label: "Character Forge", icon: "assets/nav_character_forge.webp" },
+  "item-crafter": { label: "Item Crafter", icon: "assets/nav_item_crafter.webp" },
+  "creature-tuner": { label: "Creature Tuner", icon: "assets/nav_creature_tuner.webp" },
+  "procedural-studio": { label: "Procedural Studio", icon: "assets/nav_procedural_studio.webp" },
+  "world-atlas": { label: "World & Campaign Atlas", icon: "assets/nav_world_atlas.webp" },
+  "world-lore": { label: "Dramatis Personae & Narrative Builder", icon: "assets/nav_world_lore.webp" },
+  "dm-toolkit": { label: "Live DM Tabletop", icon: "assets/nav_dm_toolkit.webp" },
+  "settings": { label: "AI & Audio Settings", icon: "assets/nav_settings.webp" },
 };
 
 function switchForgeModule(mod) {

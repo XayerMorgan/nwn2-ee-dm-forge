@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image
 
 TOOL_DIR = Path(__file__).resolve().parent
-CREST_JPG = TOOL_DIR / "static" / "assets" / "crest.jpg"
+CREST_JPG = TOOL_DIR / "static" / "assets" / "crest.webp"
 CREST_ICO = TOOL_DIR / "static" / "assets" / "crest.ico"
 DIST_DIR = TOOL_DIR / "dist"
 
