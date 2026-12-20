@@ -5999,3 +5999,109 @@ function bindArcaneCartographerEvents() {
 
 window.addEventListener("DOMContentLoaded", bindArcaneCartographerEvents);
 
+// ============================================================================
+// PASS 3 WOW: LIVE HOVER CHAMBER SCOUT CARD + SEAMLESS LIVE DM BRIDGE
+// ============================================================================
+window.getActiveForgedPlan = function () {
+  return procState.plan || null;
+};
+
+function bindPass3WowEvents() {
+  // 1-Click "Run in Live DM" bridge from Dungeon Forge Stage 03
+  pEl("pfRunInLiveDmBtn")?.addEventListener("click", () => {
+    if (!procState.plan || !(procState.plan.rooms || []).length) {
+      showProcMapToast("Forge or load a dungeon first before opening Live DM Tabletop.");
+      return;
+    }
+    window._dmLaunchLiveForged = true;
+    if (typeof window.switchForgeModule === "function") {
+      window.switchForgeModule("dm-toolkit");
+    }
+  });
+
+  // Live Hover Chamber Scout Card on #procMapCanvas
+  const canvas = pEl("procMapCanvas");
+  const card = pEl("pfMapHoverCard");
+  if (!canvas || !card) return;
+
+  const hideCard = () => card.classList.remove("visible");
+  canvas.addEventListener("mouseleave", hideCard);
+  canvas.addEventListener("mousedown", hideCard);
+
+  canvas.addEventListener("mousemove", (e) => {
+    const plan = procState.plan;
+    if (!plan || !Array.isArray(plan.rooms) || !plan.rooms.length) {
+      hideCard();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const w = canvas.width;
+    const h = canvas.height;
+    const z = procState.mapZoom || 1.0;
+    const cx = (mx - rect.width / 2) / z + w / 2;
+    const cy = (my - rect.height / 2) / z + h / 2;
+
+    let hitRoom = null;
+    let hitIdx = -1;
+    let bestD = 30;
+
+    if (procState.viewMode === "grid" && plan.realFloorplan && Array.isArray(plan.realFloorplan.floorTiles) && plan.realFloorplan.floorTiles.length) {
+      const m = getRealFloorplanMetrics(w, h, plan.realFloorplan);
+      plan.rooms.forEach((rm, idx) => {
+        if (!Array.isArray(rm.worldPos) || rm.worldPos.length !== 2) return;
+        const rp = worldToFloorplanPx(rm.worldPos[0], rm.worldPos[1], m);
+        const d = Math.hypot(cx - rp.x, cy - rp.y);
+        if (d < bestD) { bestD = d; hitRoom = rm; hitIdx = idx; }
+      });
+    } else if (procState.viewMode === "grid" && plan.spatialGrid && Array.isArray(plan.spatialGrid.buildings)) {
+      const N = plan.spatialGrid.size || 12;
+      const { ox, oy, cell } = getGridMetrics(w, h, N);
+      for (const b of plan.spatialGrid.buildings) {
+        const bx = ox + b.col * cell + cell / 2;
+        const by = oy + b.row * cell + cell / 2;
+        const d = Math.hypot(cx - bx, cy - by);
+        if (d < Math.max(24, cell * 0.72) && d < bestD + 8) {
+          const idx = plan.rooms.findIndex((r) => r.id === b.roomId);
+          if (idx >= 0) { bestD = d; hitRoom = plan.rooms[idx]; hitIdx = idx; }
+        }
+      }
+    }
+
+    if (!hitRoom) {
+      hideCard();
+      return;
+    }
+
+    const foes = (hitRoom.encounters || []).reduce((s, en) => s + Math.max(1, Number(en.count || 1)), 0);
+    const maxCr = (hitRoom.encounters || []).reduce((m, en) => Math.max(m, Number(en.cr || 0)), 0);
+    const cast = Array.isArray(hitRoom.npcs) && hitRoom.npcs.length ? hitRoom.npcs : (hitRoom.npc && hitRoom.npc.name ? [hitRoom.npc] : []);
+    const loot = hitRoom.loot || [];
+    const cleanName = _cleanMapChamberLabel(hitRoom.name, plan.theme);
+    const foeBadge = foes > 0 ? `⚔ ${foes} foe${foes === 1 ? "" : "s"} (CR ${maxCr})` : "🕊 Safe Zone";
+
+    card.innerHTML = `
+      <div class="pf-hover-scout-title">${hitIdx + 1}. ${escapeHtml(cleanName)}</div>
+      <div class="pf-hover-scout-meta">
+        <span>${foeBadge}</span>
+        ${loot.length ? `<span style="color:var(--pf-gold-300);">✦ ${escapeHtml(loot[0].name || "Relic")}</span>` : ""}
+        ${cast.length ? `<span style="color:var(--pf-safe);">🗣 ${escapeHtml(cast[0].name || "NPC")}</span>` : ""}
+      </div>
+    `;
+
+    // Keep card cleanly inside map stage bounds
+    const cardW = 240, cardH = 82;
+    let left = mx + 16;
+    let top = my - 12;
+    if (left + cardW > rect.width - 10) left = Math.max(10, mx - cardW - 16);
+    if (top + cardH > rect.height - 36) top = Math.max(44, rect.height - cardH - 38);
+    if (top < 44) top = 44;
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+    card.classList.add("visible");
+  });
+}
+
+window.addEventListener("DOMContentLoaded", bindPass3WowEvents);
+

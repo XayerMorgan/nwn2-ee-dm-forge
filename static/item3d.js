@@ -195,6 +195,10 @@ class ForgeItem3D {
       this.distance = maxDim * 2.15;
       this.updateCamera();
 
+      if (!this.itemGroup.children.length) {
+        this.statusEl.textContent = "3D mesh unavailable for this base item — Forged Item Card active";
+        return data;
+      }
       this.statusEl.textContent = `3D Live: ${(data.loadedFiles || []).join(" + ")}`;
       return data;
     } catch (err) {

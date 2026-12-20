@@ -1766,6 +1766,9 @@
                         <!-- Inline Map Toast Dock (Phase 0.2 + 5.4) -->
                         <div id="procMapToastDock" class="pf-map-toast-dock" aria-live="polite"></div>
 
+                        <!-- Live Hover Chamber Scout Card (Pass 3 WOW) -->
+                        <div id="pfMapHoverCard" class="pf-hover-scout" aria-hidden="true"></div>
+
                         <!-- Forging Progress Overlay (Phase 5.1) -->
                         <div id="procForgingOverlay" class="pf-forging-overlay hidden" role="dialog" aria-label="Forging Dungeon">
                           <div class="pf-forging-card">
@@ -1972,10 +1975,13 @@
                     </div>
                   </div>
 
-                  <!-- Clean Footer Action Bar (Phase 2.6) -->
+                  <!-- Clean Footer Action Bar (Phase 2.6 + Pass 3 Live DM Bridge) -->
                   <div class="lcars-action-bar" style="margin-top:12px;">
                     <button type="button" class="btn-secondary" data-lcars-goto="2">← Cast &amp; Scale</button>
-                    <button type="button" class="lcars-cta-btn" data-lcars-goto="4">Next: Export Module →</button>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                      <button type="button" id="pfRunInLiveDmBtn" class="btn-secondary" style="border-color:var(--pf-gold-400); color:var(--pf-gold-300);" title="Open this forged dungeon immediately in Live DM Tabletop without exporting first">▶ Run in Live DM</button>
+                      <button type="button" class="lcars-cta-btn" data-lcars-goto="4">Next: Export Module →</button>
+                    </div>
                   </div>
                 </article>
               </section>

@@ -121,6 +121,16 @@
       renderSceneCastChips();
       return;
     }
+    if (folder === "__forged_live__") {
+      const livePlan = typeof window.getActiveForgedPlan === "function" ? window.getActiveForgedPlan() : null;
+      if (livePlan && Array.isArray(livePlan.rooms) && livePlan.rooms.length) {
+        dmState.activePlan = livePlan;
+        dmState.selectedRoomIdx = 0;
+        renderScenesGrid();
+        renderSceneCastChips();
+        return;
+      }
+    }
     try {
       const res = await dmApiGet(`/api/procedural/modules/plan?folder=${encodeURIComponent(folder)}`);
       dmState.activePlan = res.plan;
@@ -542,15 +552,29 @@
       const modSel = dmEl("dmActiveModuleSel");
       if (modSel) {
         modSel.innerHTML = `<option value="">-- Load Active Adventure Module --</option>`;
+        const livePlan = typeof window.getActiveForgedPlan === "function" ? window.getActiveForgedPlan() : null;
+        if (livePlan && Array.isArray(livePlan.rooms) && livePlan.rooms.length > 1) {
+          const liveOpt = document.createElement("option");
+          liveOpt.value = "__forged_live__";
+          liveOpt.textContent = `★ Active Forged: ${livePlan.moduleName || "Current Dungeon"} (${livePlan.rooms.length} rooms)`;
+          modSel.appendChild(liveOpt);
+        }
         dmState.modules.forEach((m) => {
           const opt = document.createElement("option");
           opt.value = m.folder;
           opt.textContent = m.folder;
           modSel.appendChild(opt);
         });
-        if (dmState.state.activeModule && dmState.modules.some((m) => m.folder === dmState.state.activeModule)) {
+        if (window._dmLaunchLiveForged && livePlan && livePlan.rooms.length > 1) {
+          window._dmLaunchLiveForged = false;
+          modSel.value = "__forged_live__";
+          loadModuleIntoTabletop("__forged_live__");
+        } else if (dmState.state.activeModule && dmState.modules.some((m) => m.folder === dmState.state.activeModule)) {
           modSel.value = dmState.state.activeModule;
           loadModuleIntoTabletop(dmState.state.activeModule);
+        } else if (livePlan && livePlan.rooms.length > 1) {
+          modSel.value = "__forged_live__";
+          loadModuleIntoTabletop("__forged_live__");
         }
       }
       applyWidgetVisibility();
