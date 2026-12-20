@@ -1,0 +1,66 @@
+# IMPROVEMENT_LOG.md — NWN2 EE DM Forge
+
+**Project:** NWN2 EE DM Forge (`D:\Vibe Code Repo\NWN2\dm-character-editor`, `XayerMorgan/nwn2-ee-dm-forge`)  
+**Type:** Local-First Desktop Utility & Creative Studio (Neverwinter Nights 2: Enhanced Edition)  
+**Audience:** NWN2:EE Dungeon Masters, module builders, and co-op players who want fast offline character/item/creature prep, seeded dungeon generation, and live session controls.  
+**North Star:** *"This product wins when the Dungeon Master feels like an unstoppable tabletop wizard — opening in under a second, forging or tuning NWN2:EE content with zero friction, and showing off their illuminated dungeon map to their party before the session even starts."*
+
+### Best Qualities to Protect
+1. Direct NWN2:EE binary fidelity (`.bic`, `.uti`, `.utc`, `.are`/`.git`/`.dlg`, live `.mdb`/`.dds` 3D preview).
+2. 1-click `Quick roll` → `0.3s` deterministic dungeon generation with real 1:1 NWN2 walkmesh floorplans, torchlight pools, and 22m safe spawn.
+3. 14/14 automated unit tests (`test_dungeon`, `test_expedition`, `test_session`).
+4. 100% offline-first execution + optional LM Studio / multi-provider AI.
+5. Clean single-file NSIS Windows Setup Installer inside `dist/`.
+
+---
+
+## Run 1 — Baseline (`v5.4.0` @ `88e8294`) → After 3 Passes (`cb543b1`)
+**Date:** 2026-12-20
+
+### Measured Before vs. After
+| Metric | Baseline (`88e8294`) | After Run 1 (`cb543b1`) | Delta |
+| --- | --- | --- | --- |
+| Home `DOMContentLoaded` (1440×900 / 1280×800 CSS) | `379 ms` | `163 ms` | **-57%** |
+| Home full `load` | `638 ms` | `292 ms` | **-54%** |
+| Eager `/api/character` + `/api/3d/*` requests on Home | Fired on boot | `0` | **Eliminated** |
+| Tracked repo size | `25.20 MB` | `14.82 MB` | **-10.38 MB (-41.2%)** |
+| Windows Setup Installer (`dist/NWN2_EE_DM_Forge_Setup_5.4.0.exe`) | `57.26 MB` | `45.90 MB` | **-11.36 MB (-19.8%)** |
+| Unit tests (`tests/`) | `14/14 OK (14.67s)` | `14/14 OK (12.22s)` | **Pass (-17% time)** |
+| Console errors across all visited screens | `0` | `0` | **Clean** |
+| First-run Audio defaults (`Voice / Music / SFX`) | `ON / OFF / ON` | `OFF / OFF / OFF` | **Quiet by default** |
+| `#procRoomJumpSel` height | `66.38 px` (3-line wrap) | `32 px` (single row) | **Fixed** |
+| Top-bar `Tab` `:focus-visible` ring | Invisible | High-contrast gold outline | **Fixed** |
+| Quick Roll → Live DM Tabletop session | Required export first | 2 clicks (`▶ Run in Live DM`, `628 ms`) | **Seamless** |
+
+### Scorecard (1–10)
+| # | Dimension | Before | After | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Core value | 8 | **9** | 14/14 tests OK; 1-click Quick Roll now bridges directly into Live DM Tabletop in 2 clicks (`628 ms`) without forcing an export step first. |
+| 2 | User experience | 6 | **8** | Quiet-by-default audio; dynamic `<title>` per workspace; `#procRoomJumpSel` single-row (`32 px`); seamless `▶ Run in Live DM`. (Remaining: Live DM `0 / 20` macro counter.) |
+| 3 | Visual craft | 6 | **7** | Ellipsis on stepper/chamber selector; crisp floating glass `#pfMapHoverCard`; WebP art visually indistinguishable. (Remaining: header still wraps to `104 px` at `1280 px` CSS width.) |
+| 4 | Sound & feedback | 6 | **8** | Quiet by default (`Voice/Music/SFX` all OFF until toggled); instant hover feedback on map chambers. |
+| 5 | Performance | 5 | **8** | `-57%` DCL (`163 ms`), `-54%` full load (`292 ms`), `-10.38 MB` repo assets, `-11.36 MB` installer size, `0` wasted `/api/3d/*` fetches on Home. |
+| 6 | Code health | 7 | **8** | All modified JS passes `node --check`; `14/14` unit tests OK; fixed `"1 foes"` pluralization and double-space hero names. |
+| 7 | Reliability | 8 | **8** | Honest empty state on Item Crafter 3D canvas when mesh is unavailable (`item3d.js`); 0 console errors. (3D Character Forge forehead z-fighting still open.) |
+| 8 | Accessibility | 5 | **7** | Global WCAG `:focus-visible` gold ring verified via keyboard `Tab` on top-bar nav; explicit `aria-label` added on all 6 Forge & World hub cards. |
+| 9 | Identity | 8 | **8** | Preserved dark-fantasy obsidian-and-gold NWN2 grimoire + illuminated torchlit cartography identity. |
+| 10 | Wow | 8 | **9** | Live hover glass **Chamber Scout Card** (`#pfMapHoverCard`) on the 2D dungeon map + 2-click Quick Roll → Live DM Tabletop session launch. |
+
+### Changes Shipped
+- **Pass 1 (`81f7af1`)**: Converted 4 uncompressed PNGs (`finales.png`, `sessions.png`, `workspaces.png`, `gate.png` — `11.93 MB`) to WebP (`1.55 MB`, `-10.38 MB`); deferred eager Character Vault & 3D `.mdb`/`.dds` loading off Home startup (`ensureCharacterForgeLoaded()`); set audio defaults to quiet (`voiceEnabled/sfxEnabled/musicEnabled: false`); added dynamic `document.title` per workspace.
+- **Pass 2 (`863e396`)**: Added global WCAG `:focus-visible` gold rings across all interactive elements; fixed `#procRoomJumpSel` 3-line wrap (`66 px → 32 px`) and Step 04 kicker ellipsis; added explicit `aria-label` on all 6 hub cards; fixed `"1 foes"` pluralization and `"Jamie  Lannister"` double-space trimming; attempted single-row header CSS tightening.
+- **Pass 3 (`cb543b1`)**: Added floating glass **Chamber Scout Card** (`#pfMapHoverCard`) on `#procMapCanvas` hover; added 1-click **`▶ Run in Live DM`** bridge (`__forged_live__` active forged dungeon option in Live DM Tabletop); added honest empty-mesh status in `item3d.js`; rebuilt `dist/NWN2_EE_DM_Forge_Setup_5.4.0.exe` (`57.26 MB → 45.90 MB`).
+
+### Partial / Failed / UNVERIFIED
+- **Header single-row wrap (Partial):** Adding `flex-wrap: nowrap` to `.header-context-nav` was not enough at `1280 px` CSS width — `.app-header` still wrapped to `104–105 px` (2 rows) in Dungeon Forge and Live DM Tabletop, and `◂ Main Menu` slightly clipped the `v5.4.0` badge. Needs a targeted `.app-header` grid/compact-pill pass next run.
+- **Live DM `QUICK SPAWNS` counter (`0 / 20`):** Not yet changed; still displays staging-tray count (`0 / 20`) next to 8 visible default macro buttons.
+- **Character Forge 3D forehead/mustache z-fighting:** Observed in baseline `step_22_shot_1.png`; not modified in Run 1 (deferred to next run's `preview3d.js` pass).
+- **Audio playback loudness:** UNVERIFIED audibly (headless browser); verified via DOM `aria-pressed` state only.
+
+### Playbook (How Next Run Will Be Smarter)
+1. **Always verify layout fixes at `1280×800` CSS width (Windows 112.5–125% DPI scale)**, not just `1440×900`, by asserting `header.getBoundingClientRect().height <= 72` in the browser check before marking a header-wrap bug closed.
+
+### Top 3 Targets for Run 2
+1. **True Single-Row Top Header at `1280 px` CSS Width:** Compact `.app-header` (`height <= 64 px`), prevent `◂ Main Menu` from clipping `v5.4.0`, and keep `Settings` on row 1 across all workspaces.
+2. **Fix Character Forge 3D Alpha/Z-Fighting (`preview3d.js`):** Separate `depthWrite`/`polygonOffset` on facial hair & head meshes so Jamie Lannister's forehead and beard render cleanly without triangle poke-through.
+3. **Clarify Live DM Tabletop Deck & Home Online/Offline Copy:** Merge/differentiate duplicate Action Deck vs. Quick Spawns tiles, fix the `0 / 20` staging counter label, and align Home's `"Offline"` quick-roll caption with the live LM Studio Online indicator.
