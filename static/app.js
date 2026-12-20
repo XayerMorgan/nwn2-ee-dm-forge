@@ -408,7 +408,7 @@ function openRespecModal() {
   const autoAlign = $("respecAutoAlign").checked;
   const curClasses = (c.classes || []).map((cl) => `${cl.name} ${cl.level}`).join(" / ");
   $("respecModalBody").innerHTML = `Reset <strong>${escapeHtml(
-    `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file
+    `${c.firstName || ""} ${c.lastName || ""}`.replace(/\s+/g, " ").trim() || c.displayFallback || c.file
   )}</strong> from <strong>${escapeHtml(curClasses)}</strong> to <strong>Level 1 ${escapeHtml(bc.name)}</strong>?<br/><br/>` +
     `${keepXp ? `XP (<strong>${Number(c.experience).toLocaleString()}</strong> — Level ${levelForXp(c.experience)} eligible) will be preserved.` : "XP will be reset to 0."}` +
     `${autoAlign && bc.autoAlign ? `<br/>Alignment will be adjusted to satisfy <strong>${escapeHtml(bc.alignNote)}</strong>.` : ""}`;
@@ -604,7 +604,7 @@ function renderBackups() {
 function updateHeroHeader() {
   const c = state.draftChar;
   if (!c) return;
-  const fullName = `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.displayFallback || c.file;
+  const fullName = `${c.firstName || ""} ${c.lastName || ""}`.replace(/\s+/g, " ").trim() || c.displayFallback || c.file;
   const sub = state.lookups.subraces.find((s) => Number(s.id) === Number(c.subrace));
   const race = state.lookups.races.find((r) => Number(r.id) === Number(c.race));
   const raceLabel = sub ? sub.name : race ? race.name : `Race ${c.race}`;

@@ -158,7 +158,7 @@
           <strong style="color:${isBoss ? "#fde047" : "var(--gold-bright)"}; font-size:12.5px;">${isBoss ? "👑" : String(idx + 1).padStart(2, "0")} ${escHtml(rm.name || "Chamber")}</strong>
         </div>
         <div style="font-size:11px; color:var(--text-dim);">
-          ${foeCount ? `⚔ ${foeCount} foes` : "🕊 Safe"} • ${npcs.length ? `🗣 ${npcs.map((n) => n.name).join(", ")}` : "No NPC"}
+          ${foeCount ? `⚔ ${foeCount} foe${foeCount === 1 ? "" : "s"}` : "🕊 Safe"} • ${npcs.length ? `🗣 ${npcs.map((n) => n.name).join(", ")}` : "No NPC"}
         </div>
       `;
       card.addEventListener("click", () => {

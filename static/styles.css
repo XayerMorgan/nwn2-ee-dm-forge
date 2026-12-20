@@ -138,14 +138,15 @@ code {
 }
 
 .brand-kicker {
-  font-size: 12px;
-  letter-spacing: 0.16em;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
   color: var(--gold);
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .version-pill {
@@ -176,12 +177,64 @@ code {
   color: var(--text-muted);
 }
 
-/* Compact Context Header Controls */
+/* Compact Single-Row Context Header Controls (Pass 2: zero 2-row wrap at 1280-1440px) */
 .header-context-nav {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.header-context-nav .lcars-home-btn,
+.header-context-nav .pill-btn,
+.header-context-nav .sub-nav-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1120px) {
+  .header-context-nav {
+    flex-wrap: wrap;
+  }
+}
+
+/* Global High-Contrast Keyboard Focus Rings (WCAG 2.4.7 / 2.4.11) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+.got-tile:focus-visible,
+.lcars-home-btn:focus-visible {
+  outline: 2px solid #f2cf84 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(242, 207, 132, 0.28);
+}
+
+/* Prevent Stepper Kicker Mid-Word Clip & Chamber Select 3-Line Wrapping */
+#proceduralStudioStage .lcars-step-meta {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#proceduralStudioStage .lcars-step-kicker,
+#proceduralStudioStage .lcars-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+#procRoomJumpSel {
+  height: 32px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lcars-home-btn {
