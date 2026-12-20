@@ -11,13 +11,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 [hidden] { display:none!important }
 .forge-header {min-height:0;flex:none;background:#091217;border-bottom:1px solid var(--line);box-shadow:0 5px 20px #05080a55}
 .header-overlay,.brand-sub {display:none}
-.header-content {max-width:1650px;flex-direction:row;align-items:center;padding:9px 2.5vw;gap:12px}
-.brand-text h1 {font:normal 24px/1.1 var(--font-display);letter-spacing:1px;color:#f5d9a7}
-.brand-kicker {font:600 10px/1.2 var(--font-sans);color:var(--text-muted);letter-spacing:.11em}
-.crest-frame,.crest-img {width:46px;height:46px}
-.brand {min-width:0;gap:12px}
-.header-context-nav {gap:10px;flex-wrap:wrap}
-.header-context-nav .pill-btn,.header-util-btn,.forge-audio-dock,.lcars-home-btn {background:#101d23;border:1px solid var(--edge);border-radius:6px;box-shadow:none}
+.header-content {max-width:1650px;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:nowrap;padding:7px 18px;gap:10px}
+.brand-text {min-width:0}
+.brand-text h1 {font:normal 21px/1.08 var(--font-display);letter-spacing:.8px;color:#f5d9a7;margin:0}
+.brand-kicker {font:600 9.5px/1.15 var(--font-sans);color:var(--text-muted);letter-spacing:.07em;gap:6px;white-space:nowrap}
+.crest-frame,.crest-img {width:40px;height:40px}
+.brand {min-width:0;gap:10px;flex-shrink:0}
+.header-context-nav {gap:6px;flex-wrap:nowrap;min-width:0;flex-shrink:1;justify-content:flex-end}
+.header-context-nav .pill-btn,.header-util-btn,.forge-audio-dock,.lcars-home-btn {background:#101d23;border:1px solid var(--edge);border-radius:6px;box-shadow:none;white-space:nowrap;flex-shrink:0}
+.header-context-nav .lcars-home-btn {padding:5px 10px;font-size:12px;gap:5px}
+.header-context-nav .active-module-pill {padding:4px 10px 4px 5px;font-size:12px;gap:6px;white-space:nowrap;flex-shrink:0}
+.header-context-nav .header-util-btn {padding:5px 9px 5px 6px;font-size:12px;gap:5px}
+.header-context-nav .forge-audio-dock {padding:2px 5px;gap:2px}
+.header-context-nav .dock-toggle-btn {padding:4px 7px;font-size:11.5px;gap:4px}
+.header-context-nav .dock-vol-slider {width:48px}
+.header-context-nav #forgePillarNav,.header-context-nav #worldPillarNav {flex-wrap:nowrap;gap:4px!important}
+.header-context-nav .pillar-sub-btn {padding:4px 8px!important;font-size:12px}
 .header-context-nav .pill-btn.active {background:#273739;color:#ffdb97;border-color:var(--gold)}
 .editor-stage,.got-lcars-home {background:radial-gradient(ellipse at 50% 0,#17272d,#080f13 80%)}
 .got-lcars-home {padding:clamp(15px,2.5vh,36px) 3vw 22px}
@@ -112,10 +121,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #proceduralStudioStage .pf-carto-dock {max-height:none}
 #proceduralStudioStage .pf-insp-title-row {flex-wrap:wrap}
 #proceduralStudioStage .pf-insp-room-name {font:20px var(--font-display)}
-@media(max-width:1220px){
-  .header-context-nav .pillar-sub-btn img,.header-context-nav .dock-ico,.header-context-nav .util-mini-icon,.brand-kicker {display:none}
+@media(max-width:1360px){
+  .header-context-nav .pillar-sub-btn img,.header-context-nav .dock-ico,.header-context-nav .util-mini-icon {display:none}
   .header-context-nav {gap:5px}
-  .header-content {padding:7px 12px}
+  .header-content {padding:6px 12px;gap:8px}
+  .brand-kicker {font-size:9px;letter-spacing:.04em}
   #proceduralStudioStage .crafter-scroll {padding:10px 12px 30px}
   #proceduralStudioStage .lcars-step-kicker {display:none}
   .atlas-strip {flex-wrap:wrap;gap:10px}

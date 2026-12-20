@@ -259,7 +259,10 @@
 
     const sBox = dmEl("dmStagingTrayList");
     const tray = dmState.state.stagingTray || [];
-    if (dmEl("dmStagingCountLbl")) dmEl("dmStagingCountLbl").textContent = `${tray.length} / 20`;
+    const macroCount = (dmState.state.macros || []).length;
+    if (dmEl("dmStagingCountLbl")) {
+      dmEl("dmStagingCountLbl").textContent = `${macroCount} macros · ${tray.length} / 20 staged`;
+    }
     if (sBox) {
       sBox.innerHTML = "";
       tray.forEach((item, idx) => {

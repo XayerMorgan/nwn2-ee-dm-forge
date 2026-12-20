@@ -1121,18 +1121,22 @@ function updateAiCapabilityNotice() {
   const dot = pEl("headerAiDot");
   const homeAi = pEl("homeAiStatusVal");
   const studioAi = pEl("procStudioAiSummary");
+  const rollHint = pEl("rollHint");
   if (_aiConnected && useAi) {
     if (dot) { dot.className = "status-dot online"; dot.title = `LM Studio Online (${model})`; }
     if (homeAi) { homeAi.textContent = `Online (${model})`; homeAi.className = "tel-val ok"; }
     if (studioAi) { studioAi.textContent = `AI: Online (${model})`; studioAi.className = "tag-safe"; }
+    if (rollHint) { rollHint.textContent = "Quick roll · Level 8 · 8 chambers · 20 foes · Instant deterministic (AI ready in Studio)"; }
   } else if (!useAi) {
     if (dot) { dot.className = "status-dot offline"; dot.title = "Offline Deterministic Mode"; }
     if (homeAi) { homeAi.textContent = "Offline Mode"; homeAi.className = "tel-val"; }
     if (studioAi) { studioAi.textContent = "AI: Offline Deterministic"; studioAi.className = "tag-gold"; }
+    if (rollHint) { rollHint.textContent = "Quick roll · Level 8 · 8 chambers · 20 foes · Offline deterministic"; }
   } else {
     if (dot) { dot.className = "status-dot offline"; dot.title = "LM Studio Not Connected"; }
     if (homeAi) { homeAi.textContent = "Not Connected"; homeAi.className = "tel-val warn"; }
     if (studioAi) { studioAi.textContent = "AI: Not Connected"; studioAi.className = "tag-warn"; }
+    if (rollHint) { rollHint.textContent = "Quick roll · Level 8 · 8 chambers · 20 foes · Offline deterministic"; }
   }
 
   // Sync always-visible Bottom AI / Non-AI Quick Bar under LCARS stages
