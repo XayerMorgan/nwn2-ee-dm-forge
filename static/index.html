@@ -22,7 +22,7 @@
             <img src="assets/crest.jpg" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.4.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.5.0</span></div>
             <h1>DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1548,6 +1548,7 @@
                   <div><div id="atlasType" class="eyebrow">Dungeon map</div><h2 id="atlasName">Untitled adventure</h2></div>
                   <div id="atlasStats"></div>
                   <button type="button" class="brass" id="runSession" hidden>Run session</button>
+                  <button type="button" class="glass" id="pfSessionSheetBtn" title="Open printable &amp; copyable DM Session Briefing">📜 Session Sheet</button>
                   <button type="button" class="glass" id="rerollMap">New seed</button>
                   <button type="button" class="brass" data-lcars-goto="4">Export options →</button>
                   </div>
@@ -2339,6 +2340,7 @@
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                   <button type="button" id="dmPopoutPaletteBtn" class="btn-gold" style="padding:8px 16px; font-size:13px;" title="Open a compact, always-on-top Floating DM Palette you can place over or beside NWN2:EE">🪟 Pop-Out Floating Palette</button>
+                  <button type="button" id="dmSessionSheetBtn" class="pill-btn" style="border-color:var(--lcars-teal); color:#b2f5ea; padding:8px 12px;" title="Open printable &amp; copyable DM Session Briefing for the active dungeon">📜 Session Sheet</button>
                   <button type="button" id="dmLaunchDmcBtn" class="pill-btn" style="border-color:var(--gold); color:var(--gold-bright); padding:8px 13px;">🎲 Launch DM (-dmc)</button>
                   <button type="button" id="dmLaunchPlayerBtn" class="pill-btn" style="padding:8px 12px;">⚔ Launch Game</button>
                   <button type="button" id="dmToggleCustomizeBtn" class="pill-btn" style="padding:8px 12px;">⚙ Customize Widgets</button>
@@ -2795,6 +2797,26 @@
         <button id="cancelDeleteBtn" class="btn-secondary">Cancel</button>
         <button id="confirmDeleteBtn" class="btn-danger">Yes, Delete Character</button>
       </div>
+    </div>
+  </div>
+
+  <!-- DM Session Briefing / Cheat Sheet Modal (v5.5.0) -->
+  <div id="dmSessionSheetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dmSheetModalTitle">
+    <div class="dm-sheet-modal-card">
+      <div class="dm-sheet-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:4px;">Tabletop DM Runbook</div>
+          <h3 id="dmSheetModalTitle">DM Session Briefing</h3>
+          <div id="dmSheetSummaryMeta" class="dm-sheet-meta"></div>
+        </div>
+        <div class="dm-sheet-actions">
+          <button type="button" id="dmSheetCopyMdBtn" class="brass" style="min-height:34px; padding:0 14px; font-size:12.5px;">📋 Copy Markdown</button>
+          <button type="button" id="dmSheetDownloadMdBtn" class="glass" style="min-height:34px; padding:0 12px; font-size:12.5px;">⬇ Save .md</button>
+          <button type="button" id="dmSheetDownloadHtmlBtn" class="glass" style="min-height:34px; padding:0 12px; font-size:12.5px;">⬇ Printable .html</button>
+          <button type="button" id="dmSheetCloseBtn" class="btn-icon" aria-label="Close DM Session Briefing" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div id="dmSheetBody" class="dm-sheet-body"></div>
     </div>
   </div>
 

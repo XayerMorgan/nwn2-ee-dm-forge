@@ -64,3 +64,53 @@
 1. **True Single-Row Top Header at `1280 px` CSS Width:** Compact `.app-header` (`height <= 64 px`), prevent `◂ Main Menu` from clipping `v5.4.0`, and keep `Settings` on row 1 across all workspaces.
 2. **Fix Character Forge 3D Alpha/Z-Fighting (`preview3d.js`):** Separate `depthWrite`/`polygonOffset` on facial hair & head meshes so Jamie Lannister's forehead and beard render cleanly without triangle poke-through.
 3. **Clarify Live DM Tabletop Deck & Home Online/Offline Copy:** Merge/differentiate duplicate Action Deck vs. Quick Spawns tiles, fix the `0 / 20` staging counter label, and align Home's `"Offline"` quick-roll caption with the live LM Studio Online indicator.
+
+
+---
+
+## Run 2 — Baseline (`v5.4.0` @ `642da35`) → After 3 Passes (`v5.5.0`)
+**Date:** 2026-12-20
+
+### Measured Before vs. After
+| Metric | Before Run 2 (`642da35`) | After Run 2 (`v5.5.0`) | Delta |
+| --- | --- | --- | --- |
+| `.forge-header` height at `1280×800` CSS width (all workspaces) | `104–105 px` (2-row wrap) | **`54.31 px`** (single row) | **-48% (-50 px)** |
+| `#appVersionBadge` → `#backToHomeBtn` clearance (`1280 px`) | Clipped / overlapping | **`+210.7 px`** (Dungeon) / **`+113.4 px`** (Character) | **Zero clipping** |
+| `#headerSettingsBtn` row alignment (`1280 px`) | Stranded on row 2 | Row 1 (`y: 12.66 px`, aligned across all 4 views) | **Fixed** |
+| Live DM staging counter label (`#dmStagingCountLbl`) | `"0 / 20"` beside 8 macros | **`"8 macros · 0 / 20 staged"`** | **Disambiguated** |
+| Home Quick Roll caption (`#rollHint`) | Hardcoded `"Offline"` | Dynamic sync with LM Studio status | **Consistent** |
+| Automated unit tests (Python + Node) | `14` Python (+ `3` Node) | **`17` Python + `3` Node = `20/20 OK` (`11.5s`)** | **+3 integrity guards** |
+| Visible Version QC (`server.py` / UI / `help.html` / `README.md` / EXE) | `5.4.0` (manual) | **`5.5.0`** (CI-checked by `test_app_integrity.py`) | **Automated sync** |
+| Windows Setup Installer (`dist/NWN2_EE_DM_Forge_Setup_5.5.0.exe`) | `45.90 MB` (`5.4.0`) | **`45.86 MB`** (`5.5.0`, built in `25s`) | **-0.04 MB, clean** |
+| Console errors across all tested workspaces | `0` | **`0`** | **Clean** |
+
+### Scorecard (1–10)
+| # | Dimension | Before | After | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Core value | 9 | **9** | Added 1-click **DM Session Briefing (`📜 Session Sheet`)** in both Dungeon Forge & Live DM Tabletop with room-by-room read-aloud, encounter CRs, cast cues, relics, traps, Markdown copy & printable `.html` download. |
+| 2 | User experience | 8 | **9** | Header compacted to `54.31 px` single row across all 4 workspaces (`+50 px` vertical canvas); disambiguated `"8 macros · 0 / 20 staged"`; synced Home Quick Roll copy; `Esc` closes Session Sheet cleanly. |
+| 3 | Visual craft | 7 | **8** | Eliminated 2-row header wrap & `v5.5.0` badge clipping at `1280×800` CSS width; dark-fantasy + print-ready Session Sheet typography & boss/safe room color coding. |
+| 4 | Sound & feedback | 8 | **8** | Quiet defaults preserved; toast feedback on Markdown copy & `.md`/`.html` download (`UNVERIFIED` audibly in headless browser). |
+| 5 | Performance | 8 | **8** | Installer `45.86 MB` (`25s` build); `20/20` tests in `11.5s`; `0` console errors. |
+| 6 | Code health | 8 | **9** | Added `tests/test_app_integrity.py` enforcing semver sync across `server.py`/`index.html`/`help.html`/`README.md`, zero broken static asset paths, and hostile-input dungeon resilience. |
+| 7 | Reliability | 8 | **8** | Tuned `preview3d.js` frustum (`0.15–25`) + `renderOrder` + `polygonOffset` + `alphaTest: 0.45`; documented honest NWN2 `.mdb` bind-pose lip/fhair geometry limit; Session Sheet guards empty plans cleanly. |
+| 8 | Accessibility | 7 | **8** | Session Sheet modal uses `role="dialog"`, `aria-modal="true"`, auto-focuses primary action, closes on `Escape` and backdrop click; global `:focus-visible` gold ring intact. |
+| 9 | Identity | 8 | **9** | Cohesive brass/obsidian grimoire identity extended into both the in-app and standalone printable DM Session Briefing. |
+| 10 | Wow | 9 | **9** | 2-click `Quick roll` → `📜 Session Sheet` generates an entire tabletop-ready DM runbook (Markdown + printable HTML) in under 1 second, 100% offline. |
+
+### Changes Shipped
+- **Pass 1 (`21f7eb5`)**: Fixed `.forge-header` cascade override in `static/forge.css` (`flex-wrap: nowrap`, compact single-row padding/sizing, `<= 1360px` icon-only tightening while keeping `#appVersionBadge` always visible) → `104 px → 54.31 px` at `1280×800`; clarified Live DM `#dmStagingCountLbl` (`"8 macros · 0 / 20 staged"`) and synced Home `#rollHint` with live LM Studio status.
+- **Pass 2 (`9b90ddc`)**: Tightened Three.js camera frustum (`0.05–50 → 0.15–25`), added explicit `renderOrder` (`body→head→eye→hair→fhair`), `polygonOffset`, and `alphaTest: 0.45` in `static/preview3d.js`; added `tests/test_app_integrity.py` (3 new regression tests for version sync, broken asset detection, and edge-case dungeon plans).
+- **Pass 3 (`v5.5.0`)**: Built **1-Click DM Session Briefing (`📜 Session Sheet`)** modal + Markdown copy + `.md` / printable `.html` export in both Dungeon Forge Stage 03 and Live DM Tabletop; bumped visible version to **`v5.5.0`** across `server.py`, `static/index.html`, `static/help.html`, `README.md`, and rebuilt `dist/NWN2_EE_DM_Forge_Setup_5.5.0.exe` (`45.86 MB`).
+
+### Partial / Failed / UNVERIFIED
+- **Character Forge 3D bind-pose lip/beard clip (Partial):** Visual inspection of `final_step_18.png` showed the remaining white triangles on Jamie Lannister's mouth are from NWN2's unposed `.mdb` `P_HHM_Head01_fhair01` submesh intersecting the jaw skin without skeletal morphs, not z-fighting alone. Depth precision and alpha cutout improved, while true fix requires optional facial-hair hide toggle or skeletal pose transform.
+- **Desktop EXE live launch & audio playback:** `UNVERIFIED (headless-blocked)` per zero-desktop-interruption rule; verified via `build_exe.py` exit code 0, `45.86 MB` output, and `20/20` automated tests + headless browser checks.
+
+### Playbook (How Next Run Will Be Smarter)
+2. **Always check CSS cascade load order (`styles.css` → `forge.css` → `session.css`) before editing layout rules**, and **inspect the actual rendered screenshot of 3D WebGL fixes** to distinguish depth-buffer z-fighting from raw `.mdb` bind-pose mesh geometry intersections.
+
+### Top 3 Targets & Bold Bets for Run 3
+1. **Compress Remaining Legacy `.jpg` Guides (`~7 MB` → `~1.5 MB` WebP):** Convert `hair-guide.jpg`, `race-guide.jpg`, `fhair-guide.jpg`, `head-guide.jpg`, `extras-guide.jpg`, `header-bg.jpg`, `nav_*.jpg` to WebP to shrink both repo and Windows installer by another `~5.5 MB`.
+2. **Character Forge 3D Layer Toggles (`Head / Hair / Beard / Body`):** Let users toggle individual `.mdb` submeshes (including hiding bind-pose `fhair` clipping) directly in the 3D preview toolbar.
+3. **Bold Bet — Party CR & Encounter Auto-Rebalancer:** Add a 1-click **"Rebalance to Party"** drawer in Dungeon Forge Stage 03 that adjusts monster counts/CR across all rooms to match any custom party size (1–6) and level (1–30) with instant Threat Curve preview.

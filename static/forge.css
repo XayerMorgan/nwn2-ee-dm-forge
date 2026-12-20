@@ -153,6 +153,33 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 #proceduralStudioStage .lcars-step-meta {min-width:0}
 #proceduralStudioStage .lcars-step-kicker {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* DM Session Briefing Modal (v5.5.0) */
+.dm-sheet-modal-card {
+  width:min(960px, 94vw); max-height:88vh; display:flex; flex-direction:column;
+  background:linear-gradient(160deg,#132127,#0a1217); border:1px solid var(--gold);
+  border-radius:12px; box-shadow:0 24px 64px rgba(0,0,0,0.78); overflow:hidden;
+}
+.dm-sheet-head {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;
+  padding:16px 20px; border-bottom:1px solid var(--line); background:rgba(8,15,19,0.92);
+}
+.dm-sheet-head h3 {margin:0; font:600 22px/1.15 var(--font-display); color:var(--gold-bright)}
+.dm-sheet-meta {display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; font-size:12px; color:var(--text-muted); font-variant-numeric:tabular-nums}
+.dm-sheet-meta span {padding:2px 8px; border-radius:999px; background:#15252c; border:1px solid var(--edge)}
+.dm-sheet-actions {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.dm-sheet-body {overflow-y:auto; padding:18px 20px 24px; display:flex; flex-direction:column; gap:14px}
+.dm-sheet-banner {padding:12px 15px; border-radius:8px; background:#101c22; border:1px solid var(--edge); font-size:13px; line-height:1.5; color:var(--text-main)}
+.dm-sheet-room {padding:14px 16px; border-radius:9px; background:#101c22; border:1px solid #2c4049; display:flex; flex-direction:column; gap:8px}
+.dm-sheet-room.is-boss {border-color:rgba(248,113,113,0.55); background:linear-gradient(155deg,#24151c,#101920)}
+.dm-sheet-room.is-safe {border-color:rgba(126,225,194,0.45)}
+.dm-sheet-room-head {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.dm-sheet-room-title {font:600 16px var(--font-display); color:var(--gold-bright)}
+.dm-sheet-readaloud {margin:0; padding:9px 12px; border-left:3px solid var(--gold); background:rgba(217,174,95,0.08); color:#f3ead8; font-style:italic; font-size:13px; line-height:1.5}
+.dm-sheet-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; font-size:12.5px}
+.dm-sheet-box {padding:8px 10px; border-radius:6px; background:#0b1419; border:1px solid #243640}
+.dm-sheet-box h4 {margin:0 0 5px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--gold)}
+.dm-sheet-box ul {margin:0; padding-left:16px; color:var(--text-main); line-height:1.45}
 #proceduralStudioStage .pf-insp-title-row>div:last-child {flex-wrap:wrap;max-width:100%}
 #proceduralStudioStage .pf-insp-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 #proceduralStudioStage .pf-insp-tab {font-size:11px;padding:7px 1px;white-space:normal}

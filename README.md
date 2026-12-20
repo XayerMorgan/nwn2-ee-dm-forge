@@ -1,4 +1,4 @@
-# NWN2 EE DM Forge 5.4.0
+# NWN2 EE DM Forge 5.5.0
 
 DM Forge is a Windows toolkit for **Neverwinter Nights 2: Enhanced Edition**. Build a dungeon from a seed, run the adventure from a private DM screen, or export the module for the NWN2 Toolset. The character, save, item and creature editors share the same game folders.
 
@@ -8,7 +8,7 @@ DM Forge is a Windows toolkit for **Neverwinter Nights 2: Enhanced Edition**. Bu
 
 ## Get started on Windows
 
-If you have a packaged build, run `dist\NWN2_EE_DM_Forge_Setup_5.4.0.exe` and open **NWN2 EE DM Forge** from the Start menu. A Git checkout contains source code. Follow [Run from source](#run-from-source) to launch it or create an installer.
+If you have a packaged build, run `dist\NWN2_EE_DM_Forge_Setup_5.5.0.exe` and open **NWN2 EE DM Forge** from the Start menu. A Git checkout contains source code. Follow [Run from source](#run-from-source) to launch it or create an installer.
 
 1. Open **Settings** and select **Auto-Detect Folders**.
 2. Check **NWN2 Documents Folder** for your `localvault`, `saves` and `modules` folders. Check **NWN2:EE Game Install / Data Folder** for the game resources.
@@ -30,6 +30,7 @@ Open **Chart** for the full map. The gold marker tracks the party. The dotted ri
 | Find a secret route | Visit both ends and investigate at least one. The connection then appears on the player map. |
 | Hide the table | Press **Esc** in player view or select **Cover screen**. Stop screen sharing before choosing **Return to DM**. |
 | Resume another day | Use **Save project**. Later choose **Project → Open Project (.dmforge.json)** and **Resume session**. Keep this file private. |
+| Print or copy prep | Click **📜 Session Sheet** in Dungeon Forge or Live DM Tabletop to open a room-by-room DM Runbook and copy Markdown or save a printable `.html` sheet. |
 
 ### Decisions and endings
 
