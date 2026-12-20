@@ -28,6 +28,7 @@ class Forge3DPreview {
     this.textureLoader = new THREE.TextureLoader();
     this.lastKey = "";
     this.loadToken = 0;
+    this.layerVisibility = { head: true, eye: true, hair: true, fhair: true, body: true };
     this.init();
   }
 
@@ -277,6 +278,8 @@ class Forge3DPreview {
         const mesh = new THREE.Mesh(geo, mat);
         const orderMap = { body: 0, head: 1, eye: 2, hair: 3, fhair: 4 };
         mesh.renderOrder = orderMap[m.part] ?? 1;
+        mesh.userData.part = m.part;
+        mesh.visible = this.layerVisibility[m.part] !== false;
         this.heroGroup.add(mesh);
       }
 
@@ -291,6 +294,24 @@ class Forge3DPreview {
     } catch (err) {
       if (myToken !== this.loadToken) return;
       this.statusEl.textContent = `3D Preview error: ${err.message}`;
+    }
+  }
+
+  setLayerVisible(layer, visible) {
+    const isVis = Boolean(visible);
+    if (layer === "head") {
+      this.layerVisibility.head = isVis;
+      this.layerVisibility.eye = isVis;
+    } else {
+      this.layerVisibility[layer] = isVis;
+    }
+    if (this.heroGroup) {
+      for (const child of this.heroGroup.children) {
+        const p = child.userData?.part;
+        if (p === layer || (layer === "head" && p === "eye")) {
+          child.visible = isVis;
+        }
+      }
     }
   }
 }
@@ -317,4 +338,13 @@ window.addEventListener("DOMContentLoaded", () => {
     e.currentTarget.classList.toggle("active", preview.autoRotate);
   });
   document.getElementById("btn3dReset")?.addEventListener("click", () => preview.resetView());
+  document.querySelectorAll("[data-3d-layer]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const layer = btn.getAttribute("data-3d-layer");
+      const next = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(next));
+      btn.classList.toggle("active", next);
+      preview.setLayerVisible(layer, next);
+    });
+  });
 });

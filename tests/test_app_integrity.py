@@ -27,7 +27,7 @@ class AppIntegrityTests(unittest.TestCase):
     def test_no_broken_local_asset_references(self):
         pattern = re.compile(r"""assets/[A-Za-z0-9_./-]+\.(?:png|jpg|jpeg|webp|svg|mp3|ogg|wav)""")
         missing = []
-        for fname in ("index.html", "forge.css", "session.css", "styles.css"):
+        for fname in ("index.html", "reference.html", "forge.css", "session.css", "styles.css", "crafter.js"):
             text = (STATIC / fname).read_text(encoding="utf-8")
             for rel in sorted(set(pattern.findall(text))):
                 if not (STATIC / rel).exists():

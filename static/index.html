@@ -529,6 +529,13 @@
                     <button id="btn3dReset" class="pill-btn" type="button">Reset View</button>
                   </div>
                 </div>
+                <div class="preview3d-layers" role="group" aria-label="3D Mesh Layer Visibility" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; font-size:12px;">
+                  <span style="color:var(--text-muted); font-weight:600; margin-right:2px;">Layers:</span>
+                  <button type="button" class="pill-btn active" data-3d-layer="head" aria-pressed="true" title="Toggle Head &amp; Eyes mesh">Head</button>
+                  <button type="button" class="pill-btn active" data-3d-layer="hair" aria-pressed="true" title="Toggle Hair mesh">Hair</button>
+                  <button type="button" class="pill-btn active" data-3d-layer="fhair" aria-pressed="true" title="Toggle Facial Hair / Beard mesh (hide if bind-pose clips)">Beard</button>
+                  <button type="button" class="pill-btn active" data-3d-layer="body" aria-pressed="true" title="Toggle Torso / Armor mesh">Body</button>
+                </div>
                 <div class="preview3d-layout">
                   <div class="preview3d-stage">
                     <canvas id="preview3dCanvas"></canvas>
