@@ -6382,3 +6382,156 @@ ${buildDmSessionInnerHtml(plan)}
 
 window.addEventListener("DOMContentLoaded", initDmSessionBriefing);
 
+// ============================================================
+// 1-Click Party CR & Encounter Auto-Rebalancer (v5.6.0)
+// ============================================================
+function initPartyRebalancer() {
+  const TIERS = {
+    story:    { label: "Story",    crDelta: -1, countMult: 0.75 },
+    standard: { label: "Standard", crDelta:  0, countMult: 1.00 },
+    heroic:   { label: "Heroic",   crDelta:  1, countMult: 1.25 },
+    deadly:   { label: "Deadly",   crDelta:  2, countMult: 1.50 },
+  };
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  function gearForLevel(lvl) {
+    const plus = lvl >= 24 ? 5 : lvl >= 18 ? 4 : lvl >= 13 ? 3 : lvl >= 8 ? 2 : lvl >= 4 ? 1 : 0;
+    const ac = 12 + Math.round(lvl * 1.15);
+    return `Recommended: Level ${lvl}+ · ${plus > 0 ? `+${plus}` : "Masterwork"} Weapon & Armor · AC ${ac}+ · Healing Potions`;
+  }
+
+  function computeRebalanceStats(plan, newLevel, partySize, tierKey) {
+    const tier = TIERS[tierKey] || TIERS.standard;
+    const oldLevel = Math.max(1, Number(plan?.difficulty || 8));
+    const crShift = (newLevel - oldLevel) + tier.crDelta;
+    const countScale = (partySize / 4) * tier.countMult;
+
+    let beforeFoes = 0, afterFoes = 0, beforeBossCr = 0, afterBossCr = 0;
+    (plan?.rooms || []).forEach((rm) => {
+      (rm.encounters || []).forEach((en) => {
+        const oldCnt = Math.max(1, Number(en.count || 1));
+        const oldCr = Math.max(1, Number(en.cr || oldLevel));
+        const isBoss = Boolean(rm.isBoss || /boss/i.test(en.role || ""));
+        beforeFoes += oldCnt;
+        if (isBoss) beforeBossCr = Math.max(beforeBossCr, oldCr);
+
+        const nextCnt = isBoss ? 1 : clamp(Math.round(oldCnt * countScale), 1, 8);
+        const nextCr = isBoss
+          ? clamp(newLevel + 3 + tier.crDelta, 1, 35)
+          : clamp(oldCr + crShift, 1, 32);
+        afterFoes += nextCnt;
+        if (isBoss) afterBossCr = Math.max(afterBossCr, nextCr);
+      });
+    });
+    return {
+      tier, oldLevel, newLevel, partySize, crShift, countScale,
+      beforeFoes, afterFoes, beforeBossCr, afterBossCr,
+      gear: gearForLevel(newLevel),
+    };
+  }
+
+  function renderPreview() {
+    const plan = procState.plan;
+    const box = document.getElementById("pfRebalancePreview");
+    if (!plan || !box) return;
+    const lvl = clamp(parseInt(document.getElementById("pfRebLevel")?.value, 10) || 8, 1, 30);
+    const size = clamp(parseInt(document.getElementById("pfRebSize")?.value, 10) || 4, 1, 6);
+    const tierKey = document.getElementById("pfRebTier")?.value || "standard";
+    const s = computeRebalanceStats(plan, lvl, size, tierKey);
+    const sign = s.afterFoes - s.beforeFoes;
+    const deltaStr = sign === 0 ? "no change" : (sign > 0 ? `+${sign}` : `${sign}`);
+    box.innerHTML = `
+      <div><strong>Target:</strong> ${s.partySize}× Level ${s.newLevel} heroes (${s.tier.label})</div>
+      <div style="margin-top:5px;"><strong>Hostiles:</strong> ${s.beforeFoes} → <strong style="color:var(--gold-bright);">${s.afterFoes}</strong> (${deltaStr}) · <strong>Boss CR:</strong> ${s.beforeBossCr || "—"} → <strong style="color:#fca5a5;">${s.afterBossCr || "—"}</strong></div>
+      <div style="margin-top:5px; font-size:12px; color:var(--text-muted);">${escapeHtml(s.gear)}</div>
+    `;
+  }
+
+  function openModal() {
+    const plan = procState.plan;
+    if (!plan || !Array.isArray(plan.rooms) || !plan.rooms.length) {
+      if (typeof showToast === "function") showToast("Roll or load a dungeon first to rebalance encounters.", "warn");
+      return;
+    }
+    const modal = document.getElementById("pfRebalanceModal");
+    if (!modal) return;
+    const lvlInput = document.getElementById("pfRebLevel");
+    const sizeInput = document.getElementById("pfRebSize");
+    if (lvlInput) lvlInput.value = String(clamp(Number(plan.difficulty || 8), 1, 30));
+    if (sizeInput) sizeInput.value = String(clamp(Number(plan.partySize || 4), 1, 6));
+    renderPreview();
+    modal.classList.remove("hidden");
+    lvlInput?.focus();
+  }
+
+  function closeModal() {
+    document.getElementById("pfRebalanceModal")?.classList.add("hidden");
+  }
+
+  function applyRebalance() {
+    const plan = procState.plan;
+    if (!plan || !Array.isArray(plan.rooms) || !plan.rooms.length) return;
+    const lvl = clamp(parseInt(document.getElementById("pfRebLevel")?.value, 10) || 8, 1, 30);
+    const size = clamp(parseInt(document.getElementById("pfRebSize")?.value, 10) || 4, 1, 6);
+    const tierKey = document.getElementById("pfRebTier")?.value || "standard";
+    const s = computeRebalanceStats(plan, lvl, size, tierKey);
+
+    if (typeof pushProcUndo === "function") {
+      pushProcUndo(`Rebalance (${size}× Lvl ${lvl} ${s.tier.label})`);
+    }
+
+    plan.difficulty = lvl;
+    plan.partySize = size;
+    plan.recommendedGear = s.gear;
+
+    plan.rooms.forEach((rm) => {
+      (rm.encounters || []).forEach((en) => {
+        const oldCnt = Math.max(1, Number(en.count || 1));
+        const oldCr = Math.max(1, Number(en.cr || s.oldLevel));
+        const isBoss = Boolean(rm.isBoss || /boss/i.test(en.role || ""));
+        en.count = isBoss ? 1 : clamp(Math.round(oldCnt * s.countScale), 1, 8);
+        en.cr = isBoss
+          ? clamp(lvl + 3 + s.tier.crDelta, 1, 35)
+          : clamp(oldCr + s.crShift, 1, 32);
+      });
+    });
+
+    // Sync UI inputs & re-render map, threat curve, inspector, and atlas stats
+    const diffEl = document.getElementById("procDifficulty");
+    if (diffEl) diffEl.value = String(lvl);
+    const enemyEl = document.getElementById("procEnemyCount");
+    if (enemyEl) enemyEl.value = String(s.afterFoes);
+
+    if (typeof renderProcPlan === "function") renderProcPlan();
+    else {
+      if (typeof drawProcMap === "function") drawProcMap();
+      if (typeof renderRoomInspector === "function") renderRoomInspector();
+    }
+    closeModal();
+    if (typeof showToast === "function") {
+      showToast(`Rebalanced ${plan.rooms.length} chambers for ${size}× Level ${lvl} (${s.tier.label}) — Ctrl+Z to undo`, "success");
+    }
+  }
+
+  document.getElementById("pfRebalanceBtn")?.addEventListener("click", openModal);
+  document.getElementById("pfRebalanceCloseBtn")?.addEventListener("click", closeModal);
+  document.getElementById("pfRebalanceCancelBtn")?.addEventListener("click", closeModal);
+  document.getElementById("pfRebalanceApplyBtn")?.addEventListener("click", applyRebalance);
+  document.getElementById("pfRebalanceModal")?.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "pfRebalanceModal") closeModal();
+  });
+  ["pfRebLevel", "pfRebSize", "pfRebTier"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", renderPreview);
+    document.getElementById(id)?.addEventListener("change", renderPreview);
+  });
+  document.addEventListener("keydown", (e) => {
+    const modal = document.getElementById("pfRebalanceModal");
+    if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) closeModal();
+  });
+
+  window.DMForgeRebalancer = { open: openModal, close: closeModal, compute: computeRebalanceStats };
+}
+
+window.addEventListener("DOMContentLoaded", initPartyRebalancer);
+

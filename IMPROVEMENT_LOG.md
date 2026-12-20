@@ -114,3 +114,53 @@
 1. **Compress Remaining Legacy `.jpg` Guides (`~7 MB` → `~1.5 MB` WebP):** Convert `hair-guide.jpg`, `race-guide.jpg`, `fhair-guide.jpg`, `head-guide.jpg`, `extras-guide.jpg`, `header-bg.jpg`, `nav_*.jpg` to WebP to shrink both repo and Windows installer by another `~5.5 MB`.
 2. **Character Forge 3D Layer Toggles (`Head / Hair / Beard / Body`):** Let users toggle individual `.mdb` submeshes (including hiding bind-pose `fhair` clipping) directly in the 3D preview toolbar.
 3. **Bold Bet — Party CR & Encounter Auto-Rebalancer:** Add a 1-click **"Rebalance to Party"** drawer in Dungeon Forge Stage 03 that adjusts monster counts/CR across all rooms to match any custom party size (1–6) and level (1–30) with instant Threat Curve preview.
+
+
+---
+
+## Run 3 — Baseline (`v5.5.0` @ `ab750bb`) → After 3 Passes (`v5.6.0`)
+**Date:** 2026-12-20
+
+### Measured Before vs. After
+| Metric | Before Run 3 (`ab750bb`) | After Run 3 (`v5.6.0`) | Delta |
+| --- | --- | --- | --- |
+| Legacy `.jpg` assets in `static/assets/` | `17 files` (`7.40 MB`) | **`0 files`** (converted to `0.77 MB` WebP) | **-6.63 MB (-89.6%)** |
+| Windows Setup Installer (`dist/NWN2_EE_DM_Forge_Setup_5.6.0.exe`) | `45.86 MB` (`5.5.0`) | **`39.45 MB`** (`5.6.0`, built in `39s`) | **-6.41 MB (-14.0%)** |
+| Total installer reduction since Run 1 baseline (`57.26 MB`) | `-11.40 MB` | **`-17.81 MB (-31.1%)`** | **Under 40 MB!** |
+| Static asset integrity test coverage (`test_app_integrity.py`) | 4 files checked | **6 files checked** (`+reference.html`, `+crafter.js`) | **100% static coverage** |
+| Character Forge 3D submesh visibility controls | None (all layers fixed) | **4 live toggles (`Head / Hair / Beard / Body`)** | **1-click clip control** |
+| Party CR & Encounter Rebalancing workflow | Manual room-by-room edits | **1-Click `⚖ Rebalance` modal + live preview + `Ctrl+Z` Undo** | **3-second party scaling** |
+| Automated tests (Python + Node) | `17` Python + `3` Node | **`17` Python + `3` Node = `20/20 OK`** | **All passing** |
+| Visible Version QC (`server.py` / UI / `help.html` / `README.md` / EXE) | `5.5.0` | **`5.6.0`** (CI-checked by `test_app_integrity.py`) | **100% synced** |
+| Console errors & broken images (`1280×800`) | `0` / `0` | **`0` / `0`** | **Clean** |
+
+### Scorecard (1–10)
+| # | Dimension | Before | After | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Core value | 9 | **9** | Added 1-click **Party CR & Encounter Auto-Rebalancer (`⚖ Rebalance`)** rescaling all rooms for any party size (`1–6`), level (`1–30`), and tier (`Story/Standard/Heroic/Deadly`) with live preview and exact `Ctrl+Z` Undo (`20 → 37 → 20 Foes`). |
+| 2 | User experience | 9 | **9** | Live before/after CR & hostile preview before applying rebalance; 1-click 3D `Head/Hair/Beard/Body` toggles (`aria-pressed` synced); single-row `54.31 px` header preserved. |
+| 3 | Visual craft | 8 | **8** | All 17 legacy `.jpg` assets replaced with crisp 2× Retina WebP (`0` broken images verified at `1280×800`); users can cleanly hide unposed `.mdb` beard clipping in 3D preview. |
+| 4 | Sound & feedback | 8 | **8** | Quiet defaults preserved; toast confirmation on Rebalance with `Ctrl+Z` hint (`UNVERIFIED` audibly in headless browser). |
+| 5 | Performance | 8 | **9** | Cut another **`6.63 MB`** of legacy JPG weight (`-89.6%`), bringing Windows Setup Installer under 40 MB (`45.86 MB → 39.45 MB`, `-31.1%` since Run 1). |
+| 6 | Code health | 9 | **9** | Expanded `test_app_integrity.py` to cover all 6 static HTML/CSS/JS asset files; `20/20` tests passing; `node --check` clean across all modified scripts. |
+| 7 | Reliability | 8 | **9** | Torture-test caught and fixed a silent undo-hook name mismatch (`pushProcHistory` → `pushProcUndo`) before shipping, verified with exact `20 → 37 → 20 Foes` undo round-trip. |
+| 8 | Accessibility | 8 | **8** | Rebalance modal uses `role="dialog"`, `aria-modal="true"`, `Esc` close, focus management; 3D layer buttons expose `aria-pressed`. |
+| 9 | Identity | 9 | **9** | Cohesive brass/obsidian grimoire aesthetic maintained across new Rebalance modal and 3D layer controls. |
+| 10 | Wow | 9 | **9** | Instant `Quick roll` → `⚖ Rebalance` (6× Lvl 15 Heroic) → `📜 Session Sheet` lets a DM scale & print a full tabletop dungeon for any group in under 10 seconds. |
+
+### Changes Shipped
+- **Pass 1 (`b422f5b`, `chore(cleanup)`)**: Converted all 17 remaining `.jpg` assets (`7.40 MB`) in `static/assets/` to optimized WebP (`0.77 MB`, **`-6.63 MB` / `-89.6%`**), updated all 5 referencing files (`index.html`, `reference.html`, `styles.css`, `crafter.js`, `build_exe.py`), and verified `0` broken images.
+- **Pass 2 (`df3543b`)**: Added live 3D Submesh Layer Toggles (`Head / Hair / Beard / Body`) in `static/index.html` and `static/preview3d.js` (`setLayerVisible`, instant `mesh.visible` toggle with no reload), and expanded `tests/test_app_integrity.py` to scan `reference.html` and `crafter.js`.
+- **Pass 3 (`v5.6.0`)**: Shipped **1-Click Party CR & Encounter Auto-Rebalancer (`⚖ Rebalance`)** in Dungeon Forge Stage 03 with live Before→After CR/Hostile/Gear preview and full `pushProcUndo` Undo/Redo support; bumped visible version to **`v5.6.0`** across `server.py`, `static/index.html`, `static/help.html`, `README.md`, and rebuilt `dist/NWN2_EE_DM_Forge_Setup_5.6.0.exe` (`39.45 MB`).
+
+### Partial / Failed / UNVERIFIED
+- **Caught & Fixed During Pass 3 Verification:** Initial `initPartyRebalancer()` guarded `typeof pushProcHistory === "function"`, which silently skipped pushing an undo snapshot because the actual helper in `procedural.js` is `pushProcUndo`. Caught immediately by Step 4 browser Undo verification, fixed to `pushProcUndo`, and re-verified (`20 → 37 → 20 Foes`).
+- **Desktop EXE live launch & audio playback:** `UNVERIFIED (headless-blocked)` per zero-desktop-interruption rule; verified via `build_exe.py` exit code `0`, `39.45 MB` installer, `20/20` unit tests, and headless browser checks.
+
+### Playbook (How Next Run Will Be Smarter)
+3. **Never write defensive `typeof guessedHelper === "function"` guards for internal app functions** — always grep the exact symbol name first (`pushProcUndo`) AND assert the Undo round-trip (`before === afterUndo`) in browser verification so silent no-op hooks cannot ship.
+
+### Top 3 Targets & Bold Bets for Run 4
+1. **Keyboard Shortcut Cheat Sheet (`?` or `Shift+/` Modal) + Global Hotkeys:** Surface all Dungeon Forge & Live DM hotkeys (`Ctrl+Z`, `Ctrl+Shift+Z`, `R` rotate, `Esc`) in a crisp 1-key overlay and add `Ctrl+S` quick-save.
+2. **Modularize `static/procedural.js` (`6,500+ LOC`) Safely:** Extract the new standalone `DMForgeSessionSheet` and `DMForgeRebalancer` modules into dedicated `static/session_sheet.js` and `static/rebalancer.js` files with Node unit tests covering their pure calculation functions.
+3. **Bold Bet — 1-Click Discord / VTT Encounter Statblock Export:** Add a **"Copy VTT / Discord Statblocks"** button inside the Session Sheet & Creature Tuner that outputs formatted D&D 3.5 / NWN2:EE statblocks (HP, AC, BAB, Saves, CR, Special Abilities) ready to paste straight into Discord or Foundry/Roll20.

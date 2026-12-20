@@ -22,7 +22,7 @@
             <img src="assets/crest.webp" alt="NWN2 EE DM Forge Crest" class="crest-img" width="52" height="52" />
           </div>
           <div class="brand-text">
-            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.5.0</span></div>
+            <div class="brand-kicker">NEVERWINTER NIGHTS 2 • ENHANCED EDITION <span id="appVersionBadge" class="version-pill" title="NWN2 EE DM Forge Build Version">v5.6.0</span></div>
             <h1>DM Forge</h1>
             <p class="brand-sub" id="rootPathDisplay">Local Vault Grimoire • 100% Offline Execution</p>
           </div>
@@ -1555,6 +1555,7 @@
                   <div><div id="atlasType" class="eyebrow">Dungeon map</div><h2 id="atlasName">Untitled adventure</h2></div>
                   <div id="atlasStats"></div>
                   <button type="button" class="brass" id="runSession" hidden>Run session</button>
+                  <button type="button" class="glass" id="pfRebalanceBtn" title="Rebalance all chamber encounters to match your party level, size &amp; difficulty">⚖ Rebalance</button>
                   <button type="button" class="glass" id="pfSessionSheetBtn" title="Open printable &amp; copyable DM Session Briefing">📜 Session Sheet</button>
                   <button type="button" class="glass" id="rerollMap">New seed</button>
                   <button type="button" class="brass" data-lcars-goto="4">Export options →</button>
@@ -2803,6 +2804,45 @@
       <div class="modal-actions">
         <button id="cancelDeleteBtn" class="btn-secondary">Cancel</button>
         <button id="confirmDeleteBtn" class="btn-danger">Yes, Delete Character</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Party CR & Encounter Auto-Rebalancer Modal (v5.6.0) -->
+  <div id="pfRebalanceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pfRebalanceTitle">
+    <div class="dm-sheet-modal-card" style="width:min(540px, 94vw);">
+      <div class="dm-sheet-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:4px;">Encounter Calibration</div>
+          <h3 id="pfRebalanceTitle">Rebalance Dungeon to Party</h3>
+        </div>
+        <button type="button" id="pfRebalanceCloseBtn" class="btn-icon" aria-label="Close Party Rebalancer" title="Close (Esc)">✕</button>
+      </div>
+      <div class="dm-sheet-body" style="gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
+          <label style="display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--text-muted);">
+            Party Level (1–30)
+            <input type="number" id="pfRebLevel" class="forge-input" min="1" max="30" value="8" />
+          </label>
+          <label style="display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--text-muted);">
+            Party Size (1–6)
+            <input type="number" id="pfRebSize" class="forge-input" min="1" max="6" value="4" />
+          </label>
+          <label style="display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--text-muted);">
+            Difficulty Tier
+            <select id="pfRebTier" class="forge-input">
+              <option value="story">Story (0.75×)</option>
+              <option value="standard" selected>Standard (1.0×)</option>
+              <option value="heroic">Heroic (1.25×)</option>
+              <option value="deadly">Deadly (1.5×)</option>
+            </select>
+          </label>
+        </div>
+        <div id="pfRebalancePreview" class="dm-sheet-banner" style="font-variant-numeric:tabular-nums;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+          <button type="button" id="pfRebalanceCancelBtn" class="glass" style="min-height:36px; padding:0 16px;">Cancel</button>
+          <button type="button" id="pfRebalanceApplyBtn" class="brass" style="min-height:36px; padding:0 18px;">⚖ Apply Rebalance (Undoable)</button>
+        </div>
       </div>
     </div>
   </div>
