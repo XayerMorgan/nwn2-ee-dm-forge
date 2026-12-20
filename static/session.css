@@ -5,7 +5,7 @@
 [data-plate="3"] { --sb-y:100%; }
 .quick-head[data-plate] {
   background:linear-gradient(90deg,#050c11f7,#051016bb 45%,#06131b15 80%),
-    url(assets/sessions.png) center var(--sb-y) / max(100%,720px) auto no-repeat;
+    url(assets/sessions.webp) center var(--sb-y) / max(100%,720px) auto no-repeat;
   min-height:156px;
 }
 .gate-actions,.atlas-strip {flex-wrap:wrap}
@@ -53,7 +53,7 @@
 .sb-art {
   display:flex;flex-direction:column;justify-content:end;min-height:max(172px,25cqw);padding:24px 6% 18px;
   border-bottom:1px solid #67583e;
-  background:linear-gradient(0deg,#071119fa,transparent 78%),var(--plate-image,url(assets/sessions.png)) center var(--sb-y,100%) / auto 405% no-repeat;
+  background:linear-gradient(0deg,#071119fa,transparent 78%),var(--plate-image,url(assets/sessions.webp)) center var(--sb-y,100%) / auto 405% no-repeat;
 }
 .sb-art h3 {color:#fff2cf;margin:5px 0 0;font:400 clamp(30px,5.8cqw,48px)/1.1 var(--font-display);text-shadow:0 2px 9px black;outline:none}
 .sb-copy {padding:24px 6% 32px}
@@ -79,7 +79,7 @@
 .sb-screen[open] {align-items:center;justify-content:center;background:#050c11;width:100vw;height:100dvh;border:none;border-radius:0;overflow:auto}
 .sb-screen::backdrop {background:#050c11}
 .sb-card {width:min(1320px,98vw);text-align:center;container-type:inline-size;margin:auto}
-.sb-card .sb-art {background:var(--plate-image,url(assets/sessions.png)) center var(--sb-y,100%) / auto 405% no-repeat;border:none}
+.sb-card .sb-art {background:var(--plate-image,url(assets/sessions.webp)) center var(--sb-y,100%) / auto 405% no-repeat;border:none}
 .sb-card blockquote {padding:4% 7%;margin:auto;font-size:clamp(24px,3.35cqw,46px)}
 @media (max-width:1030px) {
   .sb-body {display:grid;grid-template-columns:minmax(0,1fr) 255px;grid-template-rows:auto minmax(0,1fr)}
@@ -109,7 +109,7 @@
 .sb-copy>.sb-label:has(.sb-editor)+blockquote {display:none}
 
 /* Expedition charts and the player curtain */
-.sb-book.sb-finale {--plate-image:url(assets/finales.png)}
+.sb-book.sb-finale {--plate-image:url(assets/finales.webp)}
 .sb-book .sb-head {gap:8px}
 .sb-head button {padding-inline:12px}
 .sb-head button[aria-pressed="true"] {border-color:#88cfbe;background:#21423e}
@@ -186,7 +186,7 @@
 }
 .exp-public .sb-art:before {
   content:"";position:absolute;top:50%;left:0;width:100%;aspect-ratio:4;transform:translateY(-50%);
-  background:linear-gradient(0deg,#050c1199,transparent 50%),var(--plate-image,url(assets/sessions.png)) center var(--sb-y,100%) / auto 405% no-repeat;
+  background:linear-gradient(0deg,#050c1199,transparent 50%),var(--plate-image,url(assets/sessions.webp)) center var(--sb-y,100%) / auto 405% no-repeat;
 }
 .exp-spread {display:grid;grid-template-columns:58% 1fr;gap:3%;align-items:center;text-align:left;margin:22px 1% 12px}
 .exp-spread .exp-surface {width:100%;margin:0}

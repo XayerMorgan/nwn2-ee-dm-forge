@@ -20,8 +20,8 @@
 
   const defaults = {
     muted: false,
-    voiceEnabled: true,
-    sfxEnabled: true,
+    voiceEnabled: false,
+    sfxEnabled: false,
     musicEnabled: false,
     masterVolume: 0.78,
     musicVolume: 0.24,

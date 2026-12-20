@@ -28,7 +28,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .got-tile-desc {color:var(--text-muted)}
 .hall {max-width:1480px;margin:auto}
 .gate,.quick-start,.hall-cards button,.atlas-strip {border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
-.gate,.quick-head,.atlas-strip {background:linear-gradient(90deg,#050d13cf 2%,#050d1399 33%,transparent 67%),url("assets/gate.png") center 53% / cover}
+.gate,.quick-head,.atlas-strip {background:linear-gradient(90deg,#050d13cf 2%,#050d1399 33%,transparent 67%),url("assets/gate.webp") center 53% / cover}
 .gate {padding:clamp(26px,5.1vh,70px) 4%;min-height:clamp(280px,40vh,510px);display:flex;align-items:center;box-shadow:0 10px 32px #0005}
 .gate-copy {max-width:52%}
 .eyebrow {display:flex;align-items:center;gap:11px;color:#f1c784;font:650 11px/1.4 var(--font-sans);letter-spacing:.2em;text-transform:uppercase}
@@ -49,7 +49,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .hall-heading i {width:8px;height:8px;border:1px solid var(--gold);transform:rotate(45deg)}
 .hall-cards {display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .hall-cards button {min-height:clamp(168px,27vh,330px);background:#0a1317;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;padding:clamp(15px,1.75vw,30px);isolation:isolate}
-.hall-cards button:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#040d13 0,#060e14d9 23%,#06111618 75%),url("assets/workspaces.png") var(--side,0%) 36% / 300% auto no-repeat;transition:transform .35s}
+.hall-cards button:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#040d13 0,#060e14d9 23%,#06111618 75%),url("assets/workspaces.webp") var(--side,0%) 36% / 300% auto no-repeat;transition:transform .35s}
 .hall-cards button:nth-child(2) {--side:50%}
 .hall-cards button:nth-child(3) {--side:100%}
 .hall-cards button:hover {border-color:var(--gold)}
@@ -94,7 +94,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #quickForm .forge-input {width:100%;height:39px;font-size:15px;font-variant-numeric:tabular-nums;padding:6px 10px}
 #quickBuild {min-height:39px}
 #lcarsStage3>.lcars-panel {padding:0;border:0;background:none}
-.atlas-strip {display:flex;gap:14px;align-items:center;padding:13px 18px;background-image:linear-gradient(90deg,#071419f2,#09151dc9 62%,#071219aa),url("assets/gate.png")}
+.atlas-strip {display:flex;gap:14px;align-items:center;padding:13px 18px;background-image:linear-gradient(90deg,#071419f2,#09151dc9 62%,#071219aa),url("assets/gate.webp")}
 .atlas-strip h2 {font-size:25px;margin-top:4px}
 .atlas-strip .eyebrow {font-size:10px;letter-spacing:.13em}
 .atlas-strip button {min-height:35px;padding:0 15px;font-size:13px}
@@ -133,7 +133,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 @media(max-width:700px){
   .hall-cards,.got-tile-grid {grid-template-columns:1fr!important}
   .gate-copy {max-width:100%}
-  .gate,.quick-head {background-image:linear-gradient(90deg,#06131ce6,#08151c66),url("assets/gate.png")}
+  .gate,.quick-head {background-image:linear-gradient(90deg,#06131ce6,#08151c66),url("assets/gate.webp")}
   .gate-actions {flex-wrap:wrap}
   #proceduralStudioStage .lcars-rail {grid-template-columns:1fr 1fr}
   .hall-footer span:first-of-type {margin-left:0}
@@ -146,7 +146,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #proceduralStudioStage .pf-insp-title-row>div:last-child {flex-wrap:wrap;max-width:100%}
 #proceduralStudioStage .pf-insp-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 #proceduralStudioStage .pf-insp-tab {font-size:11px;padding:7px 1px;white-space:normal}
-#proceduralStudioStage .pf-insp-header-card {background:linear-gradient(90deg,#0b171bf5,#0b171ba6),url("assets/gate.png") 68% center/cover;border-color:var(--pf-room-border,var(--edge))}
+#proceduralStudioStage .pf-insp-header-card {background:linear-gradient(90deg,#0b171bf5,#0b171ba6),url("assets/gate.webp") 68% center/cover;border-color:var(--pf-room-border,var(--edge))}
 #proceduralStudioStage.fixed-floor .pf-map-legend span:last-child {display:none}
 #proceduralStudioStage .atlas-strip>div:first-child {min-width:0;overflow-wrap:anywhere}
 #proceduralStudioStage .pf-stage3-grid .lcars-subcard {padding:10px;background:#101d23;border:1px solid #2c4049}

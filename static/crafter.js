@@ -322,6 +322,25 @@ function switchForgeModule(mod) {
     }
   }
 
+  // Update browser tab title dynamically to match the active workspace
+  const pageTitles = {
+    "home-launcher": "NWN2 EE DM Forge — Command Deck",
+    "forge-hub": "NWN2 EE DM Forge — Forge & Bestiary",
+    "world-hub": "NWN2 EE DM Forge — World & Adventure",
+    "character-forge": "NWN2 EE DM Forge — Character Forge",
+    "item-crafter": "NWN2 EE DM Forge — Item Crafter Studio",
+    "creature-tuner": "NWN2 EE DM Forge — Creature Tuner",
+    "procedural-studio": "NWN2 EE DM Forge — Dungeon Forge",
+    "world-atlas": "NWN2 EE DM Forge — World & Campaign Atlas",
+    "world-lore": "NWN2 EE DM Forge — Dramatis Personae & Lore",
+    "dm-toolkit": "NWN2 EE DM Forge — Live DM Tabletop",
+    settings: "NWN2 EE DM Forge — AI & Audio Settings",
+  };
+  document.title = pageTitles[target] || "NWN2 EE DM Forge";
+
+  if (["character-forge", "item-crafter", "dm-toolkit"].includes(target) && typeof window.ensureCharacterForgeLoaded === "function") {
+    window.ensureCharacterForgeLoaded();
+  }
   if (target === "item-crafter") initItemCrafter();
   if (target === "creature-tuner" && typeof window.initCreatureTuner === "function") {
     window.initCreatureTuner();

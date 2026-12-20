@@ -1703,6 +1703,18 @@ function bindEvents() {
   });
 }
 
+let _vaultsBootLoaded = false;
+async function ensureCharacterForgeLoaded() {
+  if (_vaultsBootLoaded) return;
+  _vaultsBootLoaded = true;
+  await loadVaults();
+  const lv = state.vaults.find((v) => v.vault === "localvault");
+  if (lv && lv.characters && lv.characters.length) {
+    await loadCharacter("localvault", lv.characters[0].file);
+  }
+}
+window.ensureCharacterForgeLoaded = ensureCharacterForgeLoaded;
+
 async function init() {
   bindEvents();
   try {
@@ -1712,12 +1724,7 @@ async function init() {
     }
     $("rootPathDisplay").textContent = "Local Vault Grimoire • 100% Offline Execution";
     $("rootPathDisplay").title = `NWN2 Root: ${state.lookups.nwn2Root}`;
-    await loadVaults();
-    // Auto-select first character in localvault if available
-    const lv = state.vaults.find((v) => v.vault === "localvault");
-    if (lv && lv.characters && lv.characters.length) {
-      await loadCharacter("localvault", lv.characters[0].file);
-    }
+    // Defer vault & 3D .mdb/.dds loading until the user opens Character Forge / Item Crafter / Live DM
   } catch (err) {
     showToast(`Initialization failed: ${err.message}`, true);
   }
