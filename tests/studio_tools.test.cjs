@@ -79,3 +79,15 @@ test("Rebalancer scales CRs, counts, and gear accurately with clamping", () => {
   assert.equal(extreme.partySize, 6);
   assert.equal(extreme.afterBossCr, 35);
 });
+
+test("Session Sheet generates deduplicated D&D 3.5 VTT / Discord statblocks", () => {
+  const vtt = sheet.buildVttStatblocks(samplePlan);
+  assert.match(vtt, /D&D 3\.5 \/ NWN2:EE Encounter Statblocks/);
+  assert.match(vtt, /2 unique creature profiles/);
+  assert.match(vtt, /Ashen Zealot \(CR 7/);
+  assert.match(vtt, /\[BOSS\] High Auditor Vex \(CR 11/);
+  assert.match(vtt, /Boss Trait: Command Aura/);
+
+  const emptyVtt = sheet.buildVttStatblocks({ rooms: [] });
+  assert.match(emptyVtt, /No hostile encounters/);
+});

@@ -194,6 +194,67 @@ ${buildInnerHtml(plan)}
 </body></html>`;
   }
 
+  function deriveDnd35Stats(cr, role, isBoss) {
+    const c = Math.max(1, Math.min(35, Math.round(Number(cr) || 4)));
+    const boss = Boolean(isBoss || /boss/i.test(role || ""));
+    const hp = Math.round((boss ? 16 : 9.5) * c + (boss ? 35 : 8));
+    const ac = 12 + Math.round(c * 0.85) + (boss ? 2 : 0);
+    const bab = Math.max(1, Math.round(c * 0.85));
+    const atk = bab + Math.max(1, Math.floor(c / 3)) + (boss ? 2 : 0);
+    const dmgBonus = Math.max(1, Math.floor(c * 0.65)) + (boss ? 3 : 0);
+    const dmgDie = boss ? "2d6" : (c >= 10 ? "1d10" : "1d8");
+    const fort = Math.round(c * 0.55) + (boss ? 3 : 2);
+    const ref = Math.round(c * 0.45) + 1;
+    const will = Math.round(c * 0.5) + (boss ? 3 : 1);
+    const xp = Math.round(c * 300 * (boss ? 1.5 : 1));
+    return { cr: c, boss, hp, ac, bab, atk, dmg: `${dmgDie}+${dmgBonus}`, fort, ref, will, xp };
+  }
+
+  function buildVttStatblocks(plan) {
+    const title = plan?.moduleName || plan?.title || "Untitled Dungeon";
+    const rooms = Array.isArray(plan?.rooms) ? plan.rooms : [];
+    const roster = new Map();
+    rooms.forEach((rm, idx) => {
+      const rLabel = `${idx + 1}. ${cleanLabel(rm.name, plan?.theme)}`;
+      (rm.encounters || []).forEach((en) => {
+        const name = String(en.name || "Dungeon Foe").trim();
+        const cr = Math.max(1, Number(en.cr || plan?.difficulty || 6));
+        const role = String(en.role || (rm.isBoss ? "Raid Boss" : "Skirmisher")).trim();
+        const isBoss = Boolean(rm.isBoss || /boss/i.test(role));
+        const key = `${name.toLowerCase()}|${cr}|${isBoss ? "B" : "M"}`;
+        if (!roster.has(key)) {
+          roster.set(key, { name, cr, role, isBoss, totalCount: 0, rooms: [] });
+        }
+        const entry = roster.get(key);
+        entry.totalCount += Math.max(1, Number(en.count || 1));
+        if (!entry.rooms.includes(rLabel)) entry.rooms.push(rLabel);
+      });
+    });
+
+    if (!roster.size) {
+      return `# ${title} — VTT / Discord Statblocks\n\nNo hostile encounters in this dungeon plan.`;
+    }
+
+    const lines = [
+      `# ${title} — D&D 3.5 / NWN2:EE Encounter Statblocks`,
+      `_Seed #${plan?.seed ?? "custom"} · Target Level ${plan?.difficulty || 8} · ${roster.size} unique creature profiles_`,
+      ``,
+    ];
+    for (const entry of roster.values()) {
+      const st = deriveDnd35Stats(entry.cr, entry.role, entry.isBoss);
+      lines.push(`### ${entry.isBoss ? "💀 [BOSS] " : "⚔ "}${entry.name} (CR ${st.cr} · ${entry.role})`);
+      lines.push("```");
+      lines.push(`HP: ${st.hp}   AC: ${st.ac}   BAB: +${st.bab}   XP: ${st.xp}`);
+      lines.push(`Attack: +${st.atk} melee (${st.dmg})   Saves: Fort +${st.fort} / Ref +${st.ref} / Will +${st.will}`);
+      lines.push(`Count: ${entry.totalCount} total   Locations: ${entry.rooms.join(", ")}`);
+      if (st.boss) {
+        lines.push(`Boss Trait: Command Aura (+2 morale to allies within 30 ft) · Cleaving Strike`);
+      }
+      lines.push("```", ``);
+    }
+    return lines.join("\n");
+  }
+
   let _activeSheetPlan = null;
 
   function open(plan) {
@@ -267,6 +328,19 @@ ${buildInnerHtml(plan)}
       }
     });
 
+    document.getElementById("dmSheetCopyVttBtn")?.addEventListener("click", async () => {
+      if (!_activeSheetPlan) return;
+      const vtt = buildVttStatblocks(_activeSheetPlan);
+      try {
+        await navigator.clipboard.writeText(vtt);
+        if (typeof showToast === "function") showToast("Copied D&D 3.5 / VTT statblocks for Discord & Foundry!", "success");
+      } catch (_) {
+        const slug = String(_activeSheetPlan.moduleName || "dungeon").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "dungeon";
+        triggerDownload(`${slug}_vtt_statblocks.txt`, vtt, "text/plain;charset=utf-8");
+        if (typeof showToast === "function") showToast(`Saved ${slug}_vtt_statblocks.txt`, "info");
+      }
+    });
+
     document.getElementById("dmSheetDownloadMdBtn")?.addEventListener("click", () => {
       if (!_activeSheetPlan) return;
       const slug = String(_activeSheetPlan.moduleName || "dungeon").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "dungeon";
@@ -292,6 +366,8 @@ ${buildInnerHtml(plan)}
     summarizePlan,
     buildMarkdown,
     buildPrintableHtml,
+    buildVttStatblocks,
+    deriveDnd35Stats,
     _triggerDownload: triggerDownload,
     _getActivePlan: () => _activeSheetPlan,
   };

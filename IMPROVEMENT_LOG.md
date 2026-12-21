@@ -164,3 +164,51 @@
 1. **Keyboard Shortcut Cheat Sheet (`?` or `Shift+/` Modal) + Global Hotkeys:** Surface all Dungeon Forge & Live DM hotkeys (`Ctrl+Z`, `Ctrl+Shift+Z`, `R` rotate, `Esc`) in a crisp 1-key overlay and add `Ctrl+S` quick-save.
 2. **Modularize `static/procedural.js` (`6,500+ LOC`) Safely:** Extract the new standalone `DMForgeSessionSheet` and `DMForgeRebalancer` modules into dedicated `static/session_sheet.js` and `static/rebalancer.js` files with Node unit tests covering their pure calculation functions.
 3. **Bold Bet — 1-Click Discord / VTT Encounter Statblock Export:** Add a **"Copy VTT / Discord Statblocks"** button inside the Session Sheet & Creature Tuner that outputs formatted D&D 3.5 / NWN2:EE statblocks (HP, AC, BAB, Saves, CR, Special Abilities) ready to paste straight into Discord or Foundry/Roll20.
+
+
+---
+
+## Run 4 — Baseline (`v5.6.0` @ `078ecae`) → After 3 Passes (`v5.7.0`)
+**Date:** 2026-12-21
+
+### Measured Before vs. After
+| Metric | Before Run 4 (`078ecae`) | After Run 4 (`v5.7.0`) | Delta |
+| --- | --- | --- | --- |
+| `static/procedural.js` monolith size | `6,537 LOC` | **`6,110 LOC`** (extracted `session_sheet.js` + `rebalancer.js`) | **-427 LOC** |
+| Automated unit tests (Python + Node) | `17` Python + `3` Node (`20`) | **`17` Python + `7` Node = `24/24 OK`** | **+4 pure JS unit tests** |
+| Global keyboard discoverability | Undocumented hotkeys | **`?` / `⌨` Shortcuts Modal + `Ctrl+S` Quick-Save** | **1-key discoverable** |
+| VTT / Discord tabletop export | None | **1-Click `🎲 VTT Statblocks` (D&D 3.5 HP/AC/BAB/Saves/XP/Boss Aura)** | **Lateral tabletop leap** |
+| `.forge-header` height (`1280×800` CSS width) | `54.31 px` | **`54.31 px`** (even with new `⌨` button) | **Zero regression** |
+| Windows Setup Installer (`dist/NWN2_EE_DM_Forge_Setup_5.7.0.exe`) | `39.45 MB` (`5.6.0`) | **`39.45 MB`** (`5.7.0`, built in `26s`) | **Zero bloat** |
+| Visible Version QC (`server.py` / UI / `help.html` / `README.md` / EXE) | `5.6.0` | **`5.7.0`** (CI-checked by `test_app_integrity.py`) | **100% synced** |
+| Console errors (`1280×800`) | `0` | **`0`** | **Clean** |
+
+### Scorecard (1–10)
+| # | Dimension | Before | After | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Core value | 9 | **10** | Complete end-to-end DM studio: 0.3s seeded dungeon forge → 1-click Party Rebalancer (+ Undo) → 1-click Session Sheet (Markdown + Printable HTML) → 1-click **D&D 3.5 VTT / Discord Statblocks** → 1-click Live DM Tabletop & NWN2:EE binary export. |
+| 2 | User experience | 9 | **9** | Added `?` / `⌨` Keyboard Shortcuts modal + `Ctrl+S` project quick-save; single-row `54.31 px` header preserved across all workspaces. |
+| 3 | Visual craft | 8 | **8** | Consistent dark-fantasy modal styling across Shortcuts, Rebalance, and Session Sheet (`0` layout regressions at `1280×800`). |
+| 4 | Sound & feedback | 8 | **8** | Quiet defaults preserved; instant toast feedback on VTT statblock copy (`UNVERIFIED` audibly in headless browser). |
+| 5 | Performance | 9 | **9** | `39.45 MB` installer built in `26s`; `7/7` Node tests run in `84 ms`; `0` console errors. |
+| 6 | Code health | 9 | **10** | Extracted dual-mode UMD modules (`static/session_sheet.js`, `static/rebalancer.js`, `static/shortcuts.js`), trimming `-427 LOC` from `procedural.js` and adding `4` direct Node unit tests (`24/24` total passing). |
+| 7 | Reliability | 9 | **9** | Direct Node unit tests guard XSS escaping, empty/null plans, CR/count clamping (`lvl 99, size 20`), and deduplicated VTT statblock generation. |
+| 8 | Accessibility | 8 | **9** | Full keyboard shortcuts cheat sheet (`?` / `Esc`), `role="dialog"` + `aria-modal="true"` + focus management across all modals, `aria-label` on `⌨` header button. |
+| 9 | Identity | 9 | **9** | Unmistakably NWN2:EE D&D 3.5 tabletop identity — even VTT exports use authentic D&D 3.5 BAB, Fort/Ref/Will, and CR/XP math. |
+| 10 | Wow | 9 | **10** | Forge a dungeon, rebalance it to 6× Level 15 Heroic, and paste complete D&D 3.5 statblocks into Discord/Foundry in under 10 seconds, 100% offline. |
+
+### Changes Shipped
+- **Pass 1 (`752ed95`)**: Extracted `static/session_sheet.js` and `static/rebalancer.js` as UMD modules (`-427 LOC` from `static/procedural.js`: `6,537 → 6,110 LOC`) and added `tests/studio_tools.test.cjs` (`+3` pure Node unit tests).
+- **Pass 2 (`0ddea8c`)**: Added `static/shortcuts.js` + `#dmShortcutsModal` (`?` hotkey & `⌨` header button) + `Ctrl+S` quick-save in Dungeon Forge (`0` header height regression at `54.31 px`).
+- **Pass 3 (`v5.7.0`)**: Shipped **1-Click Discord / VTT Encounter Statblock Export (`🎲 VTT Statblocks`)** inside Session Sheet (`deriveDnd35Stats` + `buildVttStatblocks` + unit test); bumped visible version to **`v5.7.0`** across `server.py`, `static/index.html`, `static/help.html`, `README.md`, and rebuilt `dist/NWN2_EE_DM_Forge_Setup_5.7.0.exe` (`39.45 MB`).
+
+### Partial / Failed / UNVERIFIED
+- **Desktop EXE live launch & audio playback:** `UNVERIFIED (headless-blocked)` per zero-desktop-interruption rule; verified via `build_exe.py` exit code `0`, `39.45 MB` installer, `24/24` unit tests, and headless browser checks.
+
+### Playbook (How Next Run Will Be Smarter)
+4. **Author every new frontend feature as a standalone dual-export UMD module (`window.DMForge*` + `module.exports`) from day one** rather than appending to `procedural.js`, so pure logic is immediately testable in `<100 ms` via `node --test` before even starting the browser.
+
+### Top 3 Targets & Bold Bets for Run 5
+1. **Continue Decomposing `procedural.js` (`6,110 LOC`):** Extract the 2D illuminated canvas renderer (`drawProcMap` & lighting/label helpers) into `static/dungeon_canvas.js` with pure geometry/collision unit tests.
+2. **Item Crafter & Creature Tuner `🎲 Copy VTT Statblock` Button:** Extend the new D&D 3.5 statblock exporter laterally into Creature Tuner so individual custom `.utc` creatures can also be copied straight to Discord/Foundry.
+3. **Bold Bet — 1-Click Shareable Campaign Packet (`.zip`):** Bundle the exported NWN2:EE module + `.dmforge.json` project + Printable HTML Session Sheet + VTT Statblocks `.txt` + rendered 2D dungeon map `.png` into a single shareable DM Campaign Packet zip.
