@@ -387,6 +387,57 @@ ${buildInnerHtml(plan)}
       triggerDownload(`${slug}_session_sheet.html`, buildPrintableHtml(_activeSheetPlan), "text/html;charset=utf-8");
       if (typeof showToast === "function") showToast(`Saved printable ${slug}_session_sheet.html`, "success");
     });
+
+    document.getElementById("dmSheetDownloadZipBtn")?.addEventListener("click", async () => {
+      if (!_activeSheetPlan) return;
+      await downloadCampaignPacket(_activeSheetPlan);
+    });
+  }
+
+  async function downloadCampaignPacket(plan) {
+    const target = plan || _activeSheetPlan || (typeof procState !== "undefined" ? procState.plan : null);
+    if (!target || !Array.isArray(target.rooms) || !target.rooms.length) {
+      if (typeof showToast === "function") showToast("Roll or load a dungeon first to build a Campaign Packet.", "warn");
+      return false;
+    }
+    let mapPngDataUrl = "";
+    try {
+      const canvas = document.getElementById("procMapCanvas");
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
+        mapPngDataUrl = canvas.toDataURL("image/png");
+      }
+    } catch (_) { /* ignore tainted canvas */ }
+
+    try {
+      const resp = await fetch("/api/procedural/campaign-packet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plan: target,
+          sessionMd: buildMarkdown(target),
+          sessionHtml: buildPrintableHtml(target),
+          vttStatblocks: buildVttStatblocks(target),
+          mapPngDataUrl,
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const slug = String(target.moduleName || "dungeon").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "dungeon";
+      const fname = `${slug}_campaign_packet.zip`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      if (typeof showToast === "function") showToast(`Saved shareable ${fname}!`, "success");
+      return true;
+    } catch (err) {
+      if (typeof showToast === "function") showToast(`Campaign Packet failed: ${err.message}`, true);
+      return false;
+    }
   }
 
   if (typeof window !== "undefined") {
@@ -402,6 +453,7 @@ ${buildInnerHtml(plan)}
     buildVttStatblocks,
     formatCreatureVtt,
     deriveDnd35Stats,
+    downloadCampaignPacket,
     _triggerDownload: triggerDownload,
     _getActivePlan: () => _activeSheetPlan,
   };

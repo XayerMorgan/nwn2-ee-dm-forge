@@ -212,3 +212,51 @@
 1. **Continue Decomposing `procedural.js` (`6,110 LOC`):** Extract the 2D illuminated canvas renderer (`drawProcMap` & lighting/label helpers) into `static/dungeon_canvas.js` with pure geometry/collision unit tests.
 2. **Item Crafter & Creature Tuner `🎲 Copy VTT Statblock` Button:** Extend the new D&D 3.5 statblock exporter laterally into Creature Tuner so individual custom `.utc` creatures can also be copied straight to Discord/Foundry.
 3. **Bold Bet — 1-Click Shareable Campaign Packet (`.zip`):** Bundle the exported NWN2:EE module + `.dmforge.json` project + Printable HTML Session Sheet + VTT Statblocks `.txt` + rendered 2D dungeon map `.png` into a single shareable DM Campaign Packet zip.
+
+
+---
+
+## Run 5 — Baseline (`v5.7.0` @ `f0a0830`) → After 3 Passes (`v5.8.0`)
+**Date:** 2026-12-21
+
+### Measured Before vs. After
+| Metric | Before Run 5 (`f0a0830`) | After Run 5 (`v5.8.0`) | Delta |
+| --- | --- | --- | --- |
+| Automated unit tests (Python + Node) | `17` Python + `7` Node (`24`) | **`19` Python + `8` Node = `27/27 OK`** | **+3 tests (+zip/security +VTT)** |
+| Creature Tuner VTT export | None | **1-Click `🎲 Copy VTT Statblock`** (exact `.utc` HP/AC/BAB/Saves/6 abilities/ResRef) | **Lateral parity** |
+| Shareable Campaign Packet (`.zip`) | Individual manual exports | **1-Click `📦 Packet .zip`** (`.dmforge.json` + `.html` + `.md` + VTT `.txt` + 2D Map `.png` + `README.txt`, `468.7 kB` verified) | **All-in-one tabletop handoff** |
+| External dependencies added | `0` | **`0`** (uses Python stdlib `zipfile`) | **Zero dependency bloat** |
+| `.forge-header` height (`1280×800` CSS width) | `54.31 px` | **`54.31 px`** | **Zero regression** |
+| Windows Setup Installer (`dist/NWN2_EE_DM_Forge_Setup_5.8.0.exe`) | `39.45 MB` (`5.7.0`) | **`39.46 MB`** (`5.8.0`, built in `30s`) | **+0.01 MB for full ZIP bundler** |
+| Visible Version QC (`server.py` / UI / `help.html` / `README.md` / EXE) | `5.7.0` | **`5.8.0`** (CI-checked by `test_app_integrity.py`) | **100% synced** |
+| Console errors (`1280×800`) | `0` | **`0`** | **Clean** |
+
+### Scorecard (1–10)
+| # | Dimension | Before | After | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Core value | 10 | **10** | Added 1-click **Shareable Campaign Packet (`.zip`)** (`POST /api/procedural/campaign-packet`, HTTP `200`, `468.7 kB` verified) + Creature Tuner **1-Click `🎲 Copy VTT Statblock`**. |
+| 2 | User experience | 9 | **10** | DMs can now hand off an entire dungeon (editable project, printable binder HTML, Markdown, Discord/Foundry statblocks, and illuminated 2D map PNG) in a single click from Session Sheet. |
+| 3 | Visual craft | 8 | **8** | Clean action bar in Session Sheet & Creature Tuner; `54.31 px` single-row header preserved at `1280×800`. |
+| 4 | Sound & feedback | 8 | **8** | Instant toast feedback on VTT statblock copy & Campaign Packet download (`UNVERIFIED` audibly in headless browser). |
+| 5 | Performance | 9 | **9** | `39.46 MB` installer (`30s` build); `test_campaign_packet.py` runs in `3 ms`; `8/8` Node tests in `116 ms`; `0` console errors. |
+| 6 | Code health | 10 | **10** | New `campaign_packet.py` uses Python stdlib `zipfile` (0 new deps); `27/27` automated tests passing. |
+| 7 | Reliability | 9 | **10** | `test_campaign_packet.py` verifies path-traversal sanitization (`../../etc/passwd`), PNG signature validation, corrupt base64 graceful skip, empty-plan rejection, and 50-room payload integrity. |
+| 8 | Accessibility | 9 | **9** | Full keyboard access, `Escape` dismissal, clear tooltips & `aria-label`s across all new controls. |
+| 9 | Identity | 9 | **9** | Cohesive NWN2:EE / D&D 3.5 tabletop identity from `.utc` creature editor to shareable Campaign Packet `README.txt`. |
+| 10 | Wow | 10 | **10** | 1-click `📦 Packet .zip` bundles the live canvas PNG map, printable DM binder, VTT statblocks, and reloadable `.dmforge.json` into a single shareable archive in `<1s`, 100% offline. |
+
+### Changes Shipped
+- **Pass 1 (`41b7e43`)**: Added `formatCreatureVtt()` in `static/session_sheet.js` + 1-click **`🎲 Copy VTT Statblock`** button in Creature Tuner (`static/index.html`, `static/creature_tuner.js`) + unit test in `tests/studio_tools.test.cjs`.
+- **Pass 2 (`2f85efc`)**: Created `campaign_packet.py` (stdlib `zipfile`, path-traversal sanitization, PNG magic-byte validation), added `POST /api/procedural/campaign-packet` in `server.py`, and added `tests/test_campaign_packet.py` (`2/2` tests in `3 ms`).
+- **Pass 3 (`v5.8.0`)**: Wired **`📦 Packet .zip`** inside `#dmSessionSheetModal` (`downloadCampaignPacket` capturing live `#procMapCanvas` PNG + HTML/MD/VTT/JSON); bumped visible version to **`v5.8.0`** across `server.py`, `static/index.html`, `static/help.html`, `README.md`, and rebuilt `dist/NWN2_EE_DM_Forge_Setup_5.8.0.exe` (`39.46 MB`).
+
+### Partial / Failed / UNVERIFIED
+- **Desktop EXE live launch & audio playback:** `UNVERIFIED (headless-blocked)` per zero-desktop-interruption rule; verified via `build_exe.py` exit code `0`, `39.46 MB` installer, `27/27` unit tests, and headless browser checks (including live HTTP `200`, `468.7 kB` zip verification).
+
+### Playbook (How Next Run Will Be Smarter)
+5. **Always validate binary/user-supplied uploads and archive filenames at the boundary** (PNG magic-byte verification, slug-only zip paths blocking `..` traversal) and codify those hostile cases in a dedicated `<5 ms` Python unit test before wiring the UI.
+
+### Top 3 Targets & Bold Bets for Run 6
+1. **Extract `static/dungeon_canvas.js` from `procedural.js` (`6,110 LOC`):** Continue decomposing the 2D illuminated map renderer + label collision engine into a standalone UMD module with pure geometry unit tests.
+2. **Campaign Packet Import (`Open .zip`):** Let `Project → Open Project` accept a `.zip` Campaign Packet directly (auto-extracting the embedded `.dmforge.json`) so two DMs can share a `.zip` and open it with zero manual unzipping.
+3. **Bold Bet — 1-Click Item Crafter Loot Card (`🃏 Copy Item Card`):** Add a 1-click D&D 3.5 magic item card exporter (enchantments, caster level, GP value, lore, NWN2 ResRef) to Item Crafter for Discord/Foundry handouts.
