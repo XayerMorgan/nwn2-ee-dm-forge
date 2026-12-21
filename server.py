@@ -57,6 +57,7 @@ from nwn2_data import (
     level_for_xp,
 )
 from mdb_loader import ASSET_INDEX, get_character_3d_model, get_creature_3d_model, get_item_3d_model, render_tinted_texture_png
+from campaign_packet import build_campaign_packet_zip
 from item_catalog import ITEM_CATALOG
 from item_crafter import ENCHANTMENT_DEFS, FORGE_BASE_ITEMS, build_forged_item_struct, list_custom_utis, save_custom_uti
 from creature_tuner import (
@@ -1870,6 +1871,24 @@ class ForgeHandler(BaseHTTPRequestHandler):
                 plan = body.get("plan", {})
                 result = export_procedural_nwn2_module(NWN2_ROOT, BACKUP_DIR, plan)
                 self.send_json(result)
+                return
+
+            if route == "/api/procedural/campaign-packet":
+                plan = body.get("plan", {})
+                filename, zip_bytes = build_campaign_packet_zip(
+                    plan,
+                    session_md=str(body.get("sessionMd", "")),
+                    session_html=str(body.get("sessionHtml", "")),
+                    vtt_statblocks=str(body.get("vttStatblocks", "")),
+                    map_png_data_url=str(body.get("mapPngDataUrl", "")),
+                    app_version=APP_VERSION,
+                )
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(len(zip_bytes)))
+                self.end_headers()
+                self.wfile.write(zip_bytes)
                 return
 
             if route == "/api/procedural/modules/duplicate":
