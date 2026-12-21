@@ -75,6 +75,7 @@
               <button type="button" id="headerAudioToggleBtn" class="dock-icon-btn" aria-pressed="false" title="Mute / Unmute All Audio">🔊</button>
               <input type="range" id="headerMasterVol" min="0" max="100" value="78" aria-label="Master Audio Volume" class="dock-vol-slider" />
             </div>
+            <button type="button" id="openShortcutsHeaderBtn" class="dock-icon-btn" aria-label="Keyboard Shortcuts (?)" title="Keyboard Shortcuts (Press ?)">⌨</button>
             <button type="button" id="openHelpHeaderBtn" class="dock-icon-btn" aria-label="Mode Help (opens in new window)" title="Open Mode Help & Field Guide">?</button>
           </div>
           <button type="button" id="headerSettingsBtn" class="header-util-btn" data-module="settings" title="AI Backend (LM Studio) & Microphone Settings">
@@ -2808,6 +2809,43 @@
     </div>
   </div>
 
+  <!-- Global Keyboard Shortcuts Modal (v5.7.0) -->
+  <div id="dmShortcutsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dmShortcutsTitle">
+    <div class="dm-sheet-modal-card" style="width:min(560px, 94vw);">
+      <div class="dm-sheet-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:4px;">Power-User Controls</div>
+          <h3 id="dmShortcutsTitle">Keyboard Shortcuts</h3>
+        </div>
+        <button type="button" id="dmShortcutsCloseBtn" class="btn-icon" aria-label="Close Keyboard Shortcuts" title="Close (Esc)">✕</button>
+      </div>
+      <div class="dm-sheet-body" style="gap:10px; font-size:13px;">
+        <div class="dm-sheet-box">
+          <h4>Global Navigation</h4>
+          <ul style="list-style:none; padding-left:0; display:grid; gap:6px;">
+            <li style="display:flex; justify-content:space-between;"><span>Toggle Keyboard Shortcuts</span><kbd>?</kbd></li>
+            <li style="display:flex; justify-content:space-between;"><span>Close Active Modal / Cover Player View</span><kbd>Esc</kbd></li>
+          </ul>
+        </div>
+        <div class="dm-sheet-box">
+          <h4>Dungeon Forge Studio</h4>
+          <ul style="list-style:none; padding-left:0; display:grid; gap:6px;">
+            <li style="display:flex; justify-content:space-between;"><span>Save Project (<code>.dmforge.json</code>)</span><span><kbd>Ctrl</kbd> + <kbd>S</kbd></span></li>
+            <li style="display:flex; justify-content:space-between;"><span>Undo Map / Rebalance / Inspector Edit</span><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></li>
+            <li style="display:flex; justify-content:space-between;"><span>Redo Last Undone Action</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></span></li>
+            <li style="display:flex; justify-content:space-between;"><span>Rotate Doorway / Chamber Facing</span><kbd>R</kbd></li>
+          </ul>
+        </div>
+        <div class="dm-sheet-box">
+          <h4>Live DM Tabletop</h4>
+          <ul style="list-style:none; padding-left:0; display:grid; gap:6px;">
+            <li style="display:flex; justify-content:space-between;"><span>Paste Copied DM Command in NWN2:EE</span><span><kbd>Enter</kbd> → <kbd>Ctrl</kbd>+<kbd>V</kbd> → <kbd>Enter</kbd></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Party CR & Encounter Auto-Rebalancer Modal (v5.6.0) -->
   <div id="pfRebalanceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pfRebalanceTitle">
     <div class="dm-sheet-modal-card" style="width:min(540px, 94vw);">
@@ -2880,6 +2918,7 @@
   <script src="procedural.js"></script>
   <script src="session_sheet.js"></script>
   <script src="rebalancer.js"></script>
+  <script src="shortcuts.js"></script>
   <script src="forge.js"></script>
   <script src="expedition.js"></script>
   <script src="session.js"></script>
