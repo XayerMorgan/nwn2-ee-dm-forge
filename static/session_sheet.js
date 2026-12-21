@@ -255,6 +255,39 @@ ${buildInnerHtml(plan)}
     return lines.join("\n");
   }
 
+  function formatCreatureVtt(c) {
+    if (!c || typeof c !== "object") return "No creature selected.";
+    const fullName = [c.firstName, c.lastName].filter(Boolean).join(" ").trim() || c.name || "Unnamed Creature";
+    const cr = Number(c.challengeRating ?? c.cr ?? 1);
+    const hp = Number(c.maxHp ?? c.hp ?? 10);
+    const natAc = Number(c.naturalAc ?? 0);
+    const ab = c.abilities || {};
+    const str = Number(ab.str ?? 10), dex = Number(ab.dex ?? 10), con = Number(ab.con ?? 10);
+    const intl = Number(ab.int ?? 10), wis = Number(ab.wis ?? 10), cha = Number(ab.cha ?? 10);
+    const mod = (v) => {
+      const m = Math.floor((v - 10) / 2);
+      return m >= 0 ? `+${m}` : `${m}`;
+    };
+    const ac = 10 + natAc + Math.floor((dex - 10) / 2);
+    const bab = Number(c.bab ?? Math.max(1, Math.round(cr * 0.85)));
+    const fort = Number(c.fort ?? Math.floor((con - 10) / 2));
+    const ref = Number(c.ref ?? Math.floor((dex - 10) / 2));
+    const will = Number(c.will ?? Math.floor((wis - 10) / 2));
+    const xp = Math.max(50, Math.round(cr * 300));
+    const gold = Number(c.gold ?? 0);
+    const lines = [
+      `### ⚔ ${fullName} (CR ${cr})`,
+      "```",
+      `HP: ${hp}   AC: ${ac} (Natural +${natAc})   BAB: +${bab}   XP: ${xp}${gold > 0 ? `   Loot: ${gold} gp` : ""}`,
+      `Saves: Fort ${fort >= 0 ? "+" : ""}${fort} / Ref ${ref >= 0 ? "+" : ""}${ref} / Will ${will >= 0 ? "+" : ""}${will}`,
+      `STR ${str} (${mod(str)}) | DEX ${dex} (${mod(dex)}) | CON ${con} (${mod(con)}) | INT ${intl} (${mod(intl)}) | WIS ${wis} (${mod(wis)}) | CHA ${cha} (${mod(cha)})`,
+    ];
+    if (c.resref) lines.push(`NWN2 ResRef: ${c.resref}   Tag: ${c.tag || c.resref}`);
+    if (c.description) lines.push(`Notes: ${String(c.description).trim().slice(0, 220)}`);
+    lines.push("```");
+    return lines.join("\n");
+  }
+
   let _activeSheetPlan = null;
 
   function open(plan) {
@@ -367,6 +400,7 @@ ${buildInnerHtml(plan)}
     buildMarkdown,
     buildPrintableHtml,
     buildVttStatblocks,
+    formatCreatureVtt,
     deriveDnd35Stats,
     _triggerDownload: triggerDownload,
     _getActivePlan: () => _activeSheetPlan,

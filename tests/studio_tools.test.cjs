@@ -91,3 +91,24 @@ test("Session Sheet generates deduplicated D&D 3.5 VTT / Discord statblocks", ()
   const emptyVtt = sheet.buildVttStatblocks({ rooms: [] });
   assert.match(emptyVtt, /No hostile encounters/);
 });
+
+test("formatCreatureVtt formats exact custom .utc creature stats for Discord/VTT", () => {
+  const txt = sheet.formatCreatureVtt({
+    firstName: "Vaelor",
+    lastName: "the Undying",
+    challengeRating: 16,
+    maxHp: 245,
+    naturalAc: 9,
+    bab: 14,
+    fort: 12,
+    ref: 8,
+    will: 15,
+    gold: 1200,
+    resref: "boss_vaelor",
+    abilities: { str: 18, dex: 14, con: 20, int: 22, wis: 16, cha: 20 },
+  });
+  assert.match(txt, /Vaelor the Undying \(CR 16\)/);
+  assert.match(txt, /HP: 245\s+AC: 21 \(Natural \+9\)\s+BAB: \+14/);
+  assert.match(txt, /STR 18 \(\+4\) \| DEX 14 \(\+2\)/);
+  assert.match(txt, /NWN2 ResRef: boss_vaelor/);
+});

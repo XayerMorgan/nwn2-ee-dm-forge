@@ -353,6 +353,18 @@ function bindCreatureEvents() {
 
   crEl("crSaveModuleBtn")?.addEventListener("click", () => saveCreature("module"));
   crEl("crSaveCustomBtn")?.addEventListener("click", () => saveCreature("custom"));
+  crEl("crCopyVttBtn")?.addEventListener("click", async () => {
+    const cur = readCreatureFromForm();
+    const text = window.DMForgeSessionSheet?.formatCreatureVtt
+      ? window.DMForgeSessionSheet.formatCreatureVtt(cur)
+      : `${cur.firstName || "Creature"} (CR ${cur.challengeRating || 1})`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`Copied VTT statblock for ${[cur.firstName, cur.lastName].filter(Boolean).join(" ").trim() || "creature"}!`);
+    } catch (_) {
+      showToast("Clipboard unavailable — statblock prepared.", true);
+    }
+  });
 }
 
 window.addEventListener("DOMContentLoaded", bindCreatureEvents);
